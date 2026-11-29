@@ -4285,7 +4285,9 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 				const Real rowAlpha = borderRow ? layout.borderAlpha(fromEdge) : (fillRow < layout.fillRows ? 1.0f : layout.partialAlpha);
 				for (Int column = 0; column < border; ++column)
 				{
-					const Color side = withAlpha(outlineColor, rowAlpha * layout.borderAlpha(column));
+					// A corner pixel is covered by the border row and the border column together.
+					const Real columnAlpha = layout.borderAlpha(column);
+					const Color side = withAlpha(outlineColor, borderRow ? 1.0f - (1.0f - rowAlpha) * (1.0f - columnAlpha) : columnAlpha);
 					TheDisplay->drawFillRect( left + column, y, 1, 1, side );
 					TheDisplay->drawFillRect( right - 1 - column, y, 1, 1, side );
 				}
