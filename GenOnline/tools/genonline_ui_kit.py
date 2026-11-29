@@ -14,9 +14,6 @@ A fourth atlas holds the radar van that drives on the GO bar art (LoadScreen.cpp
 session's layered art in GenOnline/tools/art/van-side: the body, the dish, four wheel frames and a dust puff. The Retail style
 leaves it out.
 
-A fifth atlas holds the rank chevrons and the ammo and contain pips over units, under their retail names. The Retail style
-leaves it out too.
-
 Usage:
     python GenOnline/tools/genonline_ui_kit.py          write the INIs and the theme independent atlases into GenOnline/data/core and the theme
                                                  atlases (the UI kit, the map icons and the load road) into the folder of each theme
@@ -1279,184 +1276,6 @@ class VanBar:
 # ============================== end of the load bar van section ==============================
 
 
-# =================================================================================================
-# Unit info: the rank chevrons and the ammo and contain pips the game draws over selected units (Drawable.cpp drawVeterancy,
-# drawAmmo, drawContained). The retail names at the retail sizes: filled chevrons, pointed shells and the retail lozenge
-# pips in the bright retail colours, hard edges on the texel grid with the retail shading in crisp steps, empty
-# slots a dark well, and one dark outline so they read on any terrain. Both games share them. The engine tints a full
-# contain pip green or blue, so that pip is near white. Drawable.cpp draws them a touch smaller,
-# GENONLINE_UNIT_INFO_ICON_SCALE. Its own atlas, the Retail style
-# leaves the files out and keeps the retail art.
-# =================================================================================================
-
-UNIT_INFO_TEXTURE_NAME = "GenOnline_UnitInfo.tga"
-UNIT_INFO_TEXTURE_PATH = DATA / "Art" / "Textures" / UNIT_INFO_TEXTURE_NAME
-UNIT_INFO_INI_PATH = DATA / "Data" / "INI" / "MappedImages" / "TextureSize_512" / "ZZ_GenOnline_UnitInfo.INI"
-UNIT_INFO_ATLAS_WIDTH = 128
-UNIT_INFO_TITLE = "the unit info and control bar chevrons and pips"
-
-# A chevron band is a raised metal strip, as retail: (retail px down from its top edge, colour), a light edge, the yellow,
-# a gold step and the orange underside of the retail chevron yellow F9F400 and orange EE8900
-UNIT_GOLD = ((0.25, rgba("#FFFBB0")), (0.75, rgba("#FFE800")), (1.0, rgba("#FFC000")), (None, rgba("#EE8900")))
-# Shells and pips are round bodies, as retail: (light facet row, tones from the centre column out to the sides, bottom row)
-UNIT_AMMO = (rgba("#FFFBC0"), (rgba("#FFF200"), rgba("#FFD000"), rgba("#F7A81D"), rgba("#F08A15")), rgba("#C96E0C"))
-# luminance only, so the infantry or vehicle colour the engine multiplies in keeps its hue: retail FFFFFF centre, CDCDCD sides
-UNIT_TINTED = (rgba("#FFFFFF"), (rgba("#FFFFFF"), rgba("#FFFFFF"), rgba("#CDCDCD"), rgba("#CDCDCD")), rgba("#818181"))
-# the two darker bands across a full contain pip that make it read as segments, as retail: (centre retail px from the top, colour)
-UNIT_PIP_BANDS = ((4.5, rgba("#818181")), (9.5, rgba("#818181")))
-UNIT_TONE_WIDTH = 0.5      # retail px of each tone from the centre column out
-UNIT_WELL = rgba("#736356", 1.0)  # an empty slot is the opaque warm grey of retail inside the dark outline, so it reads on any ground
-UNIT_WELL_EDGE = UNIT_WELL  # retail draws an empty slot flat, without a rim
-UNIT_OUTLINE = rgba("#0A0B08", 0.92)
-UNIT_ROW = 1.0 / SCALE     # one texel, the unit of every edge below so the cells stay hard under filtering
-UNIT_OUTLINE_WIDTH = 2 * UNIT_ROW  # about one screen pixel at 1080p
-UNIT_EDGE_ROW = 2 * UNIT_ROW       # the light top row and the darker bottom row, one screen pixel at 1080p
-UNIT_WELL_RIM = UNIT_ROW
-UNIT_INSET = UNIT_ROW      # one clear texel around each sprite, so filtering never pulls in a neighbour
-UNIT_CHEVRON_RISE = 2.25   # retail px from the tips of a chevron up to its apex, a steep pointed angle
-UNIT_CHEVRON_BAND = 1.5    # retail px of gold under the top edge of a chevron, measured straight down
-UNIT_CHEVRON_STEP = 3.0    # retail px between stacked chevrons, as retail
-
-
-def paint_hard(w, h, sample):
-    """sample(x, y) once at each texel centre, so every edge on the texel grid stays hard."""
-    step = 1.0 / SCALE
-    return [[sample((tx + 0.5) * step, (ty + 0.5) * step) for tx in range(w * SCALE)] for ty in range(h * SCALE)]
-
-
-def unit_bevel(from_top):
-    """The colour of a chevron band from_top retail px under its top edge."""
-    for depth, color in UNIT_GOLD:
-        if depth is None or from_top < depth:
-            return color
-
-
-def unit_inside(x, y, polygon):
-    """Whether a point lies inside a convex polygon listed clockwise on screen, edges included."""
-    for (ax, ay), (bx, by) in zip(polygon, polygon[1:] + polygon[:1]):
-        if (bx - ax) * (y - ay) - (by - ay) * (x - ax) < 0.0:
-            return False
-    return True
-
-
-def unit_shape_piece(w, h, polygon, upper, lower, shades, seam=None, bands=(), outline=UNIT_OUTLINE_WIDTH):
-    """A convex shape inside the outline, sampled per texel so its edges stay hard. The body steps from its centre column
-    out to its sides like a lit cylinder, the light row follows the upper facets and the darker row the lower facets, a well when shades is None, with an outline seam seam retail px from the top and one retail px bands of (centre, colour) across the body."""
-    def facet_distance(x, y, points):
-        return min(map_edge_distance(x, y, [a, b]) for a, b in zip(points, points[1:]))
-
-    def sample(x, y):
-        if not unit_inside(x, y, polygon):
-            return TRANSPARENT
-        d = map_edge_distance(x, y, polygon)
-        if d < outline or (seam is not None and abs(y - seam) < UNIT_OUTLINE_WIDTH / 2.0):
-            return UNIT_OUTLINE
-        if shades is None:
-            return UNIT_WELL_EDGE if d < outline + UNIT_WELL_RIM else UNIT_WELL
-        for centre, color in bands:
-            if abs(y - centre) < 0.5:
-                return color
-        if facet_distance(x, y, upper) < outline + UNIT_EDGE_ROW:
-            return shades[0]
-        if facet_distance(x, y, lower) < outline + UNIT_EDGE_ROW:
-            return shades[2]
-        tones = shades[1]
-        return tones[min(int(abs(x - w / 2.0) / UNIT_TONE_WIDTH), len(tones) - 1)]
-
-    return paint_hard(w, h, sample)
-
-
-UNIT_PIP_TIP = 1.75  # retail px from a point of a contain pip to its straight sides, as the retail lozenge
-UNIT_PIP_OUTLINE = 1.0  # a full retail px frame on every contain pip, so full and empty pips share one shape as retail
-
-
-def unit_pip_piece(w, h, shades):
-    """A contain pip: the retail lozenge, a narrow vertical hexagon with pointed ends, a full one crossed by the retail bands."""
-    left, right, top, bottom, middle = UNIT_INSET, w - UNIT_INSET, UNIT_INSET, h - UNIT_INSET, w / 2.0
-    hexagon = [(middle, top), (right, top + UNIT_PIP_TIP), (right, bottom - UNIT_PIP_TIP),
-               (middle, bottom), (left, bottom - UNIT_PIP_TIP), (left, top + UNIT_PIP_TIP)]
-    return unit_shape_piece(w, h, hexagon, [hexagon[5], hexagon[0], hexagon[1]], [hexagon[2], hexagon[3], hexagon[4]], shades,
-                            bands=() if shades is None else UNIT_PIP_BANDS,
-                            outline=UNIT_PIP_OUTLINE)
-
-
-UNIT_SHELL_SEAM = 3.5       # retail px from the top to the case mouth, as the retail seam
-
-
-def unit_shell_piece(w, h, shades):
-    """An ammo pip: a square cut case under the point of a contain pip, so both pips share one top, a well when shades is None."""
-    left, right, top, bottom, middle = UNIT_INSET, w - UNIT_INSET, UNIT_INSET, h - UNIT_INSET, w / 2.0
-    shell = [(middle, top), (right, top + UNIT_PIP_TIP),
-             (right, bottom - UNIT_ROW), (right - UNIT_ROW, bottom), (left + UNIT_ROW, bottom), (left, bottom - UNIT_ROW),
-             (left, top + UNIT_PIP_TIP)]
-    upper = [shell[6], shell[0], shell[1]]
-    lower = shell[2:6]
-    return unit_shape_piece(w, h, shell, upper, lower, shades, None if shades is None else UNIT_SHELL_SEAM)
-
-
-def unit_chevrons_piece(w, h, count, geometry=None):
-    """count filled rank chevrons pointing up, each a gold band inside the outline. Sampled per texel, so the diagonals
-    read as clean hard steps at 1080p. geometry is (left, right, top, rise, band, step, outline) of the gold in retail
-    px, by default the small chevrons over a unit."""
-    if geometry is None:
-        geometry = (UNIT_INSET + UNIT_OUTLINE_WIDTH, w - UNIT_INSET - UNIT_OUTLINE_WIDTH, UNIT_INSET + UNIT_OUTLINE_WIDTH,
-                    UNIT_CHEVRON_RISE, UNIT_CHEVRON_BAND, UNIT_CHEVRON_STEP, UNIT_OUTLINE_WIDTH)
-    left, right, first_top, rise, band, step, outline = geometry
-    middle = (left + right) / 2.0
-    slope = rise / (middle - left)
-    gold_scale = band / UNIT_CHEVRON_BAND
-    bands = []
-    for i in range(count):
-        top = first_top + i * step
-        outer = [(left, top + rise), (middle, top), (right, top + rise)]
-        inner = [(px, py + band) for px, py in reversed(outer)]
-        bands.append((top, outer + inner))
-    reach = (left - outline, first_top - outline, right + outline, first_top + (count - 1) * step + rise + band + outline)
-
-    def sample(x, y):
-        if not (reach[0] <= x <= reach[2] and reach[1] <= y <= reach[3]):
-            return TRANSPARENT
-        best = TRANSPARENT
-        for top, polygon in bands:
-            edge_y = top + slope * abs(x - middle)
-            if left <= x <= right and edge_y <= y <= edge_y + band:
-                return unit_bevel((y - edge_y) / gold_scale)
-            if map_edge_distance(x, y, polygon) < outline:
-                best = UNIT_OUTLINE
-        return best
-
-    return paint_hard(w, h, sample)
-
-
-# The control bar draws the rank over a portrait or build button with SSChevron1L to 3L and 1S to 3S, overlays the size of
-# the button with the chevrons at the right side. Retail frame size, chevron box and step of each, in retail px.
-UNIT_BAR_CHEVRONS = (("L", 120, 96, 86, 3, 32, 29, 16, 2.0, 15.0, 10.0), ("S", 60, 48, 43, 2, 16, 14, 8, 1.0, 7.0, 5.0))
-
-
-def unit_bar_chevron_pieces():
-    pieces = []
-    for size, w, h, x, y, box_w, box_h, step, outline, rise, band in UNIT_BAR_CHEVRONS:
-        geometry = (x + outline, x + box_w - outline, y + outline, rise, band, step, outline)
-        pieces += [(f"SSChevron{n}{size}", w, h, unit_chevrons_piece(w, h, n, geometry)) for n in (1, 2, 3)]
-    return pieces
-
-
-def unit_info_pieces():
-    """The retail image names at the retail sizes in retail px."""
-    return [
-        ("SCVeter1", 5, 5, unit_chevrons_piece(5, 5, 1)),
-        ("SCVeter2", 5, 8, unit_chevrons_piece(5, 8, 2)),
-        ("SCVeter3", 5, 11, unit_chevrons_piece(5, 11, 3)),
-        ("SCPAmmoFull", 5, 10, unit_shell_piece(5, 10, UNIT_AMMO)),
-        ("SCPAmmoEmpty", 5, 10, unit_shell_piece(5, 10, None)),
-        # One retail px narrower than retail, so the engine can draw it at one scale and keep its outline even on every side.
-        ("SCPPipFull", 4, 12, unit_pip_piece(4, 12, UNIT_TINTED)),
-        ("SCPPipEmpty", 4, 12, unit_pip_piece(4, 12, None)),
-    ] + unit_bar_chevron_pieces()
-
-# ============================== end of the unit info section ==============================
-
-
 def pack(items, atlas_width=ATLAS_WIDTH):
     """Shelf-pack (name, w, h, texels) into the atlas in retail pixels; returns placements and atlas height."""
     order = sorted(items, key=lambda it: (-it[2], -it[1], it[0]))
@@ -1596,8 +1415,7 @@ def main():
     van_texture, van_ini, _ = build_van()
     _, road_ini = build(load_road_pieces(), LOAD_ROAD_TEXTURE_NAME, LOAD_ROAD_ATLAS_WIDTH, LOAD_ROAD_TITLE)
     bubble_texture, bubble_ini = build(bubble_pieces(), BUBBLE_TEXTURE_NAME, BUBBLE_ATLAS_WIDTH, BUBBLE_TITLE)
-    unit_texture, unit_ini = build(unit_info_pieces(), UNIT_INFO_TEXTURE_NAME, UNIT_INFO_ATLAS_WIDTH, UNIT_INFO_TITLE)
-    outputs = [(UNIT_INFO_TEXTURE_PATH, unit_texture), (UNIT_INFO_INI_PATH, unit_ini.encode("ascii")),(INI_PATH, ini.encode("ascii")), (INI2_PATH, ini2.encode("ascii")),
+    outputs = [(INI_PATH, ini.encode("ascii")), (INI2_PATH, ini2.encode("ascii")),
                (VAN_TEXTURE_PATH, van_texture), (VAN_INI_PATH, van_ini.encode("ascii")),
                (LOAD_ROAD_INI_PATH, road_ini.encode("ascii")),
                (BUBBLE_TEXTURE_PATH, bubble_texture), (BUBBLE_INI_PATH, bubble_ini.encode("ascii"))]
