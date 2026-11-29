@@ -3934,6 +3934,14 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 	if (healthBarRegion)
 	{
 		screenCenter.x += healthBarRegion->width() * 0.65f;
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 30/11/2026 The rank chevrons sit against the right end of the health bar, centred on it.
+		if (usesGenOnlineUnitInfo())
+		{
+			screenCenter.x = healthBarRegion->hi.x + 1;
+			screenCenter.y = REAL_TO_INT(healthBarRegion->lo.y + healthBarRegion->height() * 0.5f - vetBoxHeight * 0.5f) - 1;
+		}
+#endif
 
 		TheDisplay->drawImage(image, screenCenter.x + 1, screenCenter.y + 1, screenCenter.x + 1 + vetBoxWidth, screenCenter.y + 1 + vetBoxHeight);
 	}
