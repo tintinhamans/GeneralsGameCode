@@ -2996,6 +2996,11 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	//**CHANGING CODE: Left justify with health bar min
 	Int posx = healthBarRegion->lo.x;
 	Int posy = screenCenter.y + REAL_TO_INT(TheGlobalData->m_ammoPipScreenOffset.y*bounding);
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 29/11/2026 The GenOnline health bar is taller than retail, so the pips start under it with a gap of two pixels.
+	if (usesGenOnlineUnitInfo())
+		posy = max(posy, healthBarRegion->hi.y + REAL_TO_INT(2.0f * TheInGameUI->getUnitInfoScaleFactor()));
+#endif
 	for (Int i = 0; i < numTotal; ++i)
 	{
 		TheDisplay->drawImage(i < numFull ? s_fullAmmo : s_emptyAmmo, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
@@ -3064,6 +3069,11 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	//**CHANGING CODE: Left justify with health bar min
 	Int posx = healthBarRegion->lo.x;
 	Int posy = screenCenter.y + REAL_TO_INT(TheGlobalData->m_containerPipScreenOffset.y*bounding);
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 29/11/2026 The GenOnline health bar is taller than retail, so the pips start under it with a gap of two pixels.
+	if (usesGenOnlineUnitInfo())
+		posy = max(posy, healthBarRegion->hi.y + REAL_TO_INT(2.0f * TheInGameUI->getUnitInfoScaleFactor()));
+#endif
 
 	for (Int i = 0; i < numTotal; ++i)
 	{
