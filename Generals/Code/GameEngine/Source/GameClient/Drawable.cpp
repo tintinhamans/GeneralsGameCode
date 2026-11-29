@@ -2716,7 +2716,7 @@ static Real getHealthBarHeight(Real retailHeight)
 	return max(GENONLINE_HEALTH_BAR_MIN_HEIGHT, retailHeight * getUnitInfoCurve());
 }
 
-// The colour is a third of the height in solid rows, its fraction one more row at that share, so the bar thins smoothly. The border
+// The colour is a third of the height in solid rows, its fraction one more row blended towards the border, so the bar thins smoothly. The border
 // is GENONLINE_HEALTH_BAR_BORDER at 1080p, where the resolution scale is 2.4, and grows only with the resolution. A fraction of a
 // pixel is drawn as that share of its colour.
 struct HealthBarLayout
@@ -2748,6 +2748,16 @@ static Color withAlpha(Color color, Real alpha)
 	UnsignedByte r, g, b, a;
 	GameGetColorComponents(color, &r, &g, &b, &a);
 	return GameMakeColor(r, g, b, REAL_TO_INT(a * alpha));
+}
+
+// Blends from one colour to the other, alpha included, so a partial row stays as opaque as the rows around it.
+static Color mixColors(Color from, Color to, Real share)
+{
+	UnsignedByte fr, fg, fb, fa, tr, tg, tb, ta;
+	GameGetColorComponents(from, &fr, &fg, &fb, &fa);
+	GameGetColorComponents(to, &tr, &tg, &tb, &ta);
+	const Real keep = 1.0f - share;
+	return GameMakeColor(REAL_TO_INT(fr * keep + tr * share), REAL_TO_INT(fg * keep + tg * share), REAL_TO_INT(fb * keep + tb * share), REAL_TO_INT(fa * keep + ta * share));
 }
 
 // The fill is shaded like the pips in crisp rows: a light top row, the body stepping darker downwards and a dark bottom row.
@@ -4281,9 +4291,9 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 					continue;
 				}
 				if (fillEnd > innerLeft)
-					TheDisplay->drawFillRect( innerLeft, y, fillEnd - innerLeft, 1, withAlpha(shadeHealthBarRow(color, min(fillRow, layout.fillRows - 1), layout.fillRows), rowAlpha) );
+					TheDisplay->drawFillRect( innerLeft, y, fillEnd - innerLeft, 1, mixColors(outlineColor, shadeHealthBarRow(color, min(fillRow, layout.fillRows - 1), layout.fillRows), rowAlpha) );
 				if (innerRight > fillEnd)
-					TheDisplay->drawFillRect( fillEnd, y, innerRight - fillEnd, 1, withAlpha(well, rowAlpha) );
+					TheDisplay->drawFillRect( fillEnd, y, innerRight - fillEnd, 1, mixColors(outlineColor, well, rowAlpha) );
 			}
 		}
 		else
