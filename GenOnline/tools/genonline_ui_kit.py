@@ -14,6 +14,9 @@ A fourth atlas holds the radar van that drives on the GO bar art (LoadScreen.cpp
 session's layered art in GenOnline/tools/art/van-side: the body, the dish, four wheel frames and a dust puff. The Retail style
 leaves it out.
 
+A fifth atlas holds the rank chevrons and the ammo pips over units, under their retail names and sizes. The Retail
+style leaves it out too.
+
 Usage:
     python GenOnline/tools/genonline_ui_kit.py          write the INIs and the theme independent atlases into GenOnline/data/core and the theme
                                                  atlases (the UI kit, the map icons and the load road) into the folder of each theme
@@ -1276,6 +1279,65 @@ class VanBar:
 # ============================== end of the load bar van section ==============================
 
 
+# =================================================================================================
+# Unit info: the rank chevrons and the ammo pips the game draws over selected units (Drawable.cpp drawVeterancy, drawAmmo),
+# under the retail names at the retail sizes. At five retail px wide only whole pixels stay sharp, so the art is hand placed
+# pixel art on the retail pixel structure, each retail px one solid SCALE x SCALE block. The chevrons catch the light at
+# their peaks and darken at their tips, the full shell is lit from the top left. The contain pips stay retail. Its own
+# atlas, the Retail style leaves the files out and keeps the retail art.
+# =================================================================================================
+
+UNIT_INFO_TEXTURE_NAME = "GenOnline_UnitInfo.tga"
+UNIT_INFO_TEXTURE_PATH = DATA / "Art" / "Textures" / UNIT_INFO_TEXTURE_NAME
+UNIT_INFO_INI_PATH = DATA / "Data" / "INI" / "MappedImages" / "TextureSize_512" / "ZZ_GenOnline_UnitInfo.INI"
+UNIT_INFO_ATLAS_WIDTH = 64
+UNIT_INFO_TITLE = "the unit rank chevrons and ammo pips"
+
+UNIT_PIXELS = {
+    ".": None,
+    "K": "#000000",  # the retail black frame and separators
+    "Y": "#F9F400",  # retail chevron yellow
+    "O": "#EE8900",  # retail chevron orange
+    "H": "#FFFBB0",  # the light peak of a chevron
+    "D": "#C86A00",  # the shaded tip of a chevron
+    "G": "#736258",  # the retail warm grey of an empty slot
+    "L": "#FFD85A",  # the lit left side of a shell
+    "C": "#FFF200",  # the retail shell yellow
+    "R": "#D06A00",  # the shaded right side of a shell
+    "T": "#FF9A10",  # the shoulder of a shell
+    "W": "#FFFCC8",  # the highlight down the upper shell
+    "B": "#FBAF5D",  # the retail shell base
+    "A": "#F7941D",  # the retail shell orange
+}
+
+UNIT_CHEVRON_TOP = [".." + "H" + "..", ".HOH.", "YOKOY"]
+UNIT_CHEVRON_NEXT = ["DKHKD", "KHOHK", "YOKOY"]
+UNIT_CHEVRON_END = ["DK.KD", "K...K"]
+
+UNIT_AMMO_FULL = [".KKK.", "KKWKK", "KTWRK", "KLWRK", "KKKKK", "KLWRK", "KLCRK", "KLCRK", "KBBAK", "KKKKK"]
+UNIT_AMMO_EMPTY = [".KKK.", "KKGKK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KKKKK"]
+
+
+def unit_chevrons(count):
+    """count stacked chevrons, three retail px apart as retail."""
+    return UNIT_CHEVRON_TOP + UNIT_CHEVRON_NEXT * (count - 1) + UNIT_CHEVRON_END
+
+
+def unit_pixel_piece(rows):
+    """One solid SCALE x SCALE block of texels per retail px, so the art keeps its hard pixel edges."""
+    colors = {key: TRANSPARENT if value is None else rgba(value) for key, value in UNIT_PIXELS.items()}
+    return [[colors[key] for key in row for _ in range(SCALE)] for row in rows for _ in range(SCALE)]
+
+
+def unit_info_pieces():
+    """The retail image names at the retail sizes in retail px."""
+    arts = [("SCVeter1", unit_chevrons(1)), ("SCVeter2", unit_chevrons(2)), ("SCVeter3", unit_chevrons(3)),
+            ("SCPAmmoFull", UNIT_AMMO_FULL), ("SCPAmmoEmpty", UNIT_AMMO_EMPTY)]
+    return [(name, len(rows[0]), len(rows), unit_pixel_piece(rows)) for name, rows in arts]
+
+# ============================== end of the unit info section ==============================
+
+
 def pack(items, atlas_width=ATLAS_WIDTH):
     """Shelf-pack (name, w, h, texels) into the atlas in retail pixels; returns placements and atlas height."""
     order = sorted(items, key=lambda it: (-it[2], -it[1], it[0]))
@@ -1415,7 +1477,9 @@ def main():
     van_texture, van_ini, _ = build_van()
     _, road_ini = build(load_road_pieces(), LOAD_ROAD_TEXTURE_NAME, LOAD_ROAD_ATLAS_WIDTH, LOAD_ROAD_TITLE)
     bubble_texture, bubble_ini = build(bubble_pieces(), BUBBLE_TEXTURE_NAME, BUBBLE_ATLAS_WIDTH, BUBBLE_TITLE)
-    outputs = [(INI_PATH, ini.encode("ascii")), (INI2_PATH, ini2.encode("ascii")),
+    unit_texture, unit_ini = build(unit_info_pieces(), UNIT_INFO_TEXTURE_NAME, UNIT_INFO_ATLAS_WIDTH, UNIT_INFO_TITLE)
+    outputs = [(UNIT_INFO_TEXTURE_PATH, unit_texture), (UNIT_INFO_INI_PATH, unit_ini.encode("ascii")),
+               (INI_PATH, ini.encode("ascii")), (INI2_PATH, ini2.encode("ascii")),
                (VAN_TEXTURE_PATH, van_texture), (VAN_INI_PATH, van_ini.encode("ascii")),
                (LOAD_ROAD_INI_PATH, road_ini.encode("ascii")),
                (BUBBLE_TEXTURE_PATH, bubble_texture), (BUBBLE_INI_PATH, bubble_ini.encode("ascii"))]
