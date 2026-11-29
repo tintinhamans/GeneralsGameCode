@@ -47,6 +47,8 @@ namespace
 // 800x600 layout units.
 constexpr Int CARD_WIDTH = 200;
 constexpr Int CARD_GAP = 6;
+// Keeps the card clear of the cursor arrow.
+constexpr Int CURSOR_CLEARANCE = 12;
 constexpr Int PAD = 8;
 constexpr Int PERSONA = 40;
 constexpr Int LINE = 13;
@@ -361,16 +363,21 @@ void drawCard(GameWindow *window, WinInstanceData *)
 		return;
 	}
 
-	// The card sits right of the rectangle and moves to its left where the screen ends.
+	// The card follows the cursor like a tooltip, below and right of it, and flips to the other side where the screen ends.
 	const Int width = scaleX(CARD_WIDTH);
 	const Int height = drawCardAt(0, 0, FALSE);
 	const Int gap = scaleX(CARD_GAP);
-	Int left = s_hot.hi.x + gap;
+	const Int cursor = scaleX(CURSOR_CLEARANCE);
+	Int left = mouse->pos.x + cursor;
 	if (left + width > (Int)TheDisplay->getWidth())
 	{
-		left = (std::max)(0, s_hot.lo.x - gap - width);
+		left = (std::max)(0, mouse->pos.x - gap - width);
 	}
-	const Int top = std::clamp<Int>(mouse->pos.y - scaleY(PAD), 0, (std::max)(0, (Int)TheDisplay->getHeight() - height));
+	Int top = mouse->pos.y + cursor;
+	if (top + height > (Int)TheDisplay->getHeight())
+	{
+		top = (std::max)(0, mouse->pos.y - gap - height);
+	}
 	window->winSetPosition(left, top);
 	window->winSetSize(width, height);
 	drawCardAt(left, top, TRUE);
