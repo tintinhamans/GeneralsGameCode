@@ -62,8 +62,13 @@ void GenOnlineShowCommunicatorNotice(long long peerUserID, UnicodeString message
 #define GENONLINE_UNIT_INFO_ICON_SCALE 0.70f
 // The gap between the health bar and the pip rows under it, in unit info scale units.
 #define GENONLINE_UNIT_INFO_PIP_GAP 0.6f
-// The camera share of the unit info scale stops shrinking at this share of the default camera height, so icons stay readable far out.
-#define GENONLINE_UNIT_INFO_MIN_CAMERA_SCALE 0.75f
+// The thinnest health bar in screen pixels, its edges are blended below one pixel.
+#define GENONLINE_HEALTH_BAR_MIN_HEIGHT 1.5f
+// The passenger pips are a touch narrower and shorter than the ammo pips.
+#define GENONLINE_CONTAIN_PIP_WIDTH 0.8f
+#define GENONLINE_CONTAIN_PIP_HEIGHT 0.9f
+// The bomb icons against their own image size, which is larger than the other unit icons.
+#define GENONLINE_BOMB_ICON_SCALE 0.3f
 
 // The OAuth client id names the game tree.
 #if RTS_GENERALS

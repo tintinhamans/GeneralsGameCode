@@ -2661,35 +2661,98 @@ static Bool usesGenOnlineUnitInfo()
 	return TheArchiveFileSystem == nullptr || !TheArchiveFileSystem->usesRetailInterface();
 }
 
-// GenOnline @tweak arcticdolphin 29/11/2026 Icons and the health bar thickness stop shrinking at a floor, the health bar width keeps following the unit.
-static Real getUnitInfoFloorBoost()
+// GenOnline @tweak arcticdolphin 29/11/2026 The icons and the health bar thickness follow the camera on a softened curve, the square root of the camera ratio, so they shrink half as fast as the units. The bar width keeps following the unit.
+static Real getUnitInfoCurve()
 {
+	const Real resolution = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale());
 	const Real current = TheInGameUI->getUnitInfoScaleFactor();
-	const Real floorScale = GENONLINE_UNIT_INFO_MIN_CAMERA_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale());
-	return (current > 0.0f && current < floorScale) ? floorScale / current : 1.0f;
+	return (resolution > 0.0f && current > 0.0f) ? sqrtf(current / resolution) : 1.0f;
+}
+
+// Turns the linear unit info scale into the softened one.
+static Real getUnitInfoCurveBoost()
+{
+	const Real curve = getUnitInfoCurve();
+	return curve > 0.0f ? 1.0f / curve : 1.0f;
 }
 
 static Real getUnitInfoIconScale()
 {
-	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE * getUnitInfoFloorBoost() : 1.0f;
-}
-
-// The rank chevrons shrink with the health bar they hang from, so they keep no floor.
-static Real getVeterancyIconScale()
-{
-	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE : 1.0f;
+	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE * getUnitInfoCurveBoost() : 1.0f;
 }
 
 // The pip size is rounded once from the image, so it does not step twice as the camera moves.
-static Int getPipSize(Int imageSize)
+static Int getPipSize(Int imageSize, Real shape = 1.0f)
 {
-	return max(1, REAL_TO_INT(imageSize * TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoIconScale() + 0.5f));
+	return max(1, REAL_TO_INT(imageSize * TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoIconScale() * shape + 0.5f));
 }
 
 // A whole pixel gap, because a fraction truncates to a gap that jumps between zero and one pixel.
 static Int getPipSpacing()
 {
-	return max(1, REAL_TO_INT(TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoFloorBoost() * 0.5f + 0.5f));
+	return max(1, REAL_TO_INT(TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoCurveBoost() * 0.5f + 0.5f));
+}
+
+static Int getPipGap()
+{
+	return REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoCurveBoost() + 0.5f);
+}
+
+// The distance from one pip to the next with its fraction kept, so a long row grows by a pixel at a time instead of jumping
+// as the rounded pip size changes with the camera.
+static Real getPipStep(Int imageSize, Real shape = 1.0f)
+{
+	return imageSize * TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoIconScale() * shape + max(1.0f, TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoCurveBoost() * 0.5f);
+}
+
+// The retail health bar height in screen pixels, a whole multiple of the display height scale.
+static Real getRetailHealthBarHeight(const Object* obj)
+{
+	Real height = defaultHealthBoxHeight;
+	Real width = 0.0f;
+	if (obj != nullptr)
+		obj->getHealthBoxDimensions(height, width);
+	return max(defaultHealthBoxHeight, height * floorf(TheDisplay->getHeightScale()));
+}
+
+// The retail height at the default camera height, following the same curve as the rest of the unit info.
+static Real getHealthBarHeight(Real retailHeight)
+{
+	return max(GENONLINE_HEALTH_BAR_MIN_HEIGHT, retailHeight * getUnitInfoCurve());
+}
+
+// The colour is a third of the height in solid rows, its fraction one more row at that share, so the bar thins smoothly. The border
+// is half a pixel at 1080p, where the resolution scale is 2.4, and grows only with the resolution. A fraction of a pixel is drawn
+// as that share of its colour.
+struct HealthBarLayout
+{
+	Int fillRows;
+	Real partialAlpha;
+	Int borderRows;
+	Real outerAlpha;
+
+	explicit HealthBarLayout(Real height)
+	{
+		const Real border = max(0.5f, 0.5f * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) / 2.4f);
+		borderRows = (Int)ceilf(border);
+		outerAlpha = border - INT_TO_REAL(borderRows - 1);
+		const Real fill = max(1.0f, height / defaultHealthBoxHeight);
+		fillRows = (Int)floorf(fill);
+		partialAlpha = fill - INT_TO_REAL(fillRows);
+	}
+
+	Int partialRows() const { return partialAlpha > 0.02f ? 1 : 0; }
+	Int rows() const { return fillRows + partialRows() + 2 * borderRows; }
+
+	// index 0 is the outermost border row or column
+	Real borderAlpha(Int index) const { return index == 0 ? outerAlpha : 1.0f; }
+};
+
+static Color withAlpha(Color color, Real alpha)
+{
+	UnsignedByte r, g, b, a;
+	GameGetColorComponents(color, &r, &g, &b, &a);
+	return GameMakeColor(r, g, b, REAL_TO_INT(a * alpha));
 }
 
 // The fill is shaded like the pips in crisp rows: a light top row, the body stepping darker downwards and a dark bottom row.
@@ -2750,6 +2813,10 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 
 	// do this so health bar doesn't get too skinny after scaling
 	healthBoxHeight = max(defaultHealthBoxHeight, healthBoxHeight);
+#if defined(GENONLINE)
+	if (usesGenOnlineUnitInfo())
+		healthBoxHeight = INT_TO_REAL(HealthBarLayout(getHealthBarHeight(healthBoxHeight)).rows());
+#endif
 
 	// figure out the final region for the health box
 	region.lo.x = screenCenter.x - healthBoxWidth * 0.5f;
@@ -2911,6 +2978,14 @@ void Drawable::drawEmoticon( const IRegion2D *healthBarRegion )
 			//Int barHeight = healthBarRegion.hi.y - healthBarRegion.lo.y;
 			Int frameWidth = getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameWidth() * TheInGameUI->getUnitInfoScaleFactor();
 			Int frameHeight = getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameHeight() * TheInGameUI->getUnitInfoScaleFactor();
+#if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 29/11/2026 The icon follows the softened unit info curve like the pips.
+			if (usesGenOnlineUnitInfo())
+			{
+				frameWidth = REAL_TO_INT(frameWidth * getUnitInfoCurveBoost());
+				frameHeight = REAL_TO_INT(frameHeight * getUnitInfoCurveBoost());
+			}
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -2922,6 +2997,11 @@ void Drawable::drawEmoticon( const IRegion2D *healthBarRegion )
 			ICoord2D screen;
 			screen.x = (Int)(healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f));
 			screen.y = healthBarRegion->hi.y - frameHeight;
+#if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 29/11/2026 Icons over the bar stand one pip gap above it.
+			if (usesGenOnlineUnitInfo())
+				screen.y = healthBarRegion->lo.y - getPipGap() - frameHeight;
+#endif
 			getIconInfo()->m_icon[ ICON_EMOTICON ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 		}
 		else
@@ -2953,8 +3033,6 @@ void Drawable::getGenOnlinePipRow( Int &width, Int &height )
 			))
 		return;
 
-	const Real unitInfoScale = TheInGameUI->getUnitInfoScaleFactor();
-	const Int spacing = getPipSpacing();
 	Int numTotal = 0;
 	Int numFull = 0;
 	const Image* pip = nullptr;
@@ -2973,10 +3051,10 @@ void Drawable::getGenOnlinePipRow( Int &width, Int &height )
 	if (pip == nullptr)
 		return;
 
-	const Int boxWidth = getPipSize(pip->getImageWidth());
-	const Int boxHeight = getPipSize(pip->getImageHeight());
-	width = count * (boxWidth + spacing);
-	height = REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * unitInfoScale) + 1 + boxHeight;
+	const Bool contain = pip == s_emptyContainer;
+	const Int boxHeight = getPipSize(pip->getImageHeight(), contain ? GENONLINE_CONTAIN_PIP_HEIGHT : 1.0f);
+	width = REAL_TO_INT(count * getPipStep(pip->getImageWidth(), contain ? GENONLINE_CONTAIN_PIP_WIDTH : 1.0f) + 0.5f);
+	height = getPipGap() + 1 + boxHeight;
 }
 #endif
 
@@ -3040,12 +3118,24 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 28/11/2026 The retail row starts at the health bar and runs through it.
 	if (usesGenOnlineUnitInfo())
-		posy = healthBarRegion->hi.y + REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * TheInGameUI->getUnitInfoScaleFactor());
+		posy = healthBarRegion->hi.y + getPipGap();
+#endif
+#if defined(GENONLINE)
+	const Int rowLeft = posx;
+	const Real pipStep = getPipStep(s_emptyAmmo->getImageWidth());
 #endif
 	for (Int i = 0; i < numTotal; ++i)
 	{
 		TheDisplay->drawImage(i < numFull ? s_fullAmmo : s_emptyAmmo, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 29/11/2026 Each pip is placed from the start of the row, so rounding does not add up along it.
+		if (usesGenOnlineUnitInfo())
+			posx = rowLeft + REAL_TO_INT((i + 1) * pipStep + 0.5f);
+		else
+			posx += boxWidth + SPACING;
+#else
 		posx += boxWidth + SPACING;
+#endif
 	}
 }
 
@@ -3097,8 +3187,8 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	// GenOnline @tweak arcticdolphin 28/11/2026 Players found the retail pips too big over their units.
 	if (usesGenOnlineUnitInfo())
 	{
-		boxWidth = getPipSize(s_emptyContainer->getImageWidth());
-		boxHeight = getPipSize(s_emptyContainer->getImageHeight());
+		boxWidth = getPipSize(s_emptyContainer->getImageWidth(), GENONLINE_CONTAIN_PIP_WIDTH);
+		boxHeight = getPipSize(s_emptyContainer->getImageHeight(), GENONLINE_CONTAIN_PIP_HEIGHT);
 	}
 	const Real SPACING = usesGenOnlineUnitInfo() ? INT_TO_REAL(getPipSpacing()) : 1.0f * TheInGameUI->getUnitInfoScaleFactor();
 #else
@@ -3123,7 +3213,11 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 28/11/2026 The retail row starts at the health bar and runs through it.
 	if (usesGenOnlineUnitInfo())
-		posy = healthBarRegion->hi.y + REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * TheInGameUI->getUnitInfoScaleFactor());
+		posy = healthBarRegion->hi.y + getPipGap();
+#endif
+#if defined(GENONLINE)
+	const Int rowLeft = posx;
+	const Real pipStep = getPipStep(s_emptyContainer->getImageWidth(), GENONLINE_CONTAIN_PIP_WIDTH);
 #endif
 
 	for (Int i = 0; i < numTotal; ++i)
@@ -3140,7 +3234,15 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 				(i < numInfantry) ? INFANTRY_COLOR : NON_INFANTRY_COLOR);
 		else
 			TheDisplay->drawImage(s_emptyContainer, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 29/11/2026 Each pip is placed from the start of the row, so rounding does not add up along it.
+		if (usesGenOnlineUnitInfo())
+			posx = rowLeft + REAL_TO_INT((i + 1) * pipStep + 0.5f);
+		else
+			posx += boxWidth + SPACING;
+#else
 		posx += boxWidth + SPACING;
+#endif
 	}
 }
 
@@ -3406,6 +3508,11 @@ void Drawable::drawHealing(const IRegion2D* healthBarRegion)
 				// GenOnline @tweak arcticdolphin 28/11/2026 The healing icon takes the width ratio of the health bar so it stays in proportion to the bar it sits on.
 				frameWidth = REAL_TO_INT(frameWidth * 0.74f);
 				frameHeight = REAL_TO_INT(frameHeight * 0.74f);
+				if (usesGenOnlineUnitInfo())
+				{
+					frameWidth = REAL_TO_INT(frameWidth * getUnitInfoCurveBoost());
+					frameHeight = REAL_TO_INT(frameHeight * getUnitInfoCurveBoost());
+				}
 #endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
@@ -3418,6 +3525,11 @@ void Drawable::drawHealing(const IRegion2D* healthBarRegion)
 				ICoord2D screen;
 				screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.75f) - (frameWidth * 0.5f) );
 				screen.y = REAL_TO_INT( healthBarRegion->lo.y - frameHeight );
+#if defined(GENONLINE)
+				// GenOnline @tweak arcticdolphin 29/11/2026 Icons over the bar stand one pip gap above it.
+				if (usesGenOnlineUnitInfo())
+					screen.y = healthBarRegion->lo.y - getPipGap() - frameHeight;
+#endif
 				getIconInfo()->m_icon[ typeIndex ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
 			}
@@ -3479,6 +3591,14 @@ void Drawable::drawEnthusiastic(const IRegion2D* healthBarRegion)
 
 			Int frameWidth = getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
 			Int frameHeight = getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
+#if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 29/11/2026 The icon follows the softened unit info curve like the pips.
+			if (usesGenOnlineUnitInfo())
+			{
+				frameWidth = REAL_TO_INT(frameWidth * getUnitInfoCurveBoost());
+				frameHeight = REAL_TO_INT(frameHeight * getUnitInfoCurveBoost());
+			}
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -3490,6 +3610,11 @@ void Drawable::drawEnthusiastic(const IRegion2D* healthBarRegion)
 			ICoord2D screen;
 			screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.25f) - (frameWidth * 0.5f) );
 			screen.y = healthBarRegion->hi.y + (frameHeight * 0.25);
+#if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 29/11/2026 Icons under the bar hang one pip gap below it, or below the pips.
+			if (usesGenOnlineUnitInfo())
+				screen.y = healthBarRegion->hi.y + getPipGap();
+#endif
 			getIconInfo()->m_icon[ iconIndex ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
 		}
@@ -3594,11 +3719,25 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 				Int size = REAL_TO_INT( barWidth * 0.5f );
 				frameHeight = REAL_TO_INT((INT_TO_REAL(size) / INT_TO_REAL(frameWidth)) * frameHeight);
 				frameWidth = size;
+#if defined(GENONLINE)
+				// GenOnline @tweak arcticdolphin 29/11/2026 The bomb takes its own image size on the unit info curve instead of a share of the bar width.
+				if (usesGenOnlineUnitInfo())
+				{
+					const Real bombScale = TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoCurveBoost() * GENONLINE_BOMB_ICON_SCALE;
+					frameWidth = REAL_TO_INT(getIconInfo()->m_icon[ ICON_CARBOMB ]->getCurrentFrameWidth() * bombScale);
+					frameHeight = REAL_TO_INT(getIconInfo()->m_icon[ ICON_CARBOMB ]->getCurrentFrameHeight() * bombScale);
+				}
+#endif
 
 				// given our scaled width and height we need to find the top left point to draw the image at
 				ICoord2D screen;
 				screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f) );
 				screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
+#if defined(GENONLINE)
+				// GenOnline @tweak arcticdolphin 29/11/2026 Icons under the bar hang one pip gap below it, or below the pips.
+				if (usesGenOnlineUnitInfo())
+					screen.y = healthBarRegion->hi.y + getPipGap();
+#endif
 
 				getIconInfo()->m_icon[ ICON_CARBOMB ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 				getIconInfo()->m_keepTillFrame[ ICON_CARBOMB ] = FOREVER;
@@ -3671,11 +3810,25 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						Int size = REAL_TO_INT( barWidth * 0.65f );
 						frameHeight = REAL_TO_INT((INT_TO_REAL(size) / INT_TO_REAL(frameWidth)) * frameHeight);
 						frameWidth = size;
+#if defined(GENONLINE)
+						// GenOnline @tweak arcticdolphin 29/11/2026 The bomb takes its own image size on the unit info curve instead of a share of the bar width.
+						if (usesGenOnlineUnitInfo())
+						{
+							const Real bombScale = TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoCurveBoost() * GENONLINE_BOMB_ICON_SCALE;
+							frameWidth = REAL_TO_INT(getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getCurrentFrameWidth() * bombScale);
+							frameHeight = REAL_TO_INT(getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getCurrentFrameHeight() * bombScale);
+						}
+#endif
 
 						// given our scaled width and height we need to find the top left point to draw the image at
 						ICoord2D screen;
 						screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f) );
 						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
+#if defined(GENONLINE)
+						// GenOnline @tweak arcticdolphin 29/11/2026 Icons under the bar hang one pip gap below it, or below the pips.
+						if (usesGenOnlineUnitInfo())
+							screen.y = healthBarRegion->hi.y + getPipGap();
+#endif
 
 						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
@@ -3711,11 +3864,25 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						Int size = REAL_TO_INT( barWidth * 0.65f );
 						frameHeight = REAL_TO_INT((INT_TO_REAL(size) / INT_TO_REAL(frameWidth)) * frameHeight);
 						frameWidth = size;
+#if defined(GENONLINE)
+						// GenOnline @tweak arcticdolphin 29/11/2026 The bomb takes its own image size on the unit info curve instead of a share of the bar width.
+						if (usesGenOnlineUnitInfo())
+						{
+							const Real bombScale = TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoCurveBoost() * GENONLINE_BOMB_ICON_SCALE;
+							frameWidth = REAL_TO_INT(getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->getCurrentFrameWidth() * bombScale);
+							frameHeight = REAL_TO_INT(getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->getCurrentFrameHeight() * bombScale);
+						}
+#endif
 
 						// given our scaled width and height we need to find the top left point to draw the image at
 						ICoord2D screen;
 						screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f) );
 						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
+#if defined(GENONLINE)
+						// GenOnline @tweak arcticdolphin 29/11/2026 Icons under the bar hang one pip gap below it, or below the pips.
+						if (usesGenOnlineUnitInfo())
+							screen.y = healthBarRegion->hi.y + getPipGap();
+#endif
 
 						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
@@ -3771,6 +3938,14 @@ void Drawable::drawDisabled(const IRegion2D* healthBarRegion)
 
 			Int frameWidth = getIconInfo()->m_icon[ ICON_DISABLED ]->getCurrentFrameWidth() * TheInGameUI->getUnitInfoScaleFactor();
 			Int frameHeight = getIconInfo()->m_icon[ ICON_DISABLED ]->getCurrentFrameHeight() * TheInGameUI->getUnitInfoScaleFactor();
+#if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 29/11/2026 The icon follows the softened unit info curve like the pips.
+			if (usesGenOnlineUnitInfo())
+			{
+				frameWidth = REAL_TO_INT(frameWidth * getUnitInfoCurveBoost());
+				frameHeight = REAL_TO_INT(frameHeight * getUnitInfoCurveBoost());
+			}
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -3783,6 +3958,11 @@ void Drawable::drawDisabled(const IRegion2D* healthBarRegion)
 			ICoord2D screen;
 			screen.x = healthBarRegion->lo.x;
 			screen.y = healthBarRegion->hi.y - (frameHeight + barHeight);
+#if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 29/11/2026 Icons over the bar stand one pip gap above it.
+			if (usesGenOnlineUnitInfo())
+				screen.y = healthBarRegion->lo.y - getPipGap() - frameHeight;
+#endif
 			getIconInfo()->m_icon[ ICON_DISABLED ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
 		}
@@ -3928,8 +4108,8 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 	Real vetBoxHeight = image->getImageHeight() * objScale * TheInGameUI->getUnitInfoScaleFactor();
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 28/11/2026 Players found the retail rank chevrons too big over their units.
-	vetBoxWidth *= getVeterancyIconScale();
-	vetBoxHeight *= getVeterancyIconScale();
+	vetBoxWidth *= getUnitInfoIconScale();
+	vetBoxHeight *= getUnitInfoIconScale();
 #endif
 
 	//
@@ -3952,6 +4132,12 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 		Int pipRowWidth = 0;
 		Int pipRowHeight = 0;
 		getGenOnlinePipRow(pipRowWidth, pipRowHeight);
+		if (usesGenOnlineUnitInfo())
+		{
+			// GenOnline @tweak arcticdolphin 29/11/2026 The chevrons sit one pip gap after the end of the bar, centred on it.
+			screenCenter.x = healthBarRegion->hi.x + getPipSpacing() - 1;
+			screenCenter.y = healthBarRegion->lo.y + REAL_TO_INT((healthBarRegion->height() - vetBoxHeight) * 0.5f) - 1;
+		}
 		if (pipRowWidth > 0)
 			screenCenter.x = max(screenCenter.x, healthBarRegion->lo.x + pipRowWidth);
 #endif
@@ -4064,19 +4250,43 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		}
 
 #if defined(GENONLINE)
-		// GenOnline @tweak arcticdolphin 29/11/2026 The bar keeps the retail size and outline, its fill is shaded in rows like the pips where it has the rows for it.
+		// GenOnline @tweak arcticdolphin 29/11/2026 The bar follows the unit info curve, the colour stays solid in whole rows and only the outer edge of the border blends, its fill shaded in rows like the pips where it has the rows for it.
 		if (usesGenOnlineUnitInfo())
 		{
-			const Int outline = max(1, healthBarRegion->height() / (Int)defaultHealthBoxHeight);
-			const Int rows = healthBarRegion->height() - 2 * outline;
-			const Real fillWidth = healthBarRegion->width() * healthRatio;
+			const HealthBarLayout layout(getHealthBarHeight(getRetailHealthBarHeight(obj)));
+			const Int border = layout.borderRows;
+			const Int left = healthBarRegion->lo.x;
+			const Int right = healthBarRegion->hi.x;
+			const Int innerLeft = left + border;
+			const Int innerRight = max(innerLeft, right - border);
+			const Int fillEnd = innerLeft + REAL_TO_INT((innerRight - innerLeft) * healthRatio);
 			// The lost health shows the ground through a dark well, as an empty pip does.
-			TheDisplay->drawFillRect( healthBarRegion->lo.x + fillWidth, healthBarRegion->lo.y + outline, healthBarRegion->width() - fillWidth, rows, GameMakeColor(20, 18, 14, 140) );
+			const Color well = GameMakeColor(20, 18, 14, 140);
+			const Int rows = layout.rows();
 			for (Int row = 0; row < rows; ++row)
 			{
-				TheDisplay->drawFillRect( healthBarRegion->lo.x, healthBarRegion->lo.y + outline + row, fillWidth, 1, shadeHealthBarRow(color, row, rows) );
+				const Int y = healthBarRegion->lo.y + row;
+				const Int fromEdge = min(row, rows - 1 - row);
+				const Bool borderRow = fromEdge < border;
+				const Int fillRow = row - border;
+				const Real rowAlpha = borderRow ? layout.borderAlpha(fromEdge) : (fillRow < layout.fillRows ? 1.0f : layout.partialAlpha);
+				for (Int column = 0; column < border; ++column)
+				{
+					const Color side = withAlpha(outlineColor, rowAlpha * layout.borderAlpha(column));
+					TheDisplay->drawFillRect( left + column, y, 1, 1, side );
+					TheDisplay->drawFillRect( right - 1 - column, y, 1, 1, side );
+				}
+				if (borderRow)
+				{
+					if (innerRight > innerLeft)
+						TheDisplay->drawFillRect( innerLeft, y, innerRight - innerLeft, 1, withAlpha(outlineColor, rowAlpha) );
+					continue;
+				}
+				if (fillEnd > innerLeft)
+					TheDisplay->drawFillRect( innerLeft, y, fillEnd - innerLeft, 1, withAlpha(shadeHealthBarRow(color, min(fillRow, layout.fillRows - 1), layout.fillRows), rowAlpha) );
+				if (innerRight > fillEnd)
+					TheDisplay->drawFillRect( fillEnd, y, innerRight - fillEnd, 1, withAlpha(well, rowAlpha) );
 			}
-			TheDisplay->drawOpenRect( healthBarRegion->lo.x, healthBarRegion->lo.y, healthBarRegion->width(), healthBarRegion->height(), outline, outlineColor );
 		}
 		else
 #endif
