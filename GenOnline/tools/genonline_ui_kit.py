@@ -1367,7 +1367,7 @@ def unit_shape_piece(w, h, polygon, upper, lower, shades, seam=None, bands=(), o
 
 
 UNIT_PIP_TIP = 1.75  # retail px from a point of a contain pip to its straight sides, as the retail lozenge
-UNIT_EMPTY_PIP_OUTLINE = 1.0  # retail frames an empty contain pip with a full retail px of black
+UNIT_PIP_OUTLINE = 1.0  # a full retail px frame on every contain pip, so full and empty pips share one shape as retail
 
 
 def unit_pip_piece(w, h, shades):
@@ -1377,7 +1377,7 @@ def unit_pip_piece(w, h, shades):
                (middle, bottom), (left, bottom - UNIT_PIP_TIP), (left, top + UNIT_PIP_TIP)]
     return unit_shape_piece(w, h, hexagon, [hexagon[5], hexagon[0], hexagon[1]], [hexagon[2], hexagon[3], hexagon[4]], shades,
                             bands=() if shades is None else UNIT_PIP_BANDS,
-                            outline=UNIT_EMPTY_PIP_OUTLINE if shades is None else UNIT_OUTLINE_WIDTH)
+                            outline=UNIT_PIP_OUTLINE)
 
 
 UNIT_SHELL_SEAM = 3.5       # retail px from the top to the case mouth, as the retail seam
