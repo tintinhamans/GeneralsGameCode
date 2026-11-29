@@ -51,6 +51,9 @@ namespace GenOnlineClientFile
 	// %LOCALAPPDATA%\genonline without a trailing separator, empty when the folder cannot be resolved.
 	std::wstring RootFolder();
 
+	// Replaces RootFolder() for this process, so the unit tests never write into the profile of the player. Empty restores the default.
+	void SetRootFolderOverride(const std::wstring& folder);
+
 	// RootFolder()\settings.client.json, empty when the folder cannot be resolved.
 	std::wstring DefaultPath();
 

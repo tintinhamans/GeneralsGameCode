@@ -143,8 +143,24 @@ bool ShouldSave(ReadStatus status, const nlohmann::json& onDisk, const nlohmann:
 	return status == ReadStatus::Ok && onDisk != toWrite;
 }
 
+// A function local, so a static object of another file can set it before main.
+static std::wstring& RootFolderOverride()
+{
+	static std::wstring folder;
+	return folder;
+}
+
+void SetRootFolderOverride(const std::wstring& folder)
+{
+	RootFolderOverride() = folder;
+}
+
 std::wstring RootFolder()
 {
+	if (!RootFolderOverride().empty())
+	{
+		return RootFolderOverride();
+	}
 	PWSTR folder = nullptr;
 	std::wstring path;
 	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &folder)) && folder != nullptr && folder[0] != L'\0')
