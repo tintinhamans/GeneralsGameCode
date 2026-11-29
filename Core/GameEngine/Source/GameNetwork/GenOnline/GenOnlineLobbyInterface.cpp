@@ -2059,7 +2059,8 @@ void GenOnlineLobbyInterface::StartMatchFromService(const GenOnlineRealtime::Gam
 
 	GenOnlineServicesManager::GetInstance()->ResetScreenshot_StartMatch();
 	GenOnlineServicesManager::GetInstance()->NoteMatchStarted(m_CurrentMatchID);
-	if (!event.screenshot_url.isNull)
+	// A game without a match has no match to file the screenshot and its upload report under.
+	if (!event.screenshot_url.isNull && m_CurrentMatchID != 0)
 	{
 		GenOnlineServicesManager::GetInstance()->SetScreenshotS3URI_StartMatch(event.screenshot_url.value.c_str());
 	}
