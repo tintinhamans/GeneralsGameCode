@@ -2761,7 +2761,25 @@ void Drawable::drawIconUI()
 		if( obj->isEffectivelyDead() || obj->isKindOf( KINDOF_IGNORED_IN_GUI )) // object explicitly wants nothing to do with these icons, so...
 			return;
 		drawHealing( healthBarRegion );//call so dead things can kill their healing icons
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 29/11/2026 The icons under the health bar move below the pip row instead of covering it.
+		IRegion2D belowPipsStorage;
+		const IRegion2D* belowPips = healthBarRegion;
+		Int pipRowWidth = 0;
+		Int pipRowHeight = 0;
+		if (healthBarRegion)
+			getGenOnlinePipRow(pipRowWidth, pipRowHeight);
+		if (pipRowHeight > 0)
+		{
+			belowPipsStorage = *healthBarRegion;
+			belowPipsStorage.lo.y += pipRowHeight;
+			belowPipsStorage.hi.y += pipRowHeight;
+			belowPips = &belowPipsStorage;
+		}
+		drawBombed( belowPips );
+#else
 		drawBombed( healthBarRegion );
+#endif
 
 
 		//Disabled for multiplay!
@@ -2770,7 +2788,11 @@ void Drawable::drawIconUI()
 		if ( drawsAnyUIText() )
 			TheGameClient->addTextBearingDrawable( this );
 
+#if defined(GENONLINE)
+		drawEnthusiastic( belowPips );
+#else
 		drawEnthusiastic( healthBarRegion );
+#endif
 #ifdef ALLOW_DEMORALIZE
 		drawDemoralized( healthBarRegion );
 #endif
@@ -2864,6 +2886,52 @@ static Bool usesGenOnlineUnitInfo()
 static Real getUnitInfoIconScale()
 {
 	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE : 1.0f;
+}
+#endif
+
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+#if defined(GENONLINE)
+// GenOnline @tweak arcticdolphin 29/11/2026 Uses the same show rules and sizes as drawAmmo and drawContained.
+void Drawable::getGenOnlinePipRow( Int &width, Int &height )
+{
+	width = 0;
+	height = 0;
+	if (!usesGenOnlineUnitInfo())
+		return;
+
+	const Object *obj = getObject();
+	if (!obj || !(
+				TheGlobalData->m_showObjectHealth &&
+				(isSelected() || (TheInGameUI && (TheInGameUI->getMousedOverDrawableID() == getID()))) &&
+				obj->getControllingPlayer() == rts::getObservedOrLocalPlayer()
+			))
+		return;
+
+	const Real unitInfoScale = TheInGameUI->getUnitInfoScaleFactor();
+	const Int spacing = REAL_TO_INT(1.0f * unitInfoScale);
+	Int numTotal = 0;
+	Int numFull = 0;
+	const Image* pip = nullptr;
+	Int count = 0;
+	if (s_fullAmmo && s_emptyAmmo && obj->getAmmoPipShowingInfo(numTotal, numFull) && numTotal > 0)
+	{
+		pip = s_emptyAmmo;
+		count = numTotal;
+	}
+	ContainModuleInterface* container = obj->getContain();
+	if (s_emptyContainer && container && container->getContainerPipsToShow(numTotal, numFull) && numFull > 0 && numTotal > count)
+	{
+		pip = s_emptyContainer;
+		count = numTotal;
+	}
+	if (pip == nullptr)
+		return;
+
+	const Int boxWidth = REAL_TO_INT(INT_TO_REAL(REAL_TO_INT(pip->getImageWidth() * unitInfoScale)) * getUnitInfoIconScale());
+	const Int boxHeight = REAL_TO_INT(INT_TO_REAL(REAL_TO_INT(pip->getImageHeight() * unitInfoScale)) * getUnitInfoIconScale());
+	width = count * (boxWidth + spacing);
+	height = REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * unitInfoScale) + 1 + boxHeight;
 }
 #endif
 
@@ -3819,6 +3887,14 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 	if (healthBarRegion)
 	{
 		screenCenter.x += healthBarRegion->width() * 0.65f;
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 29/11/2026 A pip row longer than the health bar would run under the rank chevrons.
+		Int pipRowWidth = 0;
+		Int pipRowHeight = 0;
+		getGenOnlinePipRow(pipRowWidth, pipRowHeight);
+		if (pipRowWidth > 0)
+			screenCenter.x = max(screenCenter.x, healthBarRegion->lo.x + pipRowWidth);
+#endif
 
 		TheDisplay->drawImage(image, screenCenter.x + 1, screenCenter.y + 1, screenCenter.x + 1 + vetBoxWidth, screenCenter.y + 1 + vetBoxHeight);
 	}

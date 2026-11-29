@@ -774,6 +774,10 @@ private:
 	void drawAmmo( const IRegion2D *healthBarRegion );							///< draw icons
 	void drawContained( const IRegion2D *healthBarRegion );					///< draw icons
 	void drawVeterancy( const IRegion2D *healthBarRegion );					///< draw veterency information
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 29/11/2026 The size of the pip row the GenOnline style hangs under the health bar, zero when no pips show.
+	void getGenOnlinePipRow( Int &width, Int &height );
+#endif
 
 	void drawEmoticon( const IRegion2D* healthBarRegion );
 	void drawHealthBar( const IRegion2D* healthBarRegion );					///< draw heath bar
