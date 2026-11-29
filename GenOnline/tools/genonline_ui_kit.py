@@ -1303,8 +1303,8 @@ UNIT_AMMO = (rgba("#FFFBC0"), (rgba("#FFF200"), rgba("#FFD000"), rgba("#F7A81D")
 # luminance only, so the infantry or vehicle colour the engine multiplies in keeps its hue: retail FFFFFF centre, CDCDCD sides
 UNIT_TINTED = (rgba("#FFFFFF"), (rgba("#FFFFFF"), rgba("#E6E6E6"), rgba("#CDCDCD"), rgba("#B0B0B0")), rgba("#999999"))
 UNIT_TONE_WIDTH = 0.5      # retail px of each tone from the centre column out
-UNIT_WELL = rgba("#4E4A44", 0.85)  # an empty slot is a mid grey body, as retail, so it reads on dark ground
-UNIT_WELL_EDGE = rgba("#706A62", 1.0)  # a rim a step lighter than the body, so an empty slot keeps an edge without a bright line
+UNIT_WELL = rgba("#4A4640", 1.0)  # an empty slot is an opaque mid grey body, as retail, so light ground does not wash it out
+UNIT_WELL_EDGE = rgba("#6E685F", 1.0)  # a rim a step lighter than the body, so an empty slot keeps an edge without a bright line
 UNIT_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_ROW = 1.0 / SCALE     # one texel, the unit of every edge below so the cells stay hard under filtering
 UNIT_OUTLINE_WIDTH = 2 * UNIT_ROW  # about one screen pixel at 1080p
