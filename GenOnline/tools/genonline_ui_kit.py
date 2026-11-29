@@ -1283,15 +1283,16 @@ class VanBar:
 # Unit info: the rank chevrons and the ammo pips the game draws over selected units (Drawable.cpp drawVeterancy, drawAmmo),
 # under the retail names at the retail sizes. At five retail px wide only whole pixels stay sharp, so the art is hand placed
 # pixel art on the retail pixel structure, each retail px one solid SCALE x SCALE block. The chevrons catch the light at
-# their peaks and darken at their tips, the full shell is lit from the top left. The contain pips stay retail. Its own
-# atlas, the Retail style leaves the files out and keeps the retail art.
+# their peaks and darken at their tips, the full shell is lit from the top left. The contain pips (drawContained) are one
+# lozenge for full and empty inside an outline of half a retail px, sampled per texel. Its own atlas, the Retail style
+# leaves the files out and keeps the retail art.
 # =================================================================================================
 
 UNIT_INFO_TEXTURE_NAME = "GenOnline_UnitInfo.tga"
 UNIT_INFO_TEXTURE_PATH = DATA / "Art" / "Textures" / UNIT_INFO_TEXTURE_NAME
 UNIT_INFO_INI_PATH = DATA / "Data" / "INI" / "MappedImages" / "TextureSize_512" / "ZZ_GenOnline_UnitInfo.INI"
 UNIT_INFO_ATLAS_WIDTH = 64
-UNIT_INFO_TITLE = "the unit rank chevrons and ammo pips"
+UNIT_INFO_TITLE = "the unit rank chevrons and ammo and contain pips"
 
 UNIT_PIXELS = {
     ".": None,
@@ -1329,11 +1330,55 @@ def unit_pixel_piece(rows):
     return [[colors[key] for key in row for _ in range(SCALE)] for row in rows for _ in range(SCALE)]
 
 
+# A full contain pip is near white because the engine tints it green or blue: a white centre column, light grey sides, a
+# grey band across the upper body as retail and a grey lower facet. An empty one is the retail warm grey.
+UNIT_PIP_WHITE = rgba("#FFFFFF")
+UNIT_PIP_SIDE = rgba("#CDCDCD")
+UNIT_PIP_SHADE = rgba("#818181")
+UNIT_PIP_WELL = rgba("#736356")
+UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
+UNIT_PIP_OUTLINE_WIDTH = 0.5  # retail px, about one screen pixel at 1080p
+UNIT_PIP_TIP = 1.75           # retail px from a point of the lozenge to its straight sides, as the retail pip
+UNIT_PIP_BAND = 4.5           # retail px from the top to the centre of the band
+UNIT_PIP_INSET = 1.0 / SCALE  # one clear texel around the pip, so filtering never pulls in a neighbour
+
+
+def unit_inside(x, y, polygon):
+    """Whether a point lies inside a convex polygon listed clockwise on screen, edges included."""
+    for (ax, ay), (bx, by) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (bx - ax) * (y - ay) - (by - ay) * (x - ax) < 0.0:
+            return False
+    return True
+
+
+def unit_pip_piece(w, h, full):
+    """A contain pip, a narrow vertical hexagon with pointed ends, sampled once per texel so its edges stay hard."""
+    left, right, top, bottom, middle = UNIT_PIP_INSET, w - UNIT_PIP_INSET, UNIT_PIP_INSET, h - UNIT_PIP_INSET, w / 2.0
+    hexagon = [(middle, top), (right, top + UNIT_PIP_TIP), (right, bottom - UNIT_PIP_TIP),
+               (middle, bottom), (left, bottom - UNIT_PIP_TIP), (left, top + UNIT_PIP_TIP)]
+    lower = hexagon[2:5]
+
+    def sample(x, y):
+        if not unit_inside(x, y, hexagon):
+            return TRANSPARENT
+        if map_edge_distance(x, y, hexagon) < UNIT_PIP_OUTLINE_WIDTH:
+            return UNIT_PIP_OUTLINE
+        if not full:
+            return UNIT_PIP_WELL
+        if abs(y - UNIT_PIP_BAND) < 0.5 or min(map_edge_distance(x, y, [a, b]) for a, b in zip(lower, lower[1:])) < 2 * UNIT_PIP_OUTLINE_WIDTH:
+            return UNIT_PIP_SHADE
+        return UNIT_PIP_WHITE if abs(x - middle) < 0.5 else UNIT_PIP_SIDE
+
+    step = 1.0 / SCALE
+    return [[sample((tx + 0.5) * step, (ty + 0.5) * step) for tx in range(w * SCALE)] for ty in range(h * SCALE)]
+
+
 def unit_info_pieces():
     """The retail image names at the retail sizes in retail px."""
     arts = [("SCVeter1", unit_chevrons(1)), ("SCVeter2", unit_chevrons(2)), ("SCVeter3", unit_chevrons(3)),
             ("SCPAmmoFull", UNIT_AMMO_FULL), ("SCPAmmoEmpty", UNIT_AMMO_EMPTY)]
-    return [(name, len(rows[0]), len(rows), unit_pixel_piece(rows)) for name, rows in arts]
+    pips = [("SCPPipFull", 4, 12, unit_pip_piece(4, 12, True)), ("SCPPipEmpty", 4, 12, unit_pip_piece(4, 12, False))]
+    return [(name, len(rows[0]), len(rows), unit_pixel_piece(rows)) for name, rows in arts] + pips
 
 # ============================== end of the unit info section ==============================
 

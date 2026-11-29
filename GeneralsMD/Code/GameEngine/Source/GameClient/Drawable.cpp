@@ -3088,7 +3088,15 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 			TheDisplay->drawImage(s_fullContainer, posx, posy, posx + boxWidth, posy + boxHeight,
 				(i < numInfantry) ? INFANTRY_COLOR : NON_INFANTRY_COLOR);
 		else
+		{
+#if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 29/11/2026 The GenOnline full and empty pips share one shape, so both start on the same row.
+			if (usesGenOnlineUnitInfo())
+				TheDisplay->drawImage(s_emptyContainer, posx, posy, posx + boxWidth, posy + boxHeight);
+			else
+#endif
 			TheDisplay->drawImage(s_emptyContainer, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
+		}
 		posx += boxWidth + SPACING;
 	}
 }
