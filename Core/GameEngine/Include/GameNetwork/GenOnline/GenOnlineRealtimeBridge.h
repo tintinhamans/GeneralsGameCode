@@ -46,10 +46,12 @@ std::string BadgeTag(const std::vector<std::string>& badges);
 
 bool HasPermission(const char* szPermission);
 
-// Keeps the name tag and badges of every member the service sends, so any view of a user can show its role and Name#tag.
+// Keeps the name, name tag and badges of every member the service sends, so any view of a user can show its name, role and Name#tag.
 void RememberMember(const GenOnlineRealtime::Member& member);
 // The tag of the user, empty when the service sent none.
 std::string TagOf(int64_t userID);
+// The last name the service sent for the user, empty for a user it never sent.
+std::string NameOf(int64_t userID);
 // The badges of the user, empty when the service sent none.
 std::vector<std::string> BadgesOf(int64_t userID);
 

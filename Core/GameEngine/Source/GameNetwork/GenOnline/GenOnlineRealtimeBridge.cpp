@@ -94,6 +94,7 @@ namespace
 	std::mutex s_tagsMutex;
 	std::map<int64_t, std::string> s_tags;
 	std::map<int64_t, std::vector<std::string>> s_memberBadges;
+	std::map<int64_t, std::string> s_names;
 }
 
 void RememberMember(const GenOnlineRealtime::Member& member)
@@ -108,6 +109,17 @@ void RememberMember(const GenOnlineRealtime::Member& member)
 		s_tags[member.id] = *member.tag;
 	}
 	s_memberBadges[member.id] = member.badges;
+	if (!member.name.empty())
+	{
+		s_names[member.id] = member.name;
+	}
+}
+
+std::string NameOf(int64_t userID)
+{
+	std::scoped_lock<std::mutex> lock(s_tagsMutex);
+	auto it = s_names.find(userID);
+	return it != s_names.end() ? it->second : std::string();
 }
 
 std::vector<std::string> BadgesOf(int64_t userID)

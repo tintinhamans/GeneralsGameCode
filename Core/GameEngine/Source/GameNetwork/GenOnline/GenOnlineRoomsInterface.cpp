@@ -1730,6 +1730,8 @@ void GenOnlineRoomsInterface::OnRealtimeRoomMessage(const GenOnlineRealtime::Cha
 	{
 		return;
 	}
+	// The author can leave the channel while the line stays, its context menu still needs the name.
+	GenOnlineRealtimeBridge::RememberMember(message.author);
 	for (const GenOnlineRealtime::ChannelChatLine& line : m_ChannelChat.AddLive(message))
 	{
 		ShowRoomChatLine(line);
@@ -1738,6 +1740,10 @@ void GenOnlineRoomsInterface::OnRealtimeRoomMessage(const GenOnlineRealtime::Cha
 
 void GenOnlineRoomsInterface::OnRealtimeChannelHistory(const GenOnlineRealtime::ChannelHistoryEvent& event)
 {
+	for (const GenOnlineRealtime::ChatMessage& message : event.messages)
+	{
+		GenOnlineRealtimeBridge::RememberMember(message.author);
+	}
 	const GenOnlineRealtime::ChannelChatUpdate update = m_ChannelChat.AddHistory(event);
 	for (uint32_t key : update.removed)
 	{
