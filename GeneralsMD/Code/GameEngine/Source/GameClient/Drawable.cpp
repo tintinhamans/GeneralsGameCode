@@ -2674,21 +2674,30 @@ static Real getUnitInfoIconScale()
 	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE * getUnitInfoFloorBoost() : 1.0f;
 }
 
-// One pixel at 1080p, where the resolution scale is 2.4, and thicker only with the resolution.
-static Int getHealthBarOutline()
+// The rank chevrons shrink with the health bar they hang from, so they keep no floor.
+static Real getVeterancyIconScale()
 {
-	return max(1, REAL_TO_INT(max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) / 2.4f + 0.5f));
+	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE : 1.0f;
 }
 
-// At least three rows, so the light top row, the body and the dark bottom row all show.
-static Int getHealthBarFill()
+// The pip size is rounded once from the image, so it does not step twice as the camera moves.
+static Int getPipSize(Int imageSize)
 {
-	return max(3, REAL_TO_INT(GENONLINE_HEALTH_BAR_FILL * TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoFloorBoost() + 0.5f));
+	return max(1, REAL_TO_INT(imageSize * TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoIconScale() + 0.5f));
+}
+
+// A whole pixel gap, because a fraction truncates to a gap that jumps between zero and one pixel.
+static Int getPipSpacing()
+{
+	return max(1, REAL_TO_INT(TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoFloorBoost() * 0.5f + 0.5f));
 }
 
 // The fill is shaded like the pips in crisp rows: a light top row, the body stepping darker downwards and a dark bottom row.
+// A fill of fewer than three rows keeps the plain colour, as the retail bar has.
 static Color shadeHealthBarRow(Color color, Int row, Int rows)
 {
+	if (rows < 3)
+		return color;
 	UnsignedByte r, g, b, a;
 	GameGetColorComponents(color, &r, &g, &b, &a);
 	if (row == 0)
@@ -2741,11 +2750,6 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 
 	// do this so health bar doesn't get too skinny after scaling
 	healthBoxHeight = max(defaultHealthBoxHeight, healthBoxHeight);
-#if defined(GENONLINE)
-	// GenOnline @tweak arcticdolphin 29/11/2026 The retail bar is one row of colour between two outline rows at 1080p, so the outline dominates.
-	if (usesGenOnlineUnitInfo())
-		healthBoxHeight = INT_TO_REAL(getHealthBarFill() + 2 * getHealthBarOutline());
-#endif
 
 	// figure out the final region for the health box
 	region.lo.x = screenCenter.x - healthBoxWidth * 0.5f;
@@ -2950,7 +2954,7 @@ void Drawable::getGenOnlinePipRow( Int &width, Int &height )
 		return;
 
 	const Real unitInfoScale = TheInGameUI->getUnitInfoScaleFactor();
-	const Int spacing = REAL_TO_INT(1.0f * unitInfoScale);
+	const Int spacing = getPipSpacing();
 	Int numTotal = 0;
 	Int numFull = 0;
 	const Image* pip = nullptr;
@@ -2969,8 +2973,8 @@ void Drawable::getGenOnlinePipRow( Int &width, Int &height )
 	if (pip == nullptr)
 		return;
 
-	const Int boxWidth = REAL_TO_INT(INT_TO_REAL(REAL_TO_INT(pip->getImageWidth() * unitInfoScale)) * getUnitInfoIconScale());
-	const Int boxHeight = REAL_TO_INT(INT_TO_REAL(REAL_TO_INT(pip->getImageHeight() * unitInfoScale)) * getUnitInfoIconScale());
+	const Int boxWidth = getPipSize(pip->getImageWidth());
+	const Int boxHeight = getPipSize(pip->getImageHeight());
 	width = count * (boxWidth + spacing);
 	height = REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * unitInfoScale) + 1 + boxHeight;
 }
@@ -3009,10 +3013,15 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	Int boxHeight = s_emptyAmmo->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 28/11/2026 Players found the retail pips too big over their units.
-	boxWidth = REAL_TO_INT(boxWidth * getUnitInfoIconScale());
-	boxHeight = REAL_TO_INT(boxHeight * getUnitInfoIconScale());
-#endif
+	if (usesGenOnlineUnitInfo())
+	{
+		boxWidth = getPipSize(s_emptyAmmo->getImageWidth());
+		boxHeight = getPipSize(s_emptyAmmo->getImageHeight());
+	}
+	const Real SPACING = usesGenOnlineUnitInfo() ? INT_TO_REAL(getPipSpacing()) : 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#else
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#endif
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
@@ -3086,10 +3095,15 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	Int boxHeight = s_emptyContainer->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 28/11/2026 Players found the retail pips too big over their units.
-	boxWidth = REAL_TO_INT(boxWidth * getUnitInfoIconScale());
-	boxHeight = REAL_TO_INT(boxHeight * getUnitInfoIconScale());
-#endif
+	if (usesGenOnlineUnitInfo())
+	{
+		boxWidth = getPipSize(s_emptyContainer->getImageWidth());
+		boxHeight = getPipSize(s_emptyContainer->getImageHeight());
+	}
+	const Real SPACING = usesGenOnlineUnitInfo() ? INT_TO_REAL(getPipSpacing()) : 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#else
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#endif
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
@@ -3117,7 +3131,12 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 		const Color INFANTRY_COLOR = GameMakeColor(0, 255, 0, 255);
 		const Color NON_INFANTRY_COLOR = GameMakeColor(0, 0, 255, 255);
 		if (i < numFull)
+#if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 29/11/2026 Full and empty pips share one baseline.
+			TheDisplay->drawImage(s_fullContainer, posx, usesGenOnlineUnitInfo() ? posy + 1 : posy, posx + boxWidth, (usesGenOnlineUnitInfo() ? posy + 1 : posy) + boxHeight,
+#else
 			TheDisplay->drawImage(s_fullContainer, posx, posy, posx + boxWidth, posy + boxHeight,
+#endif
 				(i < numInfantry) ? INFANTRY_COLOR : NON_INFANTRY_COLOR);
 		else
 			TheDisplay->drawImage(s_emptyContainer, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
@@ -3909,8 +3928,8 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 	Real vetBoxHeight = image->getImageHeight() * objScale * TheInGameUI->getUnitInfoScaleFactor();
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 28/11/2026 Players found the retail rank chevrons too big over their units.
-	vetBoxWidth *= getUnitInfoIconScale();
-	vetBoxHeight *= getUnitInfoIconScale();
+	vetBoxWidth *= getVeterancyIconScale();
+	vetBoxHeight *= getVeterancyIconScale();
 #endif
 
 	//
@@ -4045,10 +4064,10 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		}
 
 #if defined(GENONLINE)
-		// GenOnline @tweak arcticdolphin 29/11/2026 The fill is shaded in rows like the pips and the outline stays thin.
+		// GenOnline @tweak arcticdolphin 29/11/2026 The bar keeps the retail size and outline, its fill is shaded in rows like the pips where it has the rows for it.
 		if (usesGenOnlineUnitInfo())
 		{
-			const Int outline = getHealthBarOutline();
+			const Int outline = max(1, healthBarRegion->height() / (Int)defaultHealthBoxHeight);
 			const Int rows = healthBarRegion->height() - 2 * outline;
 			const Real fillWidth = healthBarRegion->width() * healthRatio;
 			// The lost health shows the ground through a dark well, as an empty pip does.

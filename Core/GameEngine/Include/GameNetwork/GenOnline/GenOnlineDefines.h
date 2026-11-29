@@ -64,8 +64,6 @@ void GenOnlineShowCommunicatorNotice(long long peerUserID, UnicodeString message
 #define GENONLINE_UNIT_INFO_PIP_GAP 0.6f
 // The camera share of the unit info scale stops shrinking at this share of the default camera height, so icons stay readable far out.
 #define GENONLINE_UNIT_INFO_MIN_CAMERA_SCALE 0.75f
-// The coloured fill of the health bar between its outlines, in unit info scale units.
-#define GENONLINE_HEALTH_BAR_FILL 1.2f
 
 // The OAuth client id names the game tree.
 #if RTS_GENERALS
