@@ -115,6 +115,13 @@ struct RestOutcome
 	}
 };
 
+// The service has no such friend request, so the client shows one it no longer holds, for example one whose sender erased the account.
+inline bool IsMissingFriendRequest(const RestOutcome& outcome)
+{
+	return outcome.delivered && outcome.status == 404 && outcome.error.code == "not_found"
+		&& outcome.error.params.is_object() && outcome.error.params.value("what", std::string()) == "friend_request";
+}
+
 inline RestOutcome MakeRestOutcome(bool delivered, int status, const std::string& body)
 {
 	RestOutcome outcome;

@@ -258,6 +258,10 @@ std::wstring NotFoundText(const nlohmann::json& params)
 	{
 		return L"That game could not be found. It may have closed.";
 	}
+	if (what == "friend_request")
+	{
+		return L"That friend request no longer exists.";
+	}
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Realtime] Request failed with not_found for %s", what.c_str());
 	return GENERIC_FAILURE_TEXT;
 }

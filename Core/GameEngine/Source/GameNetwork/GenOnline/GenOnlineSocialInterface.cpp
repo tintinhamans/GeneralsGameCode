@@ -116,6 +116,14 @@ void GenOnlineSocialInterface::AcceptPendingRequest(int64_t target_user_id)
 			// The FriendPresence of the new friend usually arrived before this answer and is kept on the request.
 			std::scoped_lock<std::mutex> lock(pThis->m_friendsMapMutex);
 			GenOnlineRealtime::MoveAcceptedRequest(pThis->m_mapFriends, pThis->m_mapPendingRequests, target_user_id);
+		},
+		[target_user_id](GenOnlineSocialInterface* pThis, const GenOnlineRealtime::RestOutcome& outcome)
+		{
+			if (GenOnlineRealtime::IsMissingFriendRequest(outcome))
+			{
+				std::scoped_lock<std::mutex> lock(pThis->m_friendsMapMutex);
+				pThis->m_mapPendingRequests.erase(target_user_id);
+			}
 		});
 	if (m_numTotalNotifications > 0) --m_numTotalNotifications;
 	TriggerCallback_OnNumberGlobalNotificationsChanged();
@@ -127,6 +135,14 @@ void GenOnlineSocialInterface::RejectPendingRequest(int64_t target_user_id)
 		{
 			std::scoped_lock<std::mutex> lock(pThis->m_friendsMapMutex);
 			pThis->m_mapPendingRequests.erase(target_user_id);
+		},
+		[target_user_id](GenOnlineSocialInterface* pThis, const GenOnlineRealtime::RestOutcome& outcome)
+		{
+			if (GenOnlineRealtime::IsMissingFriendRequest(outcome))
+			{
+				std::scoped_lock<std::mutex> lock(pThis->m_friendsMapMutex);
+				pThis->m_mapPendingRequests.erase(target_user_id);
+			}
 		});
 	if (m_numTotalNotifications > 0) --m_numTotalNotifications;
 	TriggerCallback_OnNumberGlobalNotificationsChanged();
@@ -435,9 +451,10 @@ static void RefreshCommunicator()
 	GenOnlineRefreshIgnoreList();
 }
 
-void GenOnlineSocialInterface::CallSocialRest(GenOnlineRealtimeBridge::RestMethod method, const std::string& path, const std::string& body, std::function<void(GenOnlineSocialInterface* pThis)> onSuccess)
+void GenOnlineSocialInterface::CallSocialRest(GenOnlineRealtimeBridge::RestMethod method, const std::string& path, const std::string& body, std::function<void(GenOnlineSocialInterface* pThis)> onSuccess,
+	std::function<void(GenOnlineSocialInterface* pThis, const GenOnlineRealtime::RestOutcome& outcome)> onFailure)
 {
-	GenOnlineRealtimeBridge::CallRest(method, path, body, [onSuccess](const GenOnlineRealtime::RestOutcome& outcome)
+	GenOnlineRealtimeBridge::CallRest(method, path, body, [onSuccess, onFailure](const GenOnlineRealtime::RestOutcome& outcome)
 		{
 			GenOnlineSocialInterface* pThis = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
 			if (pThis == nullptr)
@@ -446,6 +463,11 @@ void GenOnlineSocialInterface::CallSocialRest(GenOnlineRealtimeBridge::RestMetho
 			}
 			if (!outcome.Succeeded())
 			{
+				if (onFailure)
+				{
+					onFailure(pThis, outcome);
+					RefreshCommunicator();
+				}
 				GenOnlineShowNotificationBox(AsciiString::TheEmptyString, UnicodeString(GenOnlineRealtimeBridge::FailureText(outcome).c_str()));
 				return;
 			}
