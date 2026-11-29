@@ -2691,31 +2691,21 @@ static void placeStatusIcon(const IRegion2D* bar, const Anim2D* icon, Real size,
 	screen.y = bar->lo.y - frameHeight - 2;
 }
 
-// The colour is a third of the height in solid rows, its fraction one more row blended towards the border, so the bar thins smoothly. The border
-// is GENONLINE_HEALTH_BAR_BORDER at 1080p, where the resolution scale is 2.4, and grows only with the resolution. A fraction of a
-// pixel is drawn as that share of its colour.
+// The colour is GENONLINE_HEALTH_BAR_THICKNESS thirds of the height in solid rows and its fraction one more row drawn as that
+// share of its colour, so the bar thins smoothly.
 struct HealthBarLayout
 {
 	Int fillRows;
 	Real partialAlpha;
-	Int borderRows;
-	Real outerAlpha;
 
 	explicit HealthBarLayout(Real height)
 	{
-		const Real border = max(GENONLINE_HEALTH_BAR_BORDER, GENONLINE_HEALTH_BAR_BORDER * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) / 2.4f);
-		borderRows = (Int)ceilf(border);
-		outerAlpha = border - INT_TO_REAL(borderRows - 1);
-		const Real fill = max(1.0f, height / defaultHealthBoxHeight);
+		const Real fill = max(1.0f, height * GENONLINE_HEALTH_BAR_THICKNESS / defaultHealthBoxHeight);
 		fillRows = (Int)floorf(fill);
 		partialAlpha = fill - INT_TO_REAL(fillRows);
 	}
 
-	Int partialRows() const { return partialAlpha > 0.02f ? 1 : 0; }
-	Int rows() const { return fillRows + partialRows() + 2 * borderRows; }
-
-	// index 0 is the outermost border row or column
-	Real borderAlpha(Int index) const { return index == 0 ? outerAlpha : 1.0f; }
+	Int rows() const { return fillRows + (partialAlpha > 0.02f ? 1 : 0); }
 };
 
 static Color withAlpha(Color color, Real alpha)
@@ -2723,16 +2713,6 @@ static Color withAlpha(Color color, Real alpha)
 	UnsignedByte r, g, b, a;
 	GameGetColorComponents(color, &r, &g, &b, &a);
 	return GameMakeColor(r, g, b, REAL_TO_INT(a * alpha));
-}
-
-// Blends from one colour to the other, alpha included, so a partial row stays as opaque as the rows around it.
-static Color mixColors(Color from, Color to, Real share)
-{
-	UnsignedByte fr, fg, fb, fa, tr, tg, tb, ta;
-	GameGetColorComponents(from, &fr, &fg, &fb, &fa);
-	GameGetColorComponents(to, &tr, &tg, &tb, &ta);
-	const Real keep = 1.0f - share;
-	return GameMakeColor(REAL_TO_INT(fr * keep + tr * share), REAL_TO_INT(fg * keep + tg * share), REAL_TO_INT(fb * keep + tb * share), REAL_TO_INT(fa * keep + ta * share));
 }
 
 // The fill is shaded like the pips in crisp rows: a light top row, the body stepping darker downwards and a dark bottom row.
@@ -4046,44 +4026,24 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		}
 
 #if defined(GENONLINE)
-		// GenOnline @tweak arcticdolphin 29/11/2026 The bar follows the unit info curve, the colour stays solid in whole rows and only the outer edge of the border blends, its fill shaded in rows like the pips where it has the rows for it.
+		// GenOnline @tweak arcticdolphin 30/11/2026 The bar follows the unit info curve without a border, the colour solid in whole rows and shaded in rows like the pips where it has the rows for it, the lost health a dark track.
 		if (usesGenOnlineUnitInfo())
 		{
 			const HealthBarLayout layout(getHealthBarHeight(getRetailHealthBarHeight(obj)));
-			const Int border = layout.borderRows;
 			const Int left = healthBarRegion->lo.x;
 			const Int right = healthBarRegion->hi.x;
-			const Int innerLeft = left + border;
-			const Int innerRight = max(innerLeft, right - border);
-			const Int fillEnd = innerLeft + REAL_TO_INT((innerRight - innerLeft) * healthRatio);
-			// The lost health shows the ground through a dark well, as an empty pip does.
-			const Color well = GameMakeColor(20, 18, 14, 140);
+			const Int fillEnd = left + REAL_TO_INT((right - left) * healthRatio);
+			// The lost health is a dark track, so the full length of the bar still shows without a border.
+			const Color track = GameMakeColor(20, 18, 14, 190);
 			const Int rows = layout.rows();
 			for (Int row = 0; row < rows; ++row)
 			{
 				const Int y = healthBarRegion->lo.y + row;
-				const Int fromEdge = min(row, rows - 1 - row);
-				const Bool borderRow = fromEdge < border;
-				const Int fillRow = row - border;
-				const Real rowAlpha = borderRow ? layout.borderAlpha(fromEdge) : (fillRow < layout.fillRows ? 1.0f : layout.partialAlpha);
-				for (Int column = 0; column < border; ++column)
-				{
-					// A corner pixel is covered by the border row and the border column together.
-					const Real columnAlpha = layout.borderAlpha(column);
-					const Color side = withAlpha(outlineColor, borderRow ? 1.0f - (1.0f - rowAlpha) * (1.0f - columnAlpha) : columnAlpha);
-					TheDisplay->drawFillRect( left + column, y, 1, 1, side );
-					TheDisplay->drawFillRect( right - 1 - column, y, 1, 1, side );
-				}
-				if (borderRow)
-				{
-					if (innerRight > innerLeft)
-						TheDisplay->drawFillRect( innerLeft, y, innerRight - innerLeft, 1, withAlpha(outlineColor, rowAlpha) );
-					continue;
-				}
-				if (fillEnd > innerLeft)
-					TheDisplay->drawFillRect( innerLeft, y, fillEnd - innerLeft, 1, mixColors(outlineColor, shadeHealthBarRow(color, min(fillRow, layout.fillRows - 1), layout.fillRows), rowAlpha) );
-				if (innerRight > fillEnd)
-					TheDisplay->drawFillRect( fillEnd, y, innerRight - fillEnd, 1, mixColors(outlineColor, well, rowAlpha) );
+				const Real rowAlpha = row < layout.fillRows ? 1.0f : layout.partialAlpha;
+				if (fillEnd > left)
+					TheDisplay->drawFillRect( left, y, fillEnd - left, 1, withAlpha(shadeHealthBarRow(color, min(row, layout.fillRows - 1), layout.fillRows), rowAlpha) );
+				if (right > fillEnd)
+					TheDisplay->drawFillRect( fillEnd, y, right - fillEnd, 1, withAlpha(track, rowAlpha) );
 			}
 		}
 		else

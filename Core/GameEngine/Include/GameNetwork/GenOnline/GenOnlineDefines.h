@@ -60,8 +60,8 @@ void GenOnlineShowCommunicatorNotice(long long peerUserID, UnicodeString message
 
 // The thinnest health bar in screen pixels, its edges are blended below one pixel.
 #define GENONLINE_HEALTH_BAR_MIN_HEIGHT 1.5f
-// The health bar border at 1080p in screen pixels, a fraction drawn as that share of its colour.
-#define GENONLINE_HEALTH_BAR_BORDER 0.75f
+// The health bar colour against the retail bar height, the bar has no border.
+#define GENONLINE_HEALTH_BAR_THICKNESS 2.0f
 // The health bar width against the retail width.
 #define GENONLINE_HEALTH_BAR_WIDTH 0.9f
 
