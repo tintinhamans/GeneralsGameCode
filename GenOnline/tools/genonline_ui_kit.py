@@ -1441,8 +1441,9 @@ def unit_info_pieces():
         ("SCVeter3", 5, 11, unit_chevrons_piece(5, 11, 3)),
         ("SCPAmmoFull", 5, 10, unit_shell_piece(5, 10, UNIT_AMMO)),
         ("SCPAmmoEmpty", 5, 10, unit_shell_piece(5, 10, None)),
-        ("SCPPipFull", 5, 12, unit_pip_piece(5, 12, UNIT_TINTED)),
-        ("SCPPipEmpty", 5, 12, unit_pip_piece(5, 12, None)),
+        # One retail px narrower than retail, so the engine can draw it at one scale and keep its outline even on every side.
+        ("SCPPipFull", 4, 12, unit_pip_piece(4, 12, UNIT_TINTED)),
+        ("SCPPipEmpty", 4, 12, unit_pip_piece(4, 12, None)),
     ] + unit_bar_chevron_pieces()
 
 # ============================== end of the unit info section ==============================
