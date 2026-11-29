@@ -2654,6 +2654,55 @@ void Drawable::draw()
 /** Compute the health bar region based on the health of the object and the
 	* zoom level of the camera */
 // ------------------------------------------------------------------------------------------------
+#if defined(GENONLINE)
+// GenOnline @tweak arcticdolphin 28/11/2026 The Refit interface draws the rank chevrons and the pips a touch smaller and hangs the pips under the health bar, the Retail style keeps the retail size and place.
+static Bool usesGenOnlineUnitInfo()
+{
+	return TheArchiveFileSystem == nullptr || !TheArchiveFileSystem->usesRetailInterface();
+}
+
+// GenOnline @tweak arcticdolphin 29/11/2026 Icons and the health bar thickness stop shrinking at a floor, the health bar width keeps following the unit.
+static Real getUnitInfoFloorBoost()
+{
+	const Real current = TheInGameUI->getUnitInfoScaleFactor();
+	const Real floorScale = GENONLINE_UNIT_INFO_MIN_CAMERA_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale());
+	return (current > 0.0f && current < floorScale) ? floorScale / current : 1.0f;
+}
+
+static Real getUnitInfoIconScale()
+{
+	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE * getUnitInfoFloorBoost() : 1.0f;
+}
+
+// One pixel at 1080p, where the resolution scale is 2.4, and thicker only with the resolution.
+static Int getHealthBarOutline()
+{
+	return max(1, REAL_TO_INT(max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) / 2.4f + 0.5f));
+}
+
+// At least three rows, so the light top row, the body and the dark bottom row all show.
+static Int getHealthBarFill()
+{
+	return max(3, REAL_TO_INT(GENONLINE_HEALTH_BAR_FILL * TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoFloorBoost() + 0.5f));
+}
+
+// The fill is shaded like the pips in crisp rows: a light top row, the body stepping darker downwards and a dark bottom row.
+static Color shadeHealthBarRow(Color color, Int row, Int rows)
+{
+	UnsignedByte r, g, b, a;
+	GameGetColorComponents(color, &r, &g, &b, &a);
+	if (row == 0)
+		return GameMakeColor(r + (255 - r) * 60 / 100, g + (255 - g) * 60 / 100, b + (255 - b) * 60 / 100, a);
+	Real tone = 0.65f;
+	if (row < rows - 1)
+	{
+		const Real depth = rows > 3 ? INT_TO_REAL(row - 1) / INT_TO_REAL(rows - 3) : 0.0f;
+		tone = depth < 0.34f ? 1.0f : (depth < 0.67f ? 0.9f : 0.8f);
+	}
+	return GameMakeColor(REAL_TO_INT(r * tone), REAL_TO_INT(g * tone), REAL_TO_INT(b * tone), a);
+}
+#endif
+
 static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 {
 
@@ -2692,6 +2741,11 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 
 	// do this so health bar doesn't get too skinny after scaling
 	healthBoxHeight = max(defaultHealthBoxHeight, healthBoxHeight);
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 29/11/2026 The retail bar is one row of colour between two outline rows at 1080p, so the outline dominates.
+	if (usesGenOnlineUnitInfo())
+		healthBoxHeight = INT_TO_REAL(getHealthBarFill() + 2 * getHealthBarOutline());
+#endif
 
 	// figure out the final region for the health box
 	region.lo.x = screenCenter.x - healthBoxWidth * 0.5f;
@@ -2876,19 +2930,6 @@ void Drawable::drawEmoticon( const IRegion2D *healthBarRegion )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-#if defined(GENONLINE)
-// GenOnline @tweak arcticdolphin 28/11/2026 The Refit interface draws the rank chevrons and the pips a touch smaller and hangs the pips under the health bar, the Retail style keeps the retail size and place.
-static Bool usesGenOnlineUnitInfo()
-{
-	return TheArchiveFileSystem == nullptr || !TheArchiveFileSystem->usesRetailInterface();
-}
-
-static Real getUnitInfoIconScale()
-{
-	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE : 1.0f;
-}
-#endif
-
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 #if defined(GENONLINE)
@@ -4003,6 +4044,24 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 
 		}
 
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 29/11/2026 The fill is shaded in rows like the pips and the outline stays thin.
+		if (usesGenOnlineUnitInfo())
+		{
+			const Int outline = getHealthBarOutline();
+			const Int rows = healthBarRegion->height() - 2 * outline;
+			const Real fillWidth = healthBarRegion->width() * healthRatio;
+			// The lost health shows the ground through a dark well, as an empty pip does.
+			TheDisplay->drawFillRect( healthBarRegion->lo.x + fillWidth, healthBarRegion->lo.y + outline, healthBarRegion->width() - fillWidth, rows, GameMakeColor(20, 18, 14, 140) );
+			for (Int row = 0; row < rows; ++row)
+			{
+				TheDisplay->drawFillRect( healthBarRegion->lo.x, healthBarRegion->lo.y + outline + row, fillWidth, 1, shadeHealthBarRow(color, row, rows) );
+			}
+			TheDisplay->drawOpenRect( healthBarRegion->lo.x, healthBarRegion->lo.y, healthBarRegion->width(), healthBarRegion->height(), outline, outlineColor );
+		}
+		else
+#endif
+		{
 		Real healthBoxWidth = healthBarRegion->width();
 		Real healthBoxHeight = max((Int)defaultHealthBoxHeight, healthBarRegion->height());
 		// TheSuperHackers @info For now we are integer scaling the health box height so we do the same for the health box outline
@@ -4020,6 +4079,7 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		TheDisplay->drawOpenRect( healthBarRegion->lo.x, healthBarRegion->lo.y,
 															healthBoxWidth, healthBoxHeight,
 															healthBoxOutlineSize, outlineColor );
+		}
 
 	}
 
