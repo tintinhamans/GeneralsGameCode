@@ -2717,8 +2717,8 @@ static Real getHealthBarHeight(Real retailHeight)
 }
 
 // The colour is a third of the height in solid rows, its fraction one more row at that share, so the bar thins smoothly. The border
-// is half a pixel at 1080p, where the resolution scale is 2.4, and grows only with the resolution. A fraction of a pixel is drawn
-// as that share of its colour.
+// is GENONLINE_HEALTH_BAR_BORDER at 1080p, where the resolution scale is 2.4, and grows only with the resolution. A fraction of a
+// pixel is drawn as that share of its colour.
 struct HealthBarLayout
 {
 	Int fillRows;
@@ -2728,7 +2728,7 @@ struct HealthBarLayout
 
 	explicit HealthBarLayout(Real height)
 	{
-		const Real border = max(0.5f, 0.5f * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) / 2.4f);
+		const Real border = max(GENONLINE_HEALTH_BAR_BORDER, GENONLINE_HEALTH_BAR_BORDER * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) / 2.4f);
 		borderRows = (Int)ceilf(border);
 		outerAlpha = border - INT_TO_REAL(borderRows - 1);
 		const Real fill = max(1.0f, height / defaultHealthBoxHeight);
@@ -2809,6 +2809,9 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 	// do this so health bar doesn't get too skinny after scaling
 	healthBoxHeight = max(defaultHealthBoxHeight, healthBoxHeight);
 #if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 29/11/2026 Players found the full width bar too long over their units.
+	if (usesGenOnlineUnitInfo())
+		healthBoxWidth *= GENONLINE_HEALTH_BAR_WIDTH;
 	if (usesGenOnlineUnitInfo())
 		healthBoxHeight = INT_TO_REAL(HealthBarLayout(getHealthBarHeight(healthBoxHeight)).rows());
 #endif

@@ -64,6 +64,10 @@ void GenOnlineShowCommunicatorNotice(long long peerUserID, UnicodeString message
 #define GENONLINE_UNIT_INFO_PIP_GAP 0.6f
 // The thinnest health bar in screen pixels, its edges are blended below one pixel.
 #define GENONLINE_HEALTH_BAR_MIN_HEIGHT 1.5f
+// The health bar border at 1080p in screen pixels, a fraction drawn as that share of its colour.
+#define GENONLINE_HEALTH_BAR_BORDER 0.75f
+// The health bar width against the retail width.
+#define GENONLINE_HEALTH_BAR_WIDTH 0.9f
 // The passenger pips are a touch narrower and shorter than the ammo pips.
 #define GENONLINE_CONTAIN_PIP_WIDTH 0.8f
 #define GENONLINE_CONTAIN_PIP_HEIGHT 0.9f
