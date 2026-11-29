@@ -1301,10 +1301,12 @@ UNIT_GOLD = ((0.25, rgba("#FFFBB0")), (0.75, rgba("#FFE800")), (1.0, rgba("#FFC0
 # Shells and pips are round bodies, as retail: (light facet row, tones from the centre column out to the sides, bottom row)
 UNIT_AMMO = (rgba("#FFFBC0"), (rgba("#FFF200"), rgba("#FFD000"), rgba("#F7A81D"), rgba("#F08A15")), rgba("#C96E0C"))
 # luminance only, so the infantry or vehicle colour the engine multiplies in keeps its hue: retail FFFFFF centre, CDCDCD sides
-UNIT_TINTED = (rgba("#FFFFFF"), (rgba("#FFFFFF"), rgba("#E6E6E6"), rgba("#CDCDCD"), rgba("#B0B0B0")), rgba("#999999"))
+UNIT_TINTED = (rgba("#FFFFFF"), (rgba("#FFFFFF"), rgba("#FFFFFF"), rgba("#CDCDCD"), rgba("#CDCDCD")), rgba("#818181"))
+# the two darker bands across a full contain pip that make it read as segments, as retail: (centre retail px from the top, colour)
+UNIT_PIP_BANDS = ((4.5, rgba("#818181")), (9.5, rgba("#818181")))
 UNIT_TONE_WIDTH = 0.5      # retail px of each tone from the centre column out
-UNIT_WELL = rgba("#4A4640", 1.0)  # an empty slot is an opaque mid grey body, as retail, so light ground does not wash it out
-UNIT_WELL_EDGE = rgba("#6E685F", 1.0)  # a rim a step lighter than the body, so an empty slot keeps an edge without a bright line
+UNIT_WELL = rgba("#736356", 1.0)  # an empty slot is the opaque warm grey of retail inside the dark outline, so it reads on any ground
+UNIT_WELL_EDGE = UNIT_WELL  # retail draws an empty slot flat, without a rim
 UNIT_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_ROW = 1.0 / SCALE     # one texel, the unit of every edge below so the cells stay hard under filtering
 UNIT_OUTLINE_WIDTH = 2 * UNIT_ROW  # about one screen pixel at 1080p
@@ -1337,9 +1339,9 @@ def unit_inside(x, y, polygon):
     return True
 
 
-def unit_shape_piece(w, h, polygon, upper, lower, shades, seam=None):
+def unit_shape_piece(w, h, polygon, upper, lower, shades, seam=None, bands=(), outline=UNIT_OUTLINE_WIDTH):
     """A convex shape inside the outline, sampled per texel so its edges stay hard. The body steps from its centre column
-    out to its sides like a lit cylinder, the light row follows the upper facets and the darker row the lower facets, a well when shades is None, with an outline seam seam retail px from the top."""
+    out to its sides like a lit cylinder, the light row follows the upper facets and the darker row the lower facets, a well when shades is None, with an outline seam seam retail px from the top and one retail px bands of (centre, colour) across the body."""
     def facet_distance(x, y, points):
         return min(map_edge_distance(x, y, [a, b]) for a, b in zip(points, points[1:]))
 
@@ -1347,13 +1349,16 @@ def unit_shape_piece(w, h, polygon, upper, lower, shades, seam=None):
         if not unit_inside(x, y, polygon):
             return TRANSPARENT
         d = map_edge_distance(x, y, polygon)
-        if d < UNIT_OUTLINE_WIDTH or (seam is not None and abs(y - seam) < UNIT_OUTLINE_WIDTH / 2.0):
+        if d < outline or (seam is not None and abs(y - seam) < UNIT_OUTLINE_WIDTH / 2.0):
             return UNIT_OUTLINE
         if shades is None:
-            return UNIT_WELL_EDGE if d < UNIT_OUTLINE_WIDTH + UNIT_WELL_RIM else UNIT_WELL
-        if facet_distance(x, y, upper) < UNIT_OUTLINE_WIDTH + UNIT_EDGE_ROW:
+            return UNIT_WELL_EDGE if d < outline + UNIT_WELL_RIM else UNIT_WELL
+        for centre, color in bands:
+            if abs(y - centre) < 0.5:
+                return color
+        if facet_distance(x, y, upper) < outline + UNIT_EDGE_ROW:
             return shades[0]
-        if facet_distance(x, y, lower) < UNIT_OUTLINE_WIDTH + UNIT_EDGE_ROW:
+        if facet_distance(x, y, lower) < outline + UNIT_EDGE_ROW:
             return shades[2]
         tones = shades[1]
         return tones[min(int(abs(x - w / 2.0) / UNIT_TONE_WIDTH), len(tones) - 1)]
@@ -1362,14 +1367,17 @@ def unit_shape_piece(w, h, polygon, upper, lower, shades, seam=None):
 
 
 UNIT_PIP_TIP = 1.75  # retail px from a point of a contain pip to its straight sides, as the retail lozenge
+UNIT_EMPTY_PIP_OUTLINE = 1.0  # retail frames an empty contain pip with a full retail px of black
 
 
 def unit_pip_piece(w, h, shades):
-    """A contain pip: the retail lozenge, a narrow vertical hexagon with pointed ends."""
+    """A contain pip: the retail lozenge, a narrow vertical hexagon with pointed ends, a full one crossed by the retail bands."""
     left, right, top, bottom, middle = UNIT_INSET, w - UNIT_INSET, UNIT_INSET, h - UNIT_INSET, w / 2.0
     hexagon = [(middle, top), (right, top + UNIT_PIP_TIP), (right, bottom - UNIT_PIP_TIP),
                (middle, bottom), (left, bottom - UNIT_PIP_TIP), (left, top + UNIT_PIP_TIP)]
-    return unit_shape_piece(w, h, hexagon, [hexagon[5], hexagon[0], hexagon[1]], [hexagon[2], hexagon[3], hexagon[4]], shades)
+    return unit_shape_piece(w, h, hexagon, [hexagon[5], hexagon[0], hexagon[1]], [hexagon[2], hexagon[3], hexagon[4]], shades,
+                            bands=() if shades is None else UNIT_PIP_BANDS,
+                            outline=UNIT_EMPTY_PIP_OUTLINE if shades is None else UNIT_OUTLINE_WIDTH)
 
 
 UNIT_SHELL_SEAM = 3.5       # retail px from the top to the case mouth, as the retail seam
