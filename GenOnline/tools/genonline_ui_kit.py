@@ -1338,7 +1338,7 @@ UNIT_PIP_SHADE = rgba("#818181")
 UNIT_PIP_WELL = rgba("#736356")
 UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_PIP_OUTLINE_WIDTH = 0.5  # retail px, about one screen pixel at 1080p
-UNIT_PIP_TIP = 1.75           # retail px from a point of the lozenge to its straight sides, as the retail pip
+UNIT_PIP_TIP = 3.25           # retail px from a point of the lozenge to its straight sides, as the retail pip
 UNIT_PIP_BAND = 4.5           # retail px from the top to the centre of the band
 UNIT_PIP_INSET = 1.0 / SCALE  # one clear texel around the pip, so filtering never pulls in a neighbour
 
