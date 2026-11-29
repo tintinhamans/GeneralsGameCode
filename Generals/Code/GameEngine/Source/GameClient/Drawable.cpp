@@ -2680,6 +2680,17 @@ static Real getHealthBarHeight(Real retailHeight)
 	return max(GENONLINE_HEALTH_BAR_MIN_HEIGHT, retailHeight * getUnitInfoCurve());
 }
 
+// GenOnline @tweak arcticdolphin 30/11/2026 Status icons keep their retail images at the size of the health bar thickness on the same camera curve, so a
+// bomb on a building is no larger than one on a soldier. They sit just above the bar, clear of the pips under it.
+static void placeStatusIcon(const IRegion2D* bar, const Anim2D* icon, Real size, Real anchor, Int& frameWidth, Int& frameHeight, ICoord2D& screen)
+{
+	const Real scale = size * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
+	frameWidth = max(1, REAL_TO_INT(icon->getCurrentFrameWidth() * scale));
+	frameHeight = max(1, REAL_TO_INT(icon->getCurrentFrameHeight() * scale));
+	screen.x = REAL_TO_INT(bar->lo.x + bar->width() * anchor - frameWidth * 0.5f);
+	screen.y = bar->lo.y - frameHeight - 2;
+}
+
 // The colour is a third of the height in solid rows, its fraction one more row blended towards the border, so the bar thins smoothly. The border
 // is GENONLINE_HEALTH_BAR_BORDER at 1080p, where the resolution scale is 2.4, and grows only with the resolution. A fraction of a
 // pixel is drawn as that share of its colour.
@@ -3370,6 +3381,10 @@ void Drawable::drawHealing(const IRegion2D* healthBarRegion)
 				ICoord2D screen;
 				screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.75f) - (frameWidth * 0.5f) );
 				screen.y = REAL_TO_INT( healthBarRegion->lo.y - frameHeight );
+#if defined(GENONLINE)
+				if (usesGenOnlineUnitInfo())
+					placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ typeIndex ], typeIndex == ICON_DEFAULT_HEAL ? 0.74f : 0.45f, 0.75f, frameWidth, frameHeight, screen);
+#endif
 				getIconInfo()->m_icon[ typeIndex ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
 			}
@@ -3442,6 +3457,10 @@ void Drawable::drawEnthusiastic(const IRegion2D* healthBarRegion)
 			ICoord2D screen;
 			screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.25f) - (frameWidth * 0.5f) );
 			screen.y = healthBarRegion->hi.y + (frameHeight * 0.25);
+#if defined(GENONLINE)
+			if (usesGenOnlineUnitInfo())
+				placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ iconIndex ], scale, 0.25f, frameWidth, frameHeight, screen);
+#endif
 			getIconInfo()->m_icon[ iconIndex ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
 		}
@@ -3552,6 +3571,10 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 				screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f) );
 				screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
+#if defined(GENONLINE)
+				if (usesGenOnlineUnitInfo())
+					placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_CARBOMB ], 0.4f, 0.5f, frameWidth, frameHeight, screen);
+#endif
 				getIconInfo()->m_icon[ ICON_CARBOMB ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 				getIconInfo()->m_keepTillFrame[ ICON_CARBOMB ] = FOREVER;
 			}
@@ -3629,6 +3652,10 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f) );
 						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
+#if defined(GENONLINE)
+						if (usesGenOnlineUnitInfo())
+							placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], 0.5f, 0.5f, frameWidth, frameHeight, screen);
+#endif
 						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
 						getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->draw( screen.x, screen.y, frameWidth, frameHeight );
@@ -3669,6 +3696,10 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f) );
 						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
+#if defined(GENONLINE)
+						if (usesGenOnlineUnitInfo())
+							placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], 0.5f, 0.5f, frameWidth, frameHeight, screen);
+#endif
 						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
 					}
@@ -3735,6 +3766,10 @@ void Drawable::drawDisabled(const IRegion2D* healthBarRegion)
 			ICoord2D screen;
 			screen.x = healthBarRegion->lo.x;
 			screen.y = healthBarRegion->hi.y - (frameHeight + barHeight);
+#if defined(GENONLINE)
+			if (usesGenOnlineUnitInfo())
+				placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_DISABLED ], 0.75f, 0.5f, frameWidth, frameHeight, screen);
+#endif
 			getIconInfo()->m_icon[ ICON_DISABLED ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
 		}
