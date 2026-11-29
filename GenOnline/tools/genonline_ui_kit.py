@@ -1292,8 +1292,8 @@ class VanBar:
 UNIT_INFO_TEXTURE_NAME = "GenOnline_UnitInfo.tga"
 UNIT_INFO_TEXTURE_PATH = DATA / "Art" / "Textures" / UNIT_INFO_TEXTURE_NAME
 UNIT_INFO_INI_PATH = DATA / "Data" / "INI" / "MappedImages" / "TextureSize_512" / "ZZ_GenOnline_UnitInfo.INI"
-UNIT_INFO_ATLAS_WIDTH = 32
-UNIT_INFO_TITLE = "the unit info chevrons and pips"
+UNIT_INFO_ATLAS_WIDTH = 128
+UNIT_INFO_TITLE = "the unit info and control bar chevrons and pips"
 
 # A chevron band is a raised metal strip, as retail: (retail px down from its top edge, colour), a light edge, the yellow,
 # a gold step and the orange underside of the retail chevron yellow F9F400 and orange EE8900
@@ -1389,30 +1389,51 @@ def unit_shell_piece(w, h, shades):
     return unit_shape_piece(w, h, shell, upper, lower, shades, None if shades is None else UNIT_SHELL_SEAM)
 
 
-def unit_chevrons_piece(w, h, count):
-    """count filled rank chevrons pointing up, UNIT_CHEVRON_STEP apart, each a gold band inside the outline. Sampled per
-    texel, so the diagonals read as clean hard steps at 1080p."""
-    left, right = UNIT_INSET + UNIT_OUTLINE_WIDTH, w - UNIT_INSET - UNIT_OUTLINE_WIDTH
-    middle = w / 2.0
-    slope = UNIT_CHEVRON_RISE / (middle - left)
+def unit_chevrons_piece(w, h, count, geometry=None):
+    """count filled rank chevrons pointing up, each a gold band inside the outline. Sampled per texel, so the diagonals
+    read as clean hard steps at 1080p. geometry is (left, right, top, rise, band, step, outline) of the gold in retail
+    px, by default the small chevrons over a unit."""
+    if geometry is None:
+        geometry = (UNIT_INSET + UNIT_OUTLINE_WIDTH, w - UNIT_INSET - UNIT_OUTLINE_WIDTH, UNIT_INSET + UNIT_OUTLINE_WIDTH,
+                    UNIT_CHEVRON_RISE, UNIT_CHEVRON_BAND, UNIT_CHEVRON_STEP, UNIT_OUTLINE_WIDTH)
+    left, right, first_top, rise, band, step, outline = geometry
+    middle = (left + right) / 2.0
+    slope = rise / (middle - left)
+    gold_scale = band / UNIT_CHEVRON_BAND
     bands = []
     for i in range(count):
-        top = UNIT_INSET + UNIT_OUTLINE_WIDTH + i * UNIT_CHEVRON_STEP
-        outer = [(left, top + UNIT_CHEVRON_RISE), (middle, top), (right, top + UNIT_CHEVRON_RISE)]
-        inner = [(px, py + UNIT_CHEVRON_BAND) for px, py in reversed(outer)]
+        top = first_top + i * step
+        outer = [(left, top + rise), (middle, top), (right, top + rise)]
+        inner = [(px, py + band) for px, py in reversed(outer)]
         bands.append((top, outer + inner))
+    reach = (left - outline, first_top - outline, right + outline, first_top + (count - 1) * step + rise + band + outline)
 
     def sample(x, y):
+        if not (reach[0] <= x <= reach[2] and reach[1] <= y <= reach[3]):
+            return TRANSPARENT
         best = TRANSPARENT
         for top, polygon in bands:
             edge_y = top + slope * abs(x - middle)
-            if left <= x <= right and edge_y <= y <= edge_y + UNIT_CHEVRON_BAND:
-                return unit_bevel(y - edge_y)
-            if map_edge_distance(x, y, polygon) < UNIT_OUTLINE_WIDTH:
+            if left <= x <= right and edge_y <= y <= edge_y + band:
+                return unit_bevel((y - edge_y) / gold_scale)
+            if map_edge_distance(x, y, polygon) < outline:
                 best = UNIT_OUTLINE
         return best
 
     return paint_hard(w, h, sample)
+
+
+# The control bar draws the rank over a portrait or build button with SSChevron1L to 3L and 1S to 3S, overlays the size of
+# the button with the chevrons at the right side. Retail frame size, chevron box and step of each, in retail px.
+UNIT_BAR_CHEVRONS = (("L", 120, 96, 86, 3, 32, 29, 16, 2.0, 15.0, 10.0), ("S", 60, 48, 43, 2, 16, 14, 8, 1.0, 7.0, 5.0))
+
+
+def unit_bar_chevron_pieces():
+    pieces = []
+    for size, w, h, x, y, box_w, box_h, step, outline, rise, band in UNIT_BAR_CHEVRONS:
+        geometry = (x + outline, x + box_w - outline, y + outline, rise, band, step, outline)
+        pieces += [(f"SSChevron{n}{size}", w, h, unit_chevrons_piece(w, h, n, geometry)) for n in (1, 2, 3)]
+    return pieces
 
 
 def unit_info_pieces():
@@ -1425,7 +1446,7 @@ def unit_info_pieces():
         ("SCPAmmoEmpty", 5, 10, unit_shell_piece(5, 10, None)),
         ("SCPPipFull", 5, 12, unit_pip_piece(5, 12, UNIT_TINTED)),
         ("SCPPipEmpty", 5, 12, unit_pip_piece(5, 12, None)),
-    ]
+    ] + unit_bar_chevron_pieces()
 
 # ============================== end of the unit info section ==============================
 
