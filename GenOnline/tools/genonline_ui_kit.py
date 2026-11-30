@@ -1318,13 +1318,13 @@ UNIT_CHEVRON_LIGHT = rgba("#FFFBB0")
 UNIT_CHEVRON_GOLD = rgba("#F9EC00")
 UNIT_CHEVRON_ORANGE = rgba("#EE8900")
 UNIT_CHEVRON_OUTLINE = rgba("#0A0B08", 0.95)
-UNIT_CHEVRON_APEX = 0.7      # from the top of a chevron down to its point
-UNIT_CHEVRON_INSET = 0.65    # from the sides in to the wing ends
+UNIT_CHEVRON_APEX = 0.6      # from the top of a chevron down to its point
 UNIT_CHEVRON_SLOPE = 1.0     # down per across along each wing, a right angle at the point
-UNIT_CHEVRON_BAND = 1.4      # of gold under the top edge, measured straight down
+UNIT_CHEVRON_REACH = 2.55    # along each wing from the point to its square cut end
+UNIT_CHEVRON_BAND = 1.35     # of gold under the top edge, measured straight down
 UNIT_CHEVRON_LIGHT_DEPTH = 0.3  # of the light top edge, measured straight down
-UNIT_CHEVRON_EDGE = 0.35     # of outline around the gold, mitred so the point stays sharp
-UNIT_CHEVRON_STEP = 3.0      # between stacked chevrons, as retail
+UNIT_CHEVRON_EDGE = 0.25     # of outline around the gold, mitred so the point stays sharp
+UNIT_CHEVRON_STEP = 2.5      # between stacked chevrons
 UNIT_SAMPLES = 3             # samples per texel and axis, so smooth shapes keep soft edges
 
 
@@ -1357,23 +1357,31 @@ def unit_smooth_piece(w, h, sample):
     return texels
 
 
+def unit_chevrons_height(count):
+    """The image height in retail px of count stacked chevrons."""
+    return round(5 + (count - 1) * UNIT_CHEVRON_STEP)
+
+
 def unit_chevrons_piece(count, w=5):
-    """count rank chevrons stacked UNIT_CHEVRON_STEP apart, at the retail size of the image. The outline is the gold band
-    widened by UNIT_CHEVRON_EDGE along each edge, so it meets in sharp mitres at the point and at the wing ends."""
+    """count rank chevrons stacked UNIT_CHEVRON_STEP apart. Each wing ends square across itself, and the outline is the gold
+    widened by UNIT_CHEVRON_EDGE along every edge, so it meets in sharp mitres."""
     middle = w / 2.0
-    rise = UNIT_CHEVRON_EDGE * math.hypot(1.0, UNIT_CHEVRON_SLOPE)
+    length = math.hypot(1.0, UNIT_CHEVRON_SLOPE)
+    rise = UNIT_CHEVRON_EDGE * length
 
     def sample(x, y):
+        across = abs(x - middle)
         for i in range(count):
-            top = i * UNIT_CHEVRON_STEP + UNIT_CHEVRON_APEX + UNIT_CHEVRON_SLOPE * abs(x - middle)
-            depth = y - top
-            if UNIT_CHEVRON_INSET <= x <= w - UNIT_CHEVRON_INSET and 0.0 <= depth <= UNIT_CHEVRON_BAND:
-                return UNIT_CHEVRON_LIGHT if depth < UNIT_CHEVRON_LIGHT_DEPTH else UNIT_CHEVRON_GOLD if depth < 0.85 else UNIT_CHEVRON_ORANGE
-            if UNIT_CHEVRON_INSET - UNIT_CHEVRON_EDGE <= x <= w - UNIT_CHEVRON_INSET + UNIT_CHEVRON_EDGE and -rise <= depth <= UNIT_CHEVRON_BAND + rise:
+            apex = i * UNIT_CHEVRON_STEP + UNIT_CHEVRON_APEX
+            depth = y - (apex + UNIT_CHEVRON_SLOPE * across)
+            along = (across + UNIT_CHEVRON_SLOPE * (y - apex)) / length
+            if 0.0 <= depth <= UNIT_CHEVRON_BAND and along <= UNIT_CHEVRON_REACH:
+                return UNIT_CHEVRON_LIGHT if depth < UNIT_CHEVRON_LIGHT_DEPTH else UNIT_CHEVRON_GOLD if depth < 0.8 else UNIT_CHEVRON_ORANGE
+            if -rise <= depth <= UNIT_CHEVRON_BAND + rise and along <= UNIT_CHEVRON_REACH + UNIT_CHEVRON_EDGE:
                 return UNIT_CHEVRON_OUTLINE
         return None
 
-    return unit_smooth_piece(w, round(5 + (count - 1) * UNIT_CHEVRON_STEP), sample)
+    return unit_smooth_piece(w, unit_chevrons_height(count), sample)
 
 
 def unit_pixel_piece(rows):
@@ -1422,7 +1430,7 @@ def unit_pip_piece(w, h, full):
 def unit_info_pieces():
     """The retail image names at the retail sizes in retail px."""
     arts = [("SCPAmmoFull", UNIT_AMMO_FULL), ("SCPAmmoEmpty", UNIT_AMMO_EMPTY)]
-    chevrons = [(f"SCVeter{count}", 5, round(5 + (count - 1) * UNIT_CHEVRON_STEP), unit_chevrons_piece(count)) for count in (1, 2, 3)]
+    chevrons = [(f"SCVeter{count}", 5, unit_chevrons_height(count), unit_chevrons_piece(count)) for count in (1, 2, 3)]
     pips = [("SCPPipFull", 4, 12, unit_pip_piece(4, 12, True)), ("SCPPipEmpty", 4, 12, unit_pip_piece(4, 12, False))]
     return chevrons + [(name, len(rows[0]), len(rows), unit_pixel_piece(rows)) for name, rows in arts] + pips
 
