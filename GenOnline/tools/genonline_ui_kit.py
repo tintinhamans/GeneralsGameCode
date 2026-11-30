@@ -1399,7 +1399,7 @@ UNIT_PIP_SHADE = rgba("#818181")
 UNIT_PIP_WELL = rgba("#736356", 0.75)
 UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_PIP_OUTLINE_WIDTH = 0.45  # retail px, about one screen pixel at 1080p
-UNIT_PIP_TIP = 2.1             # retail px from a point of the lozenge to its straight sides
+UNIT_PIP_TIP = 1.75            # retail px from a point of the lozenge to its straight sides
 UNIT_PIP_V = (4.5, 5.5, 0.5)   # retail px from the top to the centre of the V at the sides and at the middle, and its half thickness
 UNIT_PIP_INSET = (0.25, 0.4)   # retail px from the sides and from the ends of the image, so the outline stays inside it
 
