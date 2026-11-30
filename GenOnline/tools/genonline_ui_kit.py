@@ -1378,7 +1378,7 @@ UNIT_PIP_WELL = rgba("#736356", 0.75)
 UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_PIP_OUTLINE_WIDTH = 0.45  # retail px, about one screen pixel at 1080p
 UNIT_PIP_TIP = 1.75            # retail px from a point of the lozenge to its straight sides
-UNIT_PIP_V = (4.5, 5.5, 0.5)   # retail px from the top to the centre of the V at the sides and at the middle, and its half thickness
+UNIT_PIP_V = (3.75, 4.6, 0.45)  # retail px from the top to the centre of the V at the sides and at the middle, and its half thickness
 UNIT_PIP_INSET = (0.25, 0.4)   # retail px from the sides and from the ends of the image, so the outline stays inside it
 
 
@@ -1415,15 +1415,15 @@ UNIT_AMMO_TIP = rgba("#FF9A10")
 UNIT_AMMO_HIGHLIGHT = rgba("#FFFCC8")
 UNIT_AMMO_BASE = rgba("#FBAF5D")
 UNIT_AMMO_INSET = (0.5, 0.4)   # retail px from the sides and from the ends of the image, so the outline stays inside it
-UNIT_AMMO_SHOULDER = 2.4       # retail px from the top to where the tip reaches the full width
-UNIT_AMMO_SEAM = (3.3, 3.75)   # retail px from the top to the top and the bottom of the seam
+UNIT_AMMO_SHOULDER = 1.8       # retail px from the top to where the tip reaches the full width
+UNIT_AMMO_SEAM = (2.7, 3.15)   # retail px from the top to the top and the bottom of the seam
 UNIT_AMMO_BASE_HEIGHT = 0.9    # retail px of the lighter base ring
 
 
 def unit_ammo_piece(w, h, full):
     """An ammo pip, a shell with a pointed tip, drawn smooth so its outline is even on every side."""
     left, right, top, bottom, middle = UNIT_AMMO_INSET[0], w - UNIT_AMMO_INSET[0], UNIT_AMMO_INSET[1], h - UNIT_AMMO_INSET[1], w / 2.0
-    shell = [(left, bottom), (left, top + UNIT_AMMO_SHOULDER), (middle - 0.55, top + 0.45), (middle, top), (middle + 0.55, top + 0.45),
+    shell = [(left, bottom), (left, top + UNIT_AMMO_SHOULDER), (middle - 0.41, top + 0.34), (middle, top), (middle + 0.41, top + 0.34),
              (right, top + UNIT_AMMO_SHOULDER), (right, bottom)]
 
     def sample(x, y):
@@ -1436,7 +1436,7 @@ def unit_ammo_piece(w, h, full):
             return UNIT_PIP_WELL
         share = (x - left) / (right - left)
         if y < UNIT_AMMO_SEAM[0]:
-            return UNIT_AMMO_HIGHLIGHT if abs(x - middle) < 0.45 else UNIT_AMMO_TIP if share > 0.5 else UNIT_AMMO_LIT
+            return UNIT_AMMO_HIGHLIGHT if abs(x - middle) < 0.35 else UNIT_AMMO_TIP if share > 0.5 else UNIT_AMMO_LIT
         if y > bottom - UNIT_PIP_OUTLINE_WIDTH - UNIT_AMMO_BASE_HEIGHT:
             return UNIT_AMMO_BASE
         if share < 0.3:
@@ -1451,8 +1451,8 @@ def unit_ammo_piece(w, h, full):
 def unit_info_pieces():
     """The retail image names at the retail sizes in retail px."""
     chevrons = [(f"SCVeter{count}", 5, unit_chevrons_height(count), unit_chevrons_piece(count)) for count in (1, 2, 3)]
-    pips = [("SCPPipFull", 4, 12, unit_pip_piece(4, 12, True)), ("SCPPipEmpty", 4, 12, unit_pip_piece(4, 12, False))]
-    ammo = [("SCPAmmoFull", 5, 10, unit_ammo_piece(5, 10, True)), ("SCPAmmoEmpty", 5, 10, unit_ammo_piece(5, 10, False))]
+    pips = [("SCPPipFull", 4, 10, unit_pip_piece(4, 10, True)), ("SCPPipEmpty", 4, 10, unit_pip_piece(4, 10, False))]
+    ammo = [("SCPAmmoFull", 4, 10, unit_ammo_piece(4, 10, True)), ("SCPAmmoEmpty", 4, 10, unit_ammo_piece(4, 10, False))]
     return chevrons + ammo + pips
 
 # ============================== end of the unit info section ==============================
