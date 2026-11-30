@@ -1292,7 +1292,7 @@ UNIT_INFO_TEXTURE_NAME = "GenOnline_UnitInfo.tga"
 UNIT_INFO_TEXTURE_PATH = DATA / "Art" / "Textures" / UNIT_INFO_TEXTURE_NAME
 UNIT_INFO_INI_PATH = DATA / "Data" / "INI" / "MappedImages" / "TextureSize_512" / "ZZ_GenOnline_UnitInfo.INI"
 UNIT_INFO_ATLAS_WIDTH = 64
-UNIT_INFO_SCALE = 8  # texels per retail px, twice the kit, so the art stays sharp when the engine draws a retail px over seven screen px
+UNIT_INFO_SCALE = 4  # texels per retail px, close to the screen px the engine draws one at, which it shrinks without mipmaps so a thin line is skipped
 UNIT_INFO_TITLE = "the unit rank chevrons and ammo and contain pips"
 
 UNIT_PIXELS = {
@@ -1318,12 +1318,12 @@ UNIT_CHEVRON_LIGHT = rgba("#FFFBB0")
 UNIT_CHEVRON_GOLD = rgba("#F9EC00")
 UNIT_CHEVRON_ORANGE = rgba("#EE8900")
 UNIT_CHEVRON_OUTLINE = rgba("#0A0B08", 0.95)
-UNIT_CHEVRON_APEX = 0.6      # from the top of a chevron down to its point
+UNIT_CHEVRON_APEX = 0.9      # from the top of a chevron down to its point
 UNIT_CHEVRON_SLOPE = 1.0     # down per across along each wing, a right angle at the point
-UNIT_CHEVRON_INSET = 0.55    # from the sides in to the straight cut wing ends, so the outline stays inside the image
-UNIT_CHEVRON_BAND = 1.35     # of gold under the top edge, measured straight down
+UNIT_CHEVRON_INSET = 0.7     # from the sides in to the straight cut wing ends, so the outline stays inside the image
+UNIT_CHEVRON_BAND = 1.15     # of gold under the top edge, measured straight down
 UNIT_CHEVRON_LIGHT_DEPTH = 0.3  # of the light top edge, measured straight down
-UNIT_CHEVRON_EDGE = 0.25     # of outline around the gold, mitred so the point stays sharp
+UNIT_CHEVRON_EDGE = 0.45     # of outline around the gold, mitred so the point stays sharp
 UNIT_CHEVRON_STEP = 2.5      # between stacked chevrons
 UNIT_SAMPLES = 3             # samples per texel and axis, so smooth shapes keep soft edges
 
@@ -1375,7 +1375,9 @@ def unit_chevrons_piece(count, w=5):
             depth = y - (i * UNIT_CHEVRON_STEP + UNIT_CHEVRON_APEX + UNIT_CHEVRON_SLOPE * across)
             if 0.0 <= depth <= UNIT_CHEVRON_BAND and across <= reach:
                 return UNIT_CHEVRON_LIGHT if depth < UNIT_CHEVRON_LIGHT_DEPTH else UNIT_CHEVRON_GOLD if depth < 0.8 else UNIT_CHEVRON_ORANGE
-            if -rise <= depth <= UNIT_CHEVRON_BAND + rise and across <= reach + UNIT_CHEVRON_EDGE:
+            # Past the wing end the outline keeps the depth the wing has at its end, so it closes the cut square.
+            end_depth = y - (i * UNIT_CHEVRON_STEP + UNIT_CHEVRON_APEX + UNIT_CHEVRON_SLOPE * min(across, reach))
+            if -rise <= depth and end_depth <= UNIT_CHEVRON_BAND + rise and across <= reach + UNIT_CHEVRON_EDGE:
                 return UNIT_CHEVRON_OUTLINE
         return None
 
@@ -1399,7 +1401,7 @@ UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_PIP_OUTLINE_WIDTH = 0.45  # retail px, about one screen pixel at 1080p
 UNIT_PIP_TIP = 2.1             # retail px from a point of the lozenge to its straight sides
 UNIT_PIP_V = (4.5, 5.5, 0.5)   # retail px from the top to the centre of the V at the sides and at the middle, and its half thickness
-UNIT_PIP_INSET = (0.2, 0.4)    # retail px from the sides and from the ends of the image, so the outline stays inside it
+UNIT_PIP_INSET = (0.25, 0.4)   # retail px from the sides and from the ends of the image, so the outline stays inside it
 
 
 def unit_pip_piece(w, h, full):
