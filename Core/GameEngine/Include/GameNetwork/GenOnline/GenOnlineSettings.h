@@ -64,8 +64,6 @@ public:
 		return m_Render_FramerateLimit_FPSVal;
 	}
 
-	// the interface style (retail, refit, overhaul), read once at startup
-	const std::string& UI_Style() const { return m_UI_Style; }
 	// The plugins list in settings.client.json, empty when no plugin DLL loads and GenOnline Anti-Cheat is the anticheat.
 	const std::vector<GenOnlinePluginRoles::PluginEntry>& GetPlugins() const { return m_Plugins; }
 	bool Social_Notifications_FriendComesOnline_Menus() { return m_Social_Notification_FriendComesOnline_Menus; }
@@ -153,7 +151,6 @@ private:
 	bool m_Render_LimitFramerate = true;
 	bool m_Render_AdaptiveQuality = true;
 	int m_Render_FramerateLimit_FPSVal = 60;
-	std::string m_UI_Style = "refit";
 	int m_Chat_LifeSeconds = 30;
 	GenOnlineChatFilterList::Level m_Chat_FilterLevel = GenOnlineChatFilterList::Level::Standard;
 

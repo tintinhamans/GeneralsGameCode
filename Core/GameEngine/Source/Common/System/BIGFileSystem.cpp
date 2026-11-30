@@ -325,7 +325,6 @@ void BIGFileSystem::loadMods()
 	for (const AsciiString& gameFolderArchive : m_gameFolderArchives)
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "  %s", gameFolderArchive.str());
 
-	setInterfaceStyle(AsciiString(settings.UI_Style().c_str()));
 	mountDataPacks(settings.Data_HasInclude() ? &settings.Data_Include() : nullptr);
 #endif
 #if defined(GENONLINE)

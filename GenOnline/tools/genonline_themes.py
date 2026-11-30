@@ -5,7 +5,7 @@ PALETTE holds the colours of the Generals Online launcher (ui/theme.slint in the
 the base GO logo INI, the retail GeneralsLogo definition with the KEEP_ASPECT image status, so the logo keeps its aspect
 in menus stretched to a wide screen, and the load screen logo: the launcher logo (ui/assets/generals-online-horizontal.svg)
 rasterized large enough for a 2160 line screen under its own image name, GOLoadLogo, cropped to the logo, which takes the
-place of the Zero Hour logo on the first shell load screen. The Retail style leaves it out and keeps the retail title art.
+place of the Zero Hour logo on the first shell load screen.
 
 Usage:
     python GenOnline/tools/genonline_themes.py --svg <svg>     write the load logo (rasterized with Inkscape) and the logo INIs
@@ -61,8 +61,7 @@ LOGO_RETAIL_INI = "Data/INI/MappedImages/TextureSize_512/SCSmShellUserInterface5
 # base GO copy of the retail logo with KEEP_ASPECT, which sorts after the retail file
 BASE_LOGO_INI = "Data/INI/MappedImages/TextureSize_512/ZZ_GenOnline_Logo.INI"
 KEEP_ASPECT = "KEEP_ASPECT"  # image status (Core Image.h): window images fit their window at the image's own aspect
-# load screen logo (ShellGameLoadScreen): the Retail style leaves it out (ArchiveFileSystem.cpp
-# isNotGenOnlineInterfaceFile) and keeps the retail title art
+# load screen logo (ShellGameLoadScreen)
 LOAD_LOGO_TEXTURE = "GenOnline_LoadLogo.tga"
 LOAD_LOGO_TGA = f"Art/Textures/{LOAD_LOGO_TEXTURE}"
 LOAD_LOGO_INI = "Data/INI/MappedImages/TextureSize_512/ZZ_GenOnline_LoadLogo.INI"

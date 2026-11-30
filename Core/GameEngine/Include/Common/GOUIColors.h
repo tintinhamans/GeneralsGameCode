@@ -20,8 +20,8 @@
 
 #include "GameClient/Color.h"
 
-// The GO UI colour table: one colour per interface role, read from Data\INI\GOUIColors.ini. The Retail style leaves that
-// file out, so a role the table does not set keeps the own colour of each site.
+// The GO UI colour table: one colour per interface role, read from Data\INI\GOUIColors.ini. A role the table
+// does not set keeps the own colour of each site.
 
 enum GOUIColorRole CPP_11(: Int)
 {

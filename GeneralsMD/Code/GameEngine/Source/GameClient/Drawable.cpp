@@ -29,9 +29,6 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#if defined(GENONLINE)
-#include "Common/ArchiveFileSystem.h"
-#endif
 #include "Common/AudioEventInfo.h"
 #include "Common/DynamicAudioEventInfo.h"
 #include "Common/AudioSettings.h"
@@ -2655,10 +2652,10 @@ void Drawable::draw()
 	* zoom level of the camera */
 // ------------------------------------------------------------------------------------------------
 #if defined(GENONLINE)
-// GenOnline @tweak arcticdolphin 29/11/2026 The Refit interface draws its own health bar, the Retail style keeps the retail bar.
+// GenOnline @tweak arcticdolphin 29/11/2026 The GenOnline UI draws its own health bar.
 static Bool usesGenOnlineUnitInfo()
 {
-	return TheArchiveFileSystem == nullptr || !TheArchiveFileSystem->usesRetailInterface();
+	return TRUE;
 }
 
 // GenOnline @tweak arcticdolphin 29/11/2026 The health bar thickness follows the camera on a softened curve, the square root of the camera ratio, so it shrinks half as fast as the units. The bar width keeps following the unit.

@@ -64,7 +64,6 @@
 #include "Common/Registry.h"
 #include "../GenOnlineInclude.h"
 #include "../GenOnlineInit.h"
-#include "GameNetwork/GenOnline/GenOnlineInterfaceStyleFiles.h"
 #endif
 #if defined(GENONLINE)
 #include "gitinfo.h"
@@ -442,10 +441,6 @@ Bool ArchiveFileSystem::parseMountEntry(const AsciiString& text, ArchiveMountEnt
 	return TRUE;
 }
 
-static Bool isRefitStyleFile(char* path);
-static Bool isRetailStyleFile(char* path);
-static Bool isRetailStyleShellLayout(char* path);
-
 void ArchiveFileSystem::mountListedArchive(const ArchiveMountEntry& entry, Int priority, std::vector<AsciiString>* genOnlineArchives)
 {
 	std::string fullPath = entry.m_path.str();
@@ -486,7 +481,7 @@ void ArchiveFileSystem::mountListedArchive(const ArchiveMountEntry& entry, Int p
 			continue;
 		}
 		const Bool genOnline = getBaseFilename(AsciiString(bigPath.c_str())).startsWithNoCase("genonline_");
-		ArchiveFile* archiveFile = openArchiveFile(bigPath.c_str(), !genOnline ? nullptr : m_retailInterface ? isRetailStyleFile : isRefitStyleFile);
+		ArchiveFile* archiveFile = openArchiveFile(bigPath.c_str());
 		if (archiveFile == nullptr)
 		{
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "Archive %s could not be opened", bigPath.c_str());
@@ -573,11 +568,10 @@ static Bool isGenOnlineShellLayout(char* path)
 
 void ArchiveFileSystem::mountGenOnlineMenus(const std::vector<AsciiString>& genOnlineArchives)
 {
-	// the GO menu layouts also rank above -mod and every BIG so a mod cannot replace them, loose files still win. The Retail
-	// style ranks its retail look menu layouts the same way.
+	// the GO menu layouts also rank above -mod and every BIG so a mod cannot replace them, loose files still win.
 	for (const AsciiString& archivePath : genOnlineArchives)
 	{
-		ArchiveFile* guiArchive = openArchiveFile(archivePath.str(), m_retailInterface ? isRetailStyleShellLayout : isGenOnlineShellLayout);
+		ArchiveFile* guiArchive = openArchiveFile(archivePath.str(), isGenOnlineShellLayout);
 		if (guiArchive == nullptr)
 		{
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "GO menu layouts of %s could not be opened", archivePath.str());
@@ -591,43 +585,6 @@ void ArchiveFileSystem::mountGenOnlineMenus(const std::vector<AsciiString>& genO
 		guiArchive->getFileListInDirectory("", "", "*", guiFiles, TRUE);
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "GO menu layouts of %s at priority %d: %d files", archivePath.str(), (Int)ARCHIVE_PRIORITY_GENONLINE_GUI, (Int)guiFiles.size());
 	}
-}
-
-// The Refit style mounts a genonline_ archive without its retail look layouts.
-static Bool isRefitStyleFile(char* path)
-{
-	return GenOnlineInterfaceStyleFiles::KeepForRefitStyle(path);
-}
-
-// The Retail style mounts the retail look layouts of a genonline_ archive in place of its Refit interface files.
-static Bool isRetailStyleFile(char* path)
-{
-	return GenOnlineInterfaceStyleFiles::KeepForRetailStyle(path);
-}
-
-// A retail look menu layout, mounted at its Window path.
-static Bool isRetailStyleShellLayout(char* path)
-{
-	if (!GenOnlineInterfaceStyleFiles::IsRetailStylePath(GenOnlineInterfaceStyleFiles::NormalizedPath(path)))
-	{
-		return FALSE;
-	}
-	return GenOnlineInterfaceStyleFiles::KeepForRetailStyle(path) && isGenOnlineShellLayout(path);
-}
-
-void ArchiveFileSystem::setInterfaceStyle(const AsciiString& style)
-{
-	m_retailInterface = style.compareNoCase("retail") == 0;
-	if (style.compareNoCase("overhaul") == 0)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Overhaul needs RmlUi, which this build does not have, using Refit");
-	}
-	if (m_retailInterface)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Retail, the retail look layouts without the kit art and fonts");
-		return;
-	}
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Refit");
 }
 
 #if defined(GENONLINE)

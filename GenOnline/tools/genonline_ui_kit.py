@@ -11,11 +11,9 @@ and only gets sharper. Each piece is padded and its edge texels are extruded so 
 tiled pieces do not sample their neighbours.
 
 A fourth atlas holds the radar van that drives on the GO bar art (LoadScreen.cpp drawGoLoadBarVan), from the logo
-session's layered art in GenOnline/tools/art/van-side: the body, the dish, four wheel frames and a dust puff. The Retail style
-leaves it out.
+session's layered art in GenOnline/tools/art/van-side: the body, the dish, four wheel frames and a dust puff.
 
-A fifth atlas holds the rank chevrons and the ammo pips over units, under their retail names and sizes. The Retail
-style leaves it out too.
+A fifth atlas holds the rank chevrons and the ammo pips over units, under their retail names and sizes.
 
 Usage:
     python GenOnline/tools/genonline_ui_kit.py          write the INIs and the theme independent atlases into GenOnline/data/core and the theme
@@ -697,7 +695,7 @@ DOCK_ICONS = {
 
 
 def pieces2():
-    """The second atlas, which both interface styles load: the slider, the map preview icons and the favourite stars."""
+    """The second atlas: the slider, the map preview icons and the favourite stars."""
     out = []
     # track and fill: one height, flat, square ends
     th = SLIDER_TRACK_HEIGHT
@@ -719,111 +717,38 @@ def pieces2():
     return out
 
 
-# The icon buttons and the dock icons live in their own atlas, because each interface style has its own look of them. The
-# Refit files sit at the pack root and the Retail files under RetailStyle with the same names, so a style loads one set.
-# The Refit set also holds the list scroll bar. The Retail set has none, so the Retail style keeps the retail scroll bar art.
+# The icon buttons and the dock icons live in their own atlas, together with the list scroll bar.
 ICON_TEXTURE_NAME = "GenOnline_Icons.tga"
 ICON_TEXTURE_PATH = DATA / "Art" / "Textures" / ICON_TEXTURE_NAME
 ICON_INI_PATH = DATA / "Data" / "INI" / "MappedImages" / "TextureSize_512" / "ZZ_GenOnline_Icons.INI"
-RETAIL_ICON_TEXTURE_PATH = DATA / "RetailStyle" / ICON_TEXTURE_PATH.relative_to(DATA)
-RETAIL_ICON_INI_PATH = DATA / "RetailStyle" / ICON_INI_PATH.relative_to(DATA)
 ICON_ATLAS_WIDTH = 128  # in retail pixels
 ICON_TITLE = "the icon buttons, the dock icons and the list scroll bar"
 
-# The retail look of an icon button, measured on the retail ReturnButton art: three one pixel rings, a black field, and a
-# glyph with a one pixel outline. Under the mouse and pushed the field holds a blue panel and the glyph casts two dark rings.
-# state -> (rings from the outside in, (panel edge, panel fill) or None, glyph, glyph outline, glyph shadows or None)
-RETAIL_BLACK = rgba("#000000")
-RETAIL_ICON = {
-    "Enabled": ((rgba("#2534FF"), rgba("#00E3FF"), rgba("#5862EC")), None, rgba("#5B66FF"), rgba("#2F37A8"), None),
-    "Hilite": ((rgba("#2534FF"), rgba("#00E3FF"), rgba("#5862EC")), (rgba("#171A51"), rgba("#2F37A8")),
-               rgba("#969DFF"), rgba("#5862EC"), (rgba("#08091C"), rgba("#1C2063"))),
-    "Pushed": ((rgba("#626DFA"), rgba("#D0D4FF"), rgba("#626DFA")), (rgba("#1D2057"), rgba("#3B43B4")),
-               rgba("#D0D4FF"), rgba("#626DFA"), (rgba("#08091C"), rgba("#23276A"))),
-    "Disabled": ((rgba("#4E5073"), rgba("#8589C5"), rgba("#4E5073")), None, rgba("#7F82B2"), rgba("#41435F"), None),
-}
-RETAIL_DOCK_STATES = (("Enabled", "Enabled"), ("Hilite", "Hilite"))
-# the eight directions a glyph outline or shadow ring is looked up in
-RING_STEPS = ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (0.7, 0.7), (0.7, -0.7), (-0.7, 0.7), (-0.7, -0.7))
 
-
-def retail_glyph_sample(state, glyph_hit):
-    """The glyph of a retail look icon with its outline and shadow rings: (x, y) -> colour, or None off the glyph."""
-    _, _, glyph, outline, shadows = RETAIL_ICON[state]
-
-    def near(x, y, radius):
-        return any(glyph_hit(x + dx * radius, y + dy * radius) for dx, dy in RING_STEPS)
-
-    def sample(x, y):
-        if glyph_hit(x, y):
-            return glyph
-        if near(x, y, 1.0):
-            return outline
-        if shadows is not None:
-            if near(x, y, 2.0):
-                return shadows[0]
-            if near(x, y, 3.0):
-                return shadows[1]
-        return None
-
-    return sample
-
-
-def retail_symbol_piece(w, h, state, glyph_hit):
-    """An icon button in the retail look: the three rings, the black field or the blue panel, and the glyph."""
-    rings, panel, _, _, _ = RETAIL_ICON[state]
-    glyph = retail_glyph_sample(state, glyph_hit)
-
-    def sample(x, y):
-        d = edge(x, y, w, h, True, True)
-        if d < 3.0:
-            return rings[int(d)]
-        color = glyph(x, y) if d >= 4.0 else None
-        if color is not None:
-            return color
-        if panel is None or d < 4.0:
-            return RETAIL_BLACK
-        return panel[0] if d < 5.0 else panel[1]
-
-    return paint(w, h, sample)
-
-
-def retail_dock_piece(size, state, glyph_hit):
-    """A dock icon in the retail look: the glyph and its outline, without a cell."""
-    glyph = retail_glyph_sample(state, glyph_hit)
-    return paint(size, size, lambda x, y: glyph(x, y) or TRANSPARENT)
-
-
-def icon_pieces(retail=False):
-    """The icon atlas of one interface style."""
-    cell = retail_symbol_piece if retail else symbol_piece
+def icon_pieces():
+    """The icon atlas: the list scroll bar, the icon buttons and the dock icons."""
     out = []
-    if not retail:
-        # list scroll bar: a channel the thumb fills, like the slider track, then the arrow chevrons and the separator
-        pw, ph = SCROLL_PILL_ART
-        for part in ("Top", "Center", "Bottom"):
-            out.append((f"GOScrollTrack{part}", pw, ph, flat_piece(pw, ph, SCROLL_TRACK)))
-            for state, color in SCROLL_PILLS.items():
-                out.append((f"GOScrollThumb{state}{part}", pw, ph, flat_piece(pw, ph, color)))
-        cw, ch = SCROLL_CHEVRON_ART
-        for state, glyph in SCROLL_ARROWS.items():
-            out.append((f"GOScrollUp{state}", cw, ch, scroll_chevron_piece(cw, ch, True, glyph)))
-            out.append((f"GOScrollDown{state}", cw, ch, scroll_chevron_piece(cw, ch, False, glyph)))
-        out.append(("GOScrollLine", 4, 4, flat_piece(4, 4, SCROLL_LINE)))
+    # list scroll bar: a channel the thumb fills, like the slider track, then the arrow chevrons and the separator
+    pw, ph = SCROLL_PILL_ART
+    for part in ("Top", "Center", "Bottom"):
+        out.append((f"GOScrollTrack{part}", pw, ph, flat_piece(pw, ph, SCROLL_TRACK)))
+        for state, color in SCROLL_PILLS.items():
+            out.append((f"GOScrollThumb{state}{part}", pw, ph, flat_piece(pw, ph, color)))
+    cw, ch = SCROLL_CHEVRON_ART
+    for state, glyph in SCROLL_ARROWS.items():
+        out.append((f"GOScrollUp{state}", cw, ch, scroll_chevron_piece(cw, ch, True, glyph)))
+        out.append((f"GOScrollDown{state}", cw, ch, scroll_chevron_piece(cw, ch, False, glyph)))
+    out.append(("GOScrollLine", 4, 4, flat_piece(4, 4, SCROLL_LINE)))
     for name, state in KEEP_OUT_BUTTONS.items():
-        out.append((name, 21, 21, cell(21, 21, state, keep_out_glyph(21, 21))))
+        out.append((name, 21, 21, symbol_piece(21, 21, state, keep_out_glyph(21, 21))))
     for name, state in BLOCK_BUTTONS.items():
-        out.append((name, 21, 21, cell(21, 21, state, block_glyph(21, 21))))
+        out.append((name, 21, 21, symbol_piece(21, 21, state, block_glyph(21, 21))))
     for name, state in REPORT_BUTTONS.items():
-        out.append((name, 21, 21, cell(21, 21, state, warning_glyph(21, 21))))
+        out.append((name, 21, 21, symbol_piece(21, 21, state, warning_glyph(21, 21))))
     for name, state in EDIT_LOBBY_BUTTONS.items():
-        out.append((name, 24, 24, cell(24, 24, state, edit_glyph(24, 24))))
+        out.append((name, 24, 24, symbol_piece(24, 24, state, edit_glyph(24, 24))))
     for name, glyph in DOCK_ICONS.items():
         hit = glyph(DOCK_ICON_SIZE, DOCK_ICON_SIZE)
-        if retail:
-            for state, look in RETAIL_DOCK_STATES:
-                out.append((f"{name}{state}", DOCK_ICON_SIZE, DOCK_ICON_SIZE, retail_dock_piece(DOCK_ICON_SIZE, look, hit)))
-            continue
         for state, color in (("Enabled", GLYPH), ("Hilite", GLYPH_HOVER)):
             out.append((f"{name}{state}", DOCK_ICON_SIZE, DOCK_ICON_SIZE,
                         paint(DOCK_ICON_SIZE, DOCK_ICON_SIZE, lambda x, y, hit=hit, color=color: color if hit(x, y) else TRANSPARENT)))
@@ -835,7 +760,7 @@ def icon_pieces(retail=False):
 # =================================================================================================
 # Load road: the GO shell load bar drawn as a road seen from the side, the ground the radar van drives on. Asphalt between
 # two kit lines (the three pieces carry Border = LINE_LAYOUT, so the lines keep the kit weight), a dashed centre line, and
-# a bronze tint with lit dashes behind the van. Its own atlas. The Retail style leaves the files out and keeps the retail bar. LoadScreen.cpp drawGoShellLoadBar draws it over the
+# a bronze tint with lit dashes behind the van. Its own atlas. LoadScreen.cpp drawGoShellLoadBar draws it over the
 # window ShellGameLoadScreen::init sets to LOAD_ROAD_RECT, load_road_dashes mirrors where the dashes go.
 # =================================================================================================
 
@@ -926,7 +851,7 @@ def load_road_dashes(x, y, width, height, screen_height):
 # the radar van of the GO logo in a speech bubble whose tail points at its dish. LoadScreen.cpp GENONLINE_LOAD_SPLASHES holds the
 # same lines as FETCH_OR_SUBSTITUTE labels, drawGoLogoBubble draws the bubble from ShellGameLoadScreen::drawCredit and
 # bubble_layout mirrors it with an estimated text size. The bubble art is its own atlas, as it pairs
-# with the van art, the Retail style leaves it out.
+# with the van art.
 # =================================================================================================
 
 LOAD_SPLASHES = (
@@ -1389,8 +1314,7 @@ class VanBar:
 # Unit info: the rank chevrons and the ammo and contain pips the game draws over selected units (Drawable.cpp drawVeterancy,
 # drawAmmo, drawContained), under the retail names at the retail sizes. All are smooth shapes inside one thin dark outline, so
 # they stay clean at any size: the rank chevrons a light top edge over the retail yellow and orange, the ammo pips a lit gold
-# shell and the contain pips one lozenge for full and empty. Its own atlas, the Retail style leaves the files out and keeps
-# the retail art.
+# shell and the contain pips one lozenge for full and empty. Its own atlas.
 # =================================================================================================
 
 UNIT_INFO_TEXTURE_NAME = "GenOnline_UnitInfo.tga"
@@ -1668,7 +1592,7 @@ def border_of(name):
 
 
 # the atlases that take the colours of a theme, they go into the folder of the theme
-THEME_TEXTURES = (TEXTURE_PATH, TEXTURE2_PATH, LOAD_ROAD_TEXTURE_PATH, ICON_TEXTURE_PATH, RETAIL_ICON_TEXTURE_PATH)
+THEME_TEXTURES = (TEXTURE_PATH, TEXTURE2_PATH, LOAD_ROAD_TEXTURE_PATH, ICON_TEXTURE_PATH)
 
 
 def write_outputs(outputs, check):
@@ -1695,8 +1619,7 @@ def main():
         road_texture, _ = build(load_road_pieces(), LOAD_ROAD_TEXTURE_NAME, LOAD_ROAD_ATLAS_WIDTH, LOAD_ROAD_TITLE)
         themed = ROOT / "GenOnline" / "data" / THEME
         icon_texture, _ = build(icon_pieces(), ICON_TEXTURE_NAME, ICON_ATLAS_WIDTH, ICON_TITLE)
-        retail_icon_texture, _ = build(icon_pieces(True), ICON_TEXTURE_NAME, ICON_ATLAS_WIDTH, ICON_TITLE)
-        textures = (texture, texture2, road_texture, icon_texture, retail_icon_texture)
+        textures = (texture, texture2, road_texture, icon_texture)
         return write_outputs([(themed / path.relative_to(DATA), data) for path, data in zip(THEME_TEXTURES, textures)], args.check)
 
     _, ini = build()
@@ -1706,8 +1629,7 @@ def main():
     bubble_texture, bubble_ini = build(bubble_pieces(), BUBBLE_TEXTURE_NAME, BUBBLE_ATLAS_WIDTH, BUBBLE_TITLE)
     unit_texture, unit_ini = build(unit_info_pieces(), UNIT_INFO_TEXTURE_NAME, UNIT_INFO_ATLAS_WIDTH, UNIT_INFO_TITLE, UNIT_INFO_SCALE)
     _, icon_ini = build(icon_pieces(), ICON_TEXTURE_NAME, ICON_ATLAS_WIDTH, ICON_TITLE)
-    _, retail_icon_ini = build(icon_pieces(True), ICON_TEXTURE_NAME, ICON_ATLAS_WIDTH, ICON_TITLE)
-    outputs = [(ICON_INI_PATH, icon_ini.encode("ascii")), (RETAIL_ICON_INI_PATH, retail_icon_ini.encode("ascii")),
+    outputs = [(ICON_INI_PATH, icon_ini.encode("ascii")),
                (UNIT_INFO_TEXTURE_PATH, unit_texture), (UNIT_INFO_INI_PATH, unit_ini.encode("ascii")),
                (INI_PATH, ini.encode("ascii")), (INI2_PATH, ini2.encode("ascii")),
                (VAN_TEXTURE_PATH, van_texture), (VAN_INI_PATH, van_ini.encode("ascii")),

@@ -118,7 +118,7 @@ void GenOnlineDrawKitButton(Int left, Int top, Int width, Int height, Bool lit)
 
 void GenOnlineDrawKitTab(Int left, Int top, Int width, Int height, Bool open, Bool lit)
 {
-	// The Retail style has no tab hover art, so a tab under the mouse keeps its enabled art there.
+	// Art without tab hover images keeps the enabled art of a tab under the mouse.
 	const Bool hover = lit && kitImage("RadioButtonHover", "Left") != nullptr;
 	drawBar(open ? "RadioButtonHilighted" : hover ? "RadioButtonHover" : "RadioButtonEnabled", "Left", "Middle", "Right", left, top, width, height);
 }
