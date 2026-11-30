@@ -3918,6 +3918,10 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 		// GenOnline @tweak arcticdolphin 30/11/2026 The rank chevrons sit half their width right of the health bar, centred on it.
 		if (usesGenOnlineUnitInfo())
 		{
+			// GenOnline @tweak arcticdolphin 30/11/2026 The rank chevrons follow the camera on the health bar curve, so they stay readable from high up.
+			const Real chevronScale = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
+			vetBoxWidth = image->getImageWidth() * chevronScale;
+			vetBoxHeight = image->getImageHeight() * chevronScale;
 			screenCenter.x = healthBarRegion->hi.x + REAL_TO_INT(vetBoxWidth * 0.5f);
 			screenCenter.y = REAL_TO_INT(healthBarRegion->lo.y + healthBarRegion->height() * 0.5f - vetBoxHeight * 0.5f) - 1;
 		}
