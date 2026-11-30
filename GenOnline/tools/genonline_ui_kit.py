@@ -59,7 +59,7 @@ ACCENT_LINE = 2.0
 # ceil(Border * H / 600) px, whatever size they are drawn at (three-piece bars, single images as a nine-slice).
 # The row art has no edge, its Border keeps the end caps and with them the accent bar at one width on every row height
 BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton",
-                   "ReturnButton", "Xbutton", "GOKeepOut", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
+                   "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
 # the open tab carries the accent line as its Border,
@@ -172,7 +172,9 @@ CLOSE_BUTTONS = {"XbuttonEnabled": "Enabled", "XbuttonHilite": "Hilite", "Xbutto
 REFRESH_BUTTONS = {"LobbyRefresh": "Enabled", "LobbyRefreshMouseOver": "Hilite", "LobbyRefreshMouseDown": "Pushed"}
 # the keep out button of a game setup player row, beside the kick button that uses the Xbutton art
 KEEP_OUT_BUTTONS = {"GOKeepOutEnabled": "Enabled", "GOKeepOutHilite": "Hilite"}
-# the report button of a score screen player row, beside the block button that uses the keep out art
+# the block button of a score screen player row: a person, where keep out is the no entry sign of a lobby row
+BLOCK_BUTTONS = {"GOBlockEnabled": "Enabled", "GOBlockHilite": "Hilite"}
+# the report button of a score screen player row, beside the block button
 REPORT_BUTTONS = {"GOReportEnabled": "Enabled", "GOReportHilite": "Hilite"}
 # the edit button in the game setup screen header that opens the lobby name, access and password popup
 EDIT_LOBBY_BUTTONS = {"GOEditLobbyEnabled": "Enabled", "GOEditLobbyHilite": "Hilite", "GOEditLobbyPushed": "Pushed", "GOEditLobbyDisabled": "Disabled"}
@@ -443,6 +445,21 @@ def close_glyph(w, h):
 def keep_out_glyph(w, h):
     """A circle with a slash from its bottom left to its top right."""
     return stroke_glyph(w, h, [[(5.2, 10.8), (10.8, 5.2)]], arcs=[(8.0, 8.0, 4.0, 0.0, 360.0)])
+
+
+def block_glyph(w, h):
+    """A person, head and shoulders, struck through from the top left to the bottom right. The person keeps a gap to the
+    slash, so both read at the size of a row button."""
+    person = stroke_glyph(w, h, arcs=[(8.0, 5.0, 2.0, 0.0, 360.0), (8.0, 13.5, 4.0, 180.0, 180.0)])
+    slash = stroke_glyph(w, h, [[(3.0, 2.5), (13.5, 13.0)]])
+    gap = 1.4 * min(w, h) / GLYPH_GRID * 0.7071
+
+    def hit(x, y):
+        if slash(x, y):
+            return True
+        return person(x, y) and not (slash(x + gap, y - gap) or slash(x - gap, y + gap))
+
+    return hit
 
 
 def edit_glyph(w, h):
@@ -795,6 +812,8 @@ def icon_pieces(retail=False):
         out.append(("GOScrollLine", 4, 4, flat_piece(4, 4, SCROLL_LINE)))
     for name, state in KEEP_OUT_BUTTONS.items():
         out.append((name, 21, 21, cell(21, 21, state, keep_out_glyph(21, 21))))
+    for name, state in BLOCK_BUTTONS.items():
+        out.append((name, 21, 21, cell(21, 21, state, block_glyph(21, 21))))
     for name, state in REPORT_BUTTONS.items():
         out.append((name, 21, 21, cell(21, 21, state, warning_glyph(21, 21))))
     for name, state in EDIT_LOBBY_BUTTONS.items():
