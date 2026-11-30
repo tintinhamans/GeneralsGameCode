@@ -662,7 +662,7 @@ static void populateQuickMatchMapSelectListbox( QuickMatchPreferences& pref )
 			const Image *img = (isSelected)?selectedImage:unselectedImage;
 			if ( img )
 			{
-				width = min(GadgetListBoxGetColumnWidth(listboxMapSelect, 0), img->getImageWidth());
+				width = min(GadgetListBoxGetColumnWidth(listboxMapSelect, 0), GameWindowManager::winScaleLayoutSize(img->getImageWidth()));
 				height = width;
 			}
 			Int index = GadgetListBoxAddEntryImage(listboxMapSelect, img, -1, 0, height, width);
@@ -1874,7 +1874,7 @@ WindowMsgHandledType GenOnlineQuickMatchMenuSystem( GameWindow *window, Unsigned
 						const Image *img = (!wasSelected)?selectedImage:unselectedImage;
 						if ( img )
 						{
-							width = min(GadgetListBoxGetColumnWidth(control, 0), img->getImageWidth());
+							width = min(GadgetListBoxGetColumnWidth(control, 0), GameWindowManager::winScaleLayoutSize(img->getImageWidth()));
 							height = width;
 						}
 						GadgetListBoxAddEntryImage(control, img, selected, 0, height, width);

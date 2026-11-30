@@ -887,7 +887,8 @@ static const UnsignedInt PLAYERLIST_MIN_REBUILD_MS = 1000; // floor between full
 static Int LobbyRankIconExtent()
 {
 	const Image* preorderImg = TheMappedImageCollection->findImageByName("OfficersClubsmall");
-	Int w = (preorderImg) ? preorderImg->getImageWidth() : 10;
+	// The icon grows with the layout, the art size is its size at 600 lines.
+	Int w = GameWindowManager::winScaleLayoutSize( (preorderImg) ? preorderImg->getImageWidth() : 10 );
 	if (listboxLobbyPlayers != nullptr)
 		w = min(GadgetListBoxGetColumnWidth(listboxLobbyPlayers, 0), w);
 	return w;
