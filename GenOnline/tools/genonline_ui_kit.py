@@ -1414,16 +1414,16 @@ UNIT_AMMO_SHADE = rgba("#D06A00")
 UNIT_AMMO_TIP = rgba("#FF9A10")
 UNIT_AMMO_HIGHLIGHT = rgba("#FFFCC8")
 UNIT_AMMO_BASE = rgba("#FBAF5D")
-UNIT_AMMO_INSET = (0.5, 0.4)   # retail px from the sides and from the ends of the image, so the outline stays inside it
-UNIT_AMMO_SHOULDER = 1.8       # retail px from the top to where the tip reaches the full width
-UNIT_AMMO_SEAM = (2.7, 3.15)   # retail px from the top to the top and the bottom of the seam
-UNIT_AMMO_BASE_HEIGHT = 0.9    # retail px of the lighter base ring
+UNIT_AMMO_INSET = (0.25, 0.4)  # retail px from the sides and from the ends of the image, so the outline stays inside it
+UNIT_AMMO_SHOULDER = 2.1       # retail px from the top to where the tip reaches the full width
+UNIT_AMMO_SEAM = (3.0, 3.45)   # retail px from the top to the top and the bottom of the seam
+UNIT_AMMO_BASE_HEIGHT = 0.7    # retail px of the lighter base ring
 
 
 def unit_ammo_piece(w, h, full):
     """An ammo pip, a shell with a pointed tip, drawn smooth so its outline is even on every side."""
     left, right, top, bottom, middle = UNIT_AMMO_INSET[0], w - UNIT_AMMO_INSET[0], UNIT_AMMO_INSET[1], h - UNIT_AMMO_INSET[1], w / 2.0
-    shell = [(left, bottom), (left, top + UNIT_AMMO_SHOULDER), (middle - 0.41, top + 0.34), (middle, top), (middle + 0.41, top + 0.34),
+    shell = [(left, bottom), (left, top + UNIT_AMMO_SHOULDER), (middle - 0.48, top + 0.4), (middle, top), (middle + 0.48, top + 0.4),
              (right, top + UNIT_AMMO_SHOULDER), (right, bottom)]
 
     def sample(x, y):
@@ -1443,7 +1443,7 @@ def unit_ammo_piece(w, h, full):
             return UNIT_AMMO_LIT
         if share > 0.68:
             return UNIT_AMMO_SHADE
-        return UNIT_AMMO_HIGHLIGHT if y < UNIT_AMMO_SEAM[1] + 2.2 else UNIT_AMMO_GOLD
+        return UNIT_AMMO_HIGHLIGHT if y < UNIT_AMMO_SEAM[1] + 1.6 else UNIT_AMMO_GOLD
 
     return unit_smooth_piece(w, h, sample)
 
@@ -1452,7 +1452,8 @@ def unit_info_pieces():
     """The retail image names at the retail sizes in retail px."""
     chevrons = [(f"SCVeter{count}", 5, unit_chevrons_height(count), unit_chevrons_piece(count)) for count in (1, 2, 3)]
     pips = [("SCPPipFull", 4, 10, unit_pip_piece(4, 10, True)), ("SCPPipEmpty", 4, 10, unit_pip_piece(4, 10, False))]
-    ammo = [("SCPAmmoFull", 4, 10, unit_ammo_piece(4, 10, True)), ("SCPAmmoEmpty", 4, 10, unit_ammo_piece(4, 10, False))]
+    # As retail, an ammo pip is as wide as a contain pip and five sixths of its height.
+    ammo = [("SCPAmmoFull", 4, 8, unit_ammo_piece(4, 8, True)), ("SCPAmmoEmpty", 4, 8, unit_ammo_piece(4, 8, False))]
     return chevrons + ammo + pips
 
 # ============================== end of the unit info section ==============================
