@@ -1382,8 +1382,8 @@ def unit_pixel_piece(rows):
     return [[colors[key] for key in row for _ in range(UNIT_INFO_SCALE)] for row in rows for _ in range(UNIT_INFO_SCALE)]
 
 
-# A full contain pip is near white because the engine tints it green or blue: a white centre column, light grey sides, a
-# grey band across the upper body as retail and a grey lower facet. An empty one is the retail warm grey, a little see
+# A full contain pip is near white because the engine tints it green or blue: a white centre column, light grey sides, the
+# retail grey V across the upper body and a grey lower facet. An empty one is the retail warm grey, a little see
 # through so it sits on the ground.
 UNIT_PIP_WHITE = rgba("#FFFFFF")
 UNIT_PIP_SIDE = rgba("#CDCDCD")
@@ -1392,8 +1392,8 @@ UNIT_PIP_WELL = rgba("#736356", 0.75)
 UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_PIP_OUTLINE_WIDTH = 0.45  # retail px, about one screen pixel at 1080p
 UNIT_PIP_TIP = 2.1             # retail px from a point of the lozenge to its straight sides
-UNIT_PIP_BAND = 4.5            # retail px from the top to the centre of the band
-UNIT_PIP_INSET = (0.35, 0.4)   # retail px from the sides and from the ends of the image, so the outline stays inside it
+UNIT_PIP_V = (4.5, 5.5, 0.5)   # retail px from the top to the centre of the V at the sides and at the middle, and its half thickness
+UNIT_PIP_INSET = (0.2, 0.4)    # retail px from the sides and from the ends of the image, so the outline stays inside it
 
 
 def unit_pip_piece(w, h, full):
@@ -1411,7 +1411,8 @@ def unit_pip_piece(w, h, full):
             return UNIT_PIP_OUTLINE
         if not full:
             return UNIT_PIP_WELL
-        if abs(y - UNIT_PIP_BAND) < 0.5 or min(map_edge_distance(x, y, [a, b]) for a, b in zip(lower, lower[1:])) < 2 * UNIT_PIP_OUTLINE_WIDTH:
+        v = UNIT_PIP_V[1] - (UNIT_PIP_V[1] - UNIT_PIP_V[0]) * abs(x - middle) / (middle - left)
+        if abs(y - v) < UNIT_PIP_V[2] or min(map_edge_distance(x, y, [a, b]) for a, b in zip(lower, lower[1:])) < 2 * UNIT_PIP_OUTLINE_WIDTH:
             return UNIT_PIP_SHADE
         return UNIT_PIP_WHITE if abs(x - middle) < 0.5 else UNIT_PIP_SIDE
 
