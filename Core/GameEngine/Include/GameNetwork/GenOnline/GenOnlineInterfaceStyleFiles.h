@@ -39,12 +39,14 @@ namespace GenOnlineInterfaceStyleFiles
 			"art/textures/genonline_loadroad.tga",
 			"art/textures/genonline_loadbubble.tga",
 			"art/textures/genonline_unitinfo.tga",
+			"art/textures/genonline_icons.tga",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_uikit.ini",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_loadlogo.ini",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_van.ini",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_loadroad.ini",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_loadbubble.ini",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_unitinfo.ini",
+			"data/ini/mappedimages/texturesize_512/zz_genonline_icons.ini",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_logo.ini",
 			"data/ini/gouicolors.ini" };
 		for (const char* prefix : prefixes)
@@ -70,7 +72,7 @@ namespace GenOnlineInterfaceStyleFiles
 		return !IsRetailStylePath(NormalizedPath(path));
 	}
 
-	// The Retail style mounts the retail look layouts at the pack root, so RetailStyle\Window\X.wnd loads as Window\X.wnd, and
+	// The Retail style mounts the retail look files at the pack root, so RetailStyle\Window\X.wnd loads as Window\X.wnd, and
 	// leaves the Refit interface files out. The path is shortened in place.
 	inline bool KeepForRetailStyle(char* path)
 	{

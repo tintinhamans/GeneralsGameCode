@@ -325,7 +325,7 @@ LOOK = "refit"  # set by --look: "retail" keeps the retail colours, art and head
 RETAIL_STYLE = "RetailStyle"  # the folder of the retail look layouts in a data root
 NO_TEMPLATE = "[NONE]"  # a window without a header template draws with its FONT line
 # the mapped image INIs of the GO data that the Retail style still loads (ArchiveFileSystem.cpp isRetailStyleFile)
-RETAIL_STYLE_IMAGE_INIS = {"zz_genonline_uikit2.ini", "zz_genonline_shields.ini", "zz_genonline_cursor.ini", "mappreviewicons.ini"}
+RETAIL_STYLE_IMAGE_INIS = {"zz_genonline_uikit2.ini", "zz_genonline_icons.ini", "zz_genonline_shields.ini", "zz_genonline_cursor.ini", "mappreviewicons.ini"}
 RETAIL_TEMPLATES = {
     "Title", "MainButton", "Button", "ButtonSmall", "TextEntry", "ComboBoxEntry", "MinorTitle", "LabelRegular",
     "LabelSmall", "LoadScreenCameos", "LoadScreenMissionLocation", "Arial10BoldTemplate", "Arial12BoldTemplate",

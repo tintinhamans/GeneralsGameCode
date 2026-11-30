@@ -707,19 +707,63 @@ def pieces2():
     out.append(("GOMapFavouriteOn", STAR_SIZE, STAR_SIZE, map_star_piece(STAR_SIZE, STAR_ON[0], STAR_ON[1], 1.0)))
     # the inside band shows the inner half of a centred 2 unit stroke plus a little, so the outline star stays open
     out.append(("GOMapFavouriteOff", STAR_SIZE, STAR_SIZE, map_star_piece(STAR_SIZE, None, STAR_OFF, 1.25)))
-    for name, state in KEEP_OUT_BUTTONS.items():
-        out.append((name, 21, 21, symbol_piece(21, 21, state, keep_out_glyph(21, 21))))
-    for name, state in REPORT_BUTTONS.items():
-        out.append((name, 21, 21, symbol_piece(21, 21, state, warning_glyph(21, 21))))
-    for name, state in EDIT_LOBBY_BUTTONS.items():
-        out.append((name, 24, 24, symbol_piece(24, 24, state, edit_glyph(24, 24))))
     # white, so the game setup slot cell tints it with the notice colour of the theme
     warning = warning_glyph(DOCK_ICON_SIZE, DOCK_ICON_SIZE)
     out.append(("GOConnectionWarning", DOCK_ICON_SIZE, DOCK_ICON_SIZE,
                 paint(DOCK_ICON_SIZE, DOCK_ICON_SIZE, lambda x, y: GLYPH_ACTIVE if warning(x, y) else TRANSPARENT)))
+    return out
+
+
+# The icon buttons and the dock icons live in their own atlas, because each interface style has its own look of them. The
+# Refit files sit at the pack root and the Retail files under RetailStyle with the same names, so a style loads one set.
+ICON_TEXTURE_NAME = "GenOnline_Icons.tga"
+ICON_TEXTURE_PATH = DATA / "Art" / "Textures" / ICON_TEXTURE_NAME
+ICON_INI_PATH = DATA / "Data" / "INI" / "MappedImages" / "TextureSize_512" / "ZZ_GenOnline_Icons.INI"
+RETAIL_ICON_TEXTURE_PATH = DATA / "RetailStyle" / ICON_TEXTURE_PATH.relative_to(DATA)
+RETAIL_ICON_INI_PATH = DATA / "RetailStyle" / ICON_INI_PATH.relative_to(DATA)
+ICON_ATLAS_WIDTH = 128  # in retail pixels
+ICON_TITLE = "the icon buttons and the dock icons"
+
+# the retail look of an icon button: state -> (edge, fill at the top, fill at the bottom, glyph). A retail button is lit
+# from above and answers the mouse with a brighter frame, its content stays white.
+RETAIL_CONTROL = {
+    "Enabled": (EDGE, rgba("#2F37A8", 0.82), FILL, GLYPH),
+    "Hilite": (LIGHT, PRESSED_FILL, HOVER_FILL, GLYPH),
+    "Pushed": (LIGHT, HOVER_FILL, PRESSED_FILL, GLYPH),
+    "Disabled": (EDGE_OFF, FILL_OFF, FILL_OFF, GLYPH_DISABLED),
+}
+# the dock icons in the retail look: the soft blue of retail labels at rest, white under the mouse
+RETAIL_DOCK_GLYPHS = (("Enabled", LIGHT), ("Hilite", GLYPH))
+
+
+def retail_symbol_piece(w, h, state, glyph_hit):
+    """An icon button in the retail look: the frame, a fill that fades from top to bottom, and the glyph."""
+    line, top, bottom, glyph = RETAIL_CONTROL[state]
+
+    def sample(x, y):
+        if edge(x, y, w, h, True, True) < LINE_LAYOUT:
+            return line
+        if glyph_hit(x, y):
+            return glyph
+        t = y / h
+        return tuple(a + (b - a) * t for a, b in zip(top, bottom))
+
+    return paint(w, h, sample)
+
+
+def icon_pieces(retail=False):
+    """The icon atlas of one interface style."""
+    cell = retail_symbol_piece if retail else symbol_piece
+    out = []
+    for name, state in KEEP_OUT_BUTTONS.items():
+        out.append((name, 21, 21, cell(21, 21, state, keep_out_glyph(21, 21))))
+    for name, state in REPORT_BUTTONS.items():
+        out.append((name, 21, 21, cell(21, 21, state, warning_glyph(21, 21))))
+    for name, state in EDIT_LOBBY_BUTTONS.items():
+        out.append((name, 24, 24, cell(24, 24, state, edit_glyph(24, 24))))
     for name, glyph in DOCK_ICONS.items():
         hit = glyph(DOCK_ICON_SIZE, DOCK_ICON_SIZE)
-        for state, color in (("Enabled", GLYPH), ("Hilite", GLYPH_HOVER)):
+        for state, color in (RETAIL_DOCK_GLYPHS if retail else (("Enabled", GLYPH), ("Hilite", GLYPH_HOVER))):
             out.append((f"{name}{state}", DOCK_ICON_SIZE, DOCK_ICON_SIZE,
                         paint(DOCK_ICON_SIZE, DOCK_ICON_SIZE, lambda x, y, hit=hit, color=color: color if hit(x, y) else TRANSPARENT)))
     return out
@@ -1563,7 +1607,7 @@ def border_of(name):
 
 
 # the atlases that take the colours of a theme, they go into the folder of the theme
-THEME_TEXTURES = (TEXTURE_PATH, TEXTURE2_PATH, LOAD_ROAD_TEXTURE_PATH)
+THEME_TEXTURES = (TEXTURE_PATH, TEXTURE2_PATH, LOAD_ROAD_TEXTURE_PATH, ICON_TEXTURE_PATH, RETAIL_ICON_TEXTURE_PATH)
 
 
 def write_outputs(outputs, check):
@@ -1589,7 +1633,9 @@ def main():
         texture2, _ = build(pieces2(), TEXTURE2_NAME, ATLAS2_WIDTH, TITLE2)
         road_texture, _ = build(load_road_pieces(), LOAD_ROAD_TEXTURE_NAME, LOAD_ROAD_ATLAS_WIDTH, LOAD_ROAD_TITLE)
         themed = ROOT / "GenOnline" / "data" / THEME
-        textures = (texture, texture2, road_texture)
+        icon_texture, _ = build(icon_pieces(), ICON_TEXTURE_NAME, ICON_ATLAS_WIDTH, ICON_TITLE)
+        retail_icon_texture, _ = build(icon_pieces(True), ICON_TEXTURE_NAME, ICON_ATLAS_WIDTH, ICON_TITLE)
+        textures = (texture, texture2, road_texture, icon_texture, retail_icon_texture)
         return write_outputs([(themed / path.relative_to(DATA), data) for path, data in zip(THEME_TEXTURES, textures)], args.check)
 
     _, ini = build()
@@ -1598,7 +1644,10 @@ def main():
     _, road_ini = build(load_road_pieces(), LOAD_ROAD_TEXTURE_NAME, LOAD_ROAD_ATLAS_WIDTH, LOAD_ROAD_TITLE)
     bubble_texture, bubble_ini = build(bubble_pieces(), BUBBLE_TEXTURE_NAME, BUBBLE_ATLAS_WIDTH, BUBBLE_TITLE)
     unit_texture, unit_ini = build(unit_info_pieces(), UNIT_INFO_TEXTURE_NAME, UNIT_INFO_ATLAS_WIDTH, UNIT_INFO_TITLE, UNIT_INFO_SCALE)
-    outputs = [(UNIT_INFO_TEXTURE_PATH, unit_texture), (UNIT_INFO_INI_PATH, unit_ini.encode("ascii")),
+    _, icon_ini = build(icon_pieces(), ICON_TEXTURE_NAME, ICON_ATLAS_WIDTH, ICON_TITLE)
+    _, retail_icon_ini = build(icon_pieces(True), ICON_TEXTURE_NAME, ICON_ATLAS_WIDTH, ICON_TITLE)
+    outputs = [(ICON_INI_PATH, icon_ini.encode("ascii")), (RETAIL_ICON_INI_PATH, retail_icon_ini.encode("ascii")),
+               (UNIT_INFO_TEXTURE_PATH, unit_texture), (UNIT_INFO_INI_PATH, unit_ini.encode("ascii")),
                (INI_PATH, ini.encode("ascii")), (INI2_PATH, ini2.encode("ascii")),
                (VAN_TEXTURE_PATH, van_texture), (VAN_INI_PATH, van_ini.encode("ascii")),
                (LOAD_ROAD_INI_PATH, road_ini.encode("ascii")),

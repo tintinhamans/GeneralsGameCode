@@ -42,6 +42,17 @@ TEST(GenOnlineInterfaceStyleFiles, RetailKeepsTheDataBothStylesUse)
 	EXPECT_EQ(RetailPath("Data\\GenOnline\\HeaderTemplate.ini"), "Data\\GenOnline\\HeaderTemplate.ini");
 }
 
+TEST(GenOnlineInterfaceStyleFiles, EachStyleLoadsItsOwnIconAtlas)
+{
+	EXPECT_EQ(RetailPath("Art\\Textures\\GenOnline_Icons.tga"), "-");
+	EXPECT_EQ(RetailPath("Data\\INI\\MappedImages\\TextureSize_512\\ZZ_GenOnline_Icons.INI"), "-");
+	EXPECT_EQ(RetailPath("RetailStyle\\Art\\Textures\\GenOnline_Icons.tga"), "Art\\Textures\\GenOnline_Icons.tga");
+	EXPECT_EQ(RetailPath("RetailStyle\\Data\\INI\\MappedImages\\TextureSize_512\\ZZ_GenOnline_Icons.INI"),
+		"Data\\INI\\MappedImages\\TextureSize_512\\ZZ_GenOnline_Icons.INI");
+	EXPECT_TRUE(KeepForRefitStyle("Art\\Textures\\GenOnline_Icons.tga"));
+	EXPECT_FALSE(KeepForRefitStyle("RetailStyle\\Art\\Textures\\GenOnline_Icons.tga"));
+}
+
 TEST(GenOnlineInterfaceStyleFiles, RefitLeavesTheRetailLookLayoutsOut)
 {
 	EXPECT_FALSE(KeepForRefitStyle("RetailStyle\\Window\\Menus\\MainMenu.wnd"));
