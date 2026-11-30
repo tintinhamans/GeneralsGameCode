@@ -1281,11 +1281,10 @@ class VanBar:
 
 # =================================================================================================
 # Unit info: the rank chevrons and the ammo and contain pips the game draws over selected units (Drawable.cpp drawVeterancy,
-# drawAmmo, drawContained), under the retail names at the retail sizes. The rank chevrons are smooth shapes, a light top edge
-# over the retail yellow and orange, so they stay clean when drawn large. The ammo shells are hand placed pixel art on the
-# retail pixel structure, each retail px one solid block of texels, the full shell lit from the top left. The contain pips are
-# one smooth lozenge for full and empty inside an outline of half a retail px. Its own atlas, the Retail style leaves the files out
-# and keeps the retail art.
+# drawAmmo, drawContained), under the retail names at the retail sizes. All are smooth shapes inside one thin dark outline, so
+# they stay clean at any size: the rank chevrons a light top edge over the retail yellow and orange, the ammo pips a lit gold
+# shell and the contain pips one lozenge for full and empty. Its own atlas, the Retail style leaves the files out and keeps
+# the retail art.
 # =================================================================================================
 
 UNIT_INFO_TEXTURE_NAME = "GenOnline_UnitInfo.tga"
@@ -1295,35 +1294,19 @@ UNIT_INFO_ATLAS_WIDTH = 64
 UNIT_INFO_SCALE = 4  # texels per retail px, close to the screen px the engine draws one at, which it shrinks without mipmaps so a thin line is skipped
 UNIT_INFO_TITLE = "the unit rank chevrons and ammo and contain pips"
 
-UNIT_PIXELS = {
-    ".": None,
-    "K": "#000000",  # the retail black frame and separators
-    "G": "#736258",  # the retail warm grey of an empty slot
-    "L": "#FFD85A",  # the lit left side of a shell
-    "C": "#FFF200",  # the retail shell yellow
-    "R": "#D06A00",  # the shaded right side of a shell
-    "T": "#FF9A10",  # the shoulder of a shell
-    "W": "#FFFCC8",  # the highlight down the upper shell
-    "B": "#FBAF5D",  # the retail shell base
-    "A": "#F7941D",  # the retail shell orange
-}
-
-UNIT_AMMO_FULL = [".KKK.", "KKWKK", "KTWRK", "KLWRK", "KKKKK", "KLWRK", "KLCRK", "KLCRK", "KBBAK", "KKKKK"]
-UNIT_AMMO_EMPTY = [".KKK.", "KKGKK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KKKKK"]
-
-
 # A rank chevron is a gold band bent up to a point inside a thin outline, drawn as a smooth shape so it stays clean at any size:
 # a light top edge, the retail yellow and the retail orange underside. Each is measured in retail px.
 UNIT_CHEVRON_LIGHT = rgba("#FFFBB0")
 UNIT_CHEVRON_GOLD = rgba("#F9EC00")
 UNIT_CHEVRON_ORANGE = rgba("#EE8900")
 UNIT_CHEVRON_OUTLINE = rgba("#0A0B08", 0.95)
-UNIT_CHEVRON_APEX = 0.9      # from the top of a chevron down to its point
+UNIT_CHEVRON_APEX = 1.1      # from the top of a chevron down to its point
 UNIT_CHEVRON_SLOPE = 1.0     # down per across along each wing, a right angle at the point
 UNIT_CHEVRON_INSET = 0.7     # from the sides in to the straight cut wing ends, so the outline stays inside the image
 UNIT_CHEVRON_BAND = 1.15     # of gold under the top edge, measured straight down
 UNIT_CHEVRON_LIGHT_DEPTH = 0.3  # of the light top edge, measured straight down
 UNIT_CHEVRON_EDGE = 0.45     # of outline around the gold, mitred so the point stays sharp
+UNIT_CHEVRON_TOP_EDGE = 0.6  # of outline over the light top edge, which a thinner line would blur into when drawn small
 UNIT_CHEVRON_STEP = 2.5      # between stacked chevrons
 UNIT_SAMPLES = 3             # samples per texel and axis, so smooth shapes keep soft edges
 
@@ -1367,6 +1350,7 @@ def unit_chevrons_piece(count, w=5):
     widened by UNIT_CHEVRON_EDGE along every edge, so it meets in sharp mitres."""
     middle = w / 2.0
     rise = UNIT_CHEVRON_EDGE * math.hypot(1.0, UNIT_CHEVRON_SLOPE)
+    top_rise = UNIT_CHEVRON_TOP_EDGE * math.hypot(1.0, UNIT_CHEVRON_SLOPE)
 
     def sample(x, y):
         across = abs(x - middle)
@@ -1377,17 +1361,11 @@ def unit_chevrons_piece(count, w=5):
                 return UNIT_CHEVRON_LIGHT if depth < UNIT_CHEVRON_LIGHT_DEPTH else UNIT_CHEVRON_GOLD if depth < 0.8 else UNIT_CHEVRON_ORANGE
             # Past the wing end the outline keeps the depth the wing has at its end, so it closes the cut square.
             end_depth = y - (i * UNIT_CHEVRON_STEP + UNIT_CHEVRON_APEX + UNIT_CHEVRON_SLOPE * min(across, reach))
-            if -rise <= depth and end_depth <= UNIT_CHEVRON_BAND + rise and across <= reach + UNIT_CHEVRON_EDGE:
+            if -top_rise <= depth and end_depth <= UNIT_CHEVRON_BAND + rise and across <= reach + UNIT_CHEVRON_EDGE:
                 return UNIT_CHEVRON_OUTLINE
         return None
 
     return unit_smooth_piece(w, unit_chevrons_height(count), sample)
-
-
-def unit_pixel_piece(rows):
-    """One solid SCALE x SCALE block of texels per retail px, so the art keeps its hard pixel edges."""
-    colors = {key: TRANSPARENT if value is None else rgba(value) for key, value in UNIT_PIXELS.items()}
-    return [[colors[key] for key in row for _ in range(UNIT_INFO_SCALE)] for row in rows for _ in range(UNIT_INFO_SCALE)]
 
 
 # A full contain pip is near white because the engine tints it green or blue: a white centre column, light grey sides, the
@@ -1427,12 +1405,55 @@ def unit_pip_piece(w, h, full):
     return unit_smooth_piece(w, h, sample)
 
 
+# An ammo pip is a shell: a pointed tip over a straight case with a dark seam between them, inside the same thin outline as the
+# contain pips. A full shell is gold lit from the left with a near white highlight down its upper middle, an empty one the see
+# through warm grey of an empty contain pip.
+UNIT_AMMO_LIT = rgba("#FFD85A")
+UNIT_AMMO_GOLD = rgba("#FFF200")
+UNIT_AMMO_SHADE = rgba("#D06A00")
+UNIT_AMMO_TIP = rgba("#FF9A10")
+UNIT_AMMO_HIGHLIGHT = rgba("#FFFCC8")
+UNIT_AMMO_BASE = rgba("#FBAF5D")
+UNIT_AMMO_INSET = (0.5, 0.4)   # retail px from the sides and from the ends of the image, so the outline stays inside it
+UNIT_AMMO_SHOULDER = 2.4       # retail px from the top to where the tip reaches the full width
+UNIT_AMMO_SEAM = (3.3, 3.75)   # retail px from the top to the top and the bottom of the seam
+UNIT_AMMO_BASE_HEIGHT = 0.9    # retail px of the lighter base ring
+
+
+def unit_ammo_piece(w, h, full):
+    """An ammo pip, a shell with a pointed tip, drawn smooth so its outline is even on every side."""
+    left, right, top, bottom, middle = UNIT_AMMO_INSET[0], w - UNIT_AMMO_INSET[0], UNIT_AMMO_INSET[1], h - UNIT_AMMO_INSET[1], w / 2.0
+    shell = [(left, bottom), (left, top + UNIT_AMMO_SHOULDER), (middle - 0.55, top + 0.45), (middle, top), (middle + 0.55, top + 0.45),
+             (right, top + UNIT_AMMO_SHOULDER), (right, bottom)]
+
+    def sample(x, y):
+        d = unit_polygon_distance(x, y, shell)
+        if d >= 0.0:
+            return None
+        if d > -UNIT_PIP_OUTLINE_WIDTH or UNIT_AMMO_SEAM[0] <= y <= UNIT_AMMO_SEAM[1]:
+            return UNIT_PIP_OUTLINE
+        if not full:
+            return UNIT_PIP_WELL
+        share = (x - left) / (right - left)
+        if y < UNIT_AMMO_SEAM[0]:
+            return UNIT_AMMO_HIGHLIGHT if abs(x - middle) < 0.45 else UNIT_AMMO_TIP if share > 0.5 else UNIT_AMMO_LIT
+        if y > bottom - UNIT_PIP_OUTLINE_WIDTH - UNIT_AMMO_BASE_HEIGHT:
+            return UNIT_AMMO_BASE
+        if share < 0.3:
+            return UNIT_AMMO_LIT
+        if share > 0.68:
+            return UNIT_AMMO_SHADE
+        return UNIT_AMMO_HIGHLIGHT if y < UNIT_AMMO_SEAM[1] + 2.2 else UNIT_AMMO_GOLD
+
+    return unit_smooth_piece(w, h, sample)
+
+
 def unit_info_pieces():
     """The retail image names at the retail sizes in retail px."""
-    arts = [("SCPAmmoFull", UNIT_AMMO_FULL), ("SCPAmmoEmpty", UNIT_AMMO_EMPTY)]
     chevrons = [(f"SCVeter{count}", 5, unit_chevrons_height(count), unit_chevrons_piece(count)) for count in (1, 2, 3)]
     pips = [("SCPPipFull", 4, 12, unit_pip_piece(4, 12, True)), ("SCPPipEmpty", 4, 12, unit_pip_piece(4, 12, False))]
-    return chevrons + [(name, len(rows[0]), len(rows), unit_pixel_piece(rows)) for name, rows in arts] + pips
+    ammo = [("SCPAmmoFull", 5, 10, unit_ammo_piece(5, 10, True)), ("SCPAmmoEmpty", 5, 10, unit_ammo_piece(5, 10, False))]
+    return chevrons + ammo + pips
 
 # ============================== end of the unit info section ==============================
 
