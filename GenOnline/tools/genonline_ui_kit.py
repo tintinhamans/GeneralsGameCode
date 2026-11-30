@@ -1320,7 +1320,7 @@ UNIT_CHEVRON_ORANGE = rgba("#EE8900")
 UNIT_CHEVRON_OUTLINE = rgba("#0A0B08", 0.95)
 UNIT_CHEVRON_APEX = 0.6      # from the top of a chevron down to its point
 UNIT_CHEVRON_SLOPE = 1.0     # down per across along each wing, a right angle at the point
-UNIT_CHEVRON_REACH = 2.55    # along each wing from the point to its square cut end
+UNIT_CHEVRON_INSET = 0.55    # from the sides in to the straight cut wing ends, so the outline stays inside the image
 UNIT_CHEVRON_BAND = 1.35     # of gold under the top edge, measured straight down
 UNIT_CHEVRON_LIGHT_DEPTH = 0.3  # of the light top edge, measured straight down
 UNIT_CHEVRON_EDGE = 0.25     # of outline around the gold, mitred so the point stays sharp
@@ -1363,21 +1363,19 @@ def unit_chevrons_height(count):
 
 
 def unit_chevrons_piece(count, w=5):
-    """count rank chevrons stacked UNIT_CHEVRON_STEP apart. Each wing ends square across itself, and the outline is the gold
+    """count rank chevrons stacked UNIT_CHEVRON_STEP apart, each wing cut straight down at its end. The outline is the gold
     widened by UNIT_CHEVRON_EDGE along every edge, so it meets in sharp mitres."""
     middle = w / 2.0
-    length = math.hypot(1.0, UNIT_CHEVRON_SLOPE)
-    rise = UNIT_CHEVRON_EDGE * length
+    rise = UNIT_CHEVRON_EDGE * math.hypot(1.0, UNIT_CHEVRON_SLOPE)
 
     def sample(x, y):
         across = abs(x - middle)
+        reach = middle - UNIT_CHEVRON_INSET
         for i in range(count):
-            apex = i * UNIT_CHEVRON_STEP + UNIT_CHEVRON_APEX
-            depth = y - (apex + UNIT_CHEVRON_SLOPE * across)
-            along = (across + UNIT_CHEVRON_SLOPE * (y - apex)) / length
-            if 0.0 <= depth <= UNIT_CHEVRON_BAND and along <= UNIT_CHEVRON_REACH:
+            depth = y - (i * UNIT_CHEVRON_STEP + UNIT_CHEVRON_APEX + UNIT_CHEVRON_SLOPE * across)
+            if 0.0 <= depth <= UNIT_CHEVRON_BAND and across <= reach:
                 return UNIT_CHEVRON_LIGHT if depth < UNIT_CHEVRON_LIGHT_DEPTH else UNIT_CHEVRON_GOLD if depth < 0.8 else UNIT_CHEVRON_ORANGE
-            if -rise <= depth <= UNIT_CHEVRON_BAND + rise and along <= UNIT_CHEVRON_REACH + UNIT_CHEVRON_EDGE:
+            if -rise <= depth <= UNIT_CHEVRON_BAND + rise and across <= reach + UNIT_CHEVRON_EDGE:
                 return UNIT_CHEVRON_OUTLINE
         return None
 
