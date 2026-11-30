@@ -54,6 +54,7 @@
 #include "Common/Debug.h"
 #include "Common/GameAudio.h"
 #if defined(GENONLINE)
+#include "Common/ArchiveFileSystem.h"
 #include "Common/GOUIColors.h"
 #include "GameClient/Display.h"
 #endif
@@ -145,6 +146,9 @@ static const Image *s_kitScrollImages[KIT_SCROLL_IMAGE_COUNT];
 
 // GenOnline @tweak arcticdolphin 08/11/2026 A slim kit scroll column with square arrow boxes.
 static const Int KIT_SCROLL_COLUMN_WIDTH = 14;
+// GenOnline @tweak arcticdolphin 30/11/2026 The Retail style draws the retail scroll bar art on a slimmer column. The arrow buttons keep the retail 21 by 22 shape.
+static const Int RETAIL_SCROLL_COLUMN_WIDTH = 15;
+static const Int RETAIL_SCROLL_BUTTON_HEIGHT = 16;
 // shortest kit thumb, the retail GADGET_SIZE thumb scaled from the 21 unit column to the kit column
 static const Int KIT_SCROLL_THUMB_MIN_HEIGHT = 11;
 // GenOnline @tweak arcticdolphin 08/11/2026 The kit pill fills its channel, like the kit slider fill.
@@ -2611,6 +2615,11 @@ void GadgetListboxCreateScrollbar( GameWindow *listbox )
 	{
 		buttonWidth = GameWindowManager::winScaleLayoutSize( KIT_SCROLL_COLUMN_WIDTH );
 		buttonHeight = buttonWidth;
+	}
+	else if( TheArchiveFileSystem != nullptr && TheArchiveFileSystem->usesRetailInterface() )
+	{
+		buttonWidth = GameWindowManager::winScaleLayoutSize( RETAIL_SCROLL_COLUMN_WIDTH );
+		buttonHeight = GameWindowManager::winScaleLayoutSize( RETAIL_SCROLL_BUTTON_HEIGHT );
 	}
 #endif
 

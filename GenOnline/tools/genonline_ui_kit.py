@@ -680,8 +680,7 @@ DOCK_ICONS = {
 
 
 def pieces2():
-    """The second atlas, which both interface styles load: the slider and the list scroll bar, the map preview icons and the
-    favourite stars."""
+    """The second atlas, which both interface styles load: the slider, the map preview icons and the favourite stars."""
     out = []
     # track and fill: one height, flat, square ends
     th = SLIDER_TRACK_HEIGHT
@@ -691,17 +690,6 @@ def pieces2():
     mw, mh = SLIDER_MARKER_SIZE
     for state, color in SLIDER_MARKER.items():
         out.append((f"GOSliderThumb{state}", mw, mh, flat_piece(mw, mh, color)))
-    # list scroll bar: a channel the thumb fills, like the slider track, then the arrow chevrons and the separator
-    pw, ph = SCROLL_PILL_ART
-    for part in ("Top", "Center", "Bottom"):
-        out.append((f"GOScrollTrack{part}", pw, ph, flat_piece(pw, ph, SCROLL_TRACK)))
-        for state, color in SCROLL_PILLS.items():
-            out.append((f"GOScrollThumb{state}{part}", pw, ph, flat_piece(pw, ph, color)))
-    cw, ch = SCROLL_CHEVRON_ART
-    for state, glyph in SCROLL_ARROWS.items():
-        out.append((f"GOScrollUp{state}", cw, ch, scroll_chevron_piece(cw, ch, True, glyph)))
-        out.append((f"GOScrollDown{state}", cw, ch, scroll_chevron_piece(cw, ch, False, glyph)))
-    out.append(("GOScrollLine", 4, 4, flat_piece(4, 4, SCROLL_LINE)))
     for name in genonline_map_icons.ICONS:
         out.append((name, MAP_ICON_SIZE, MAP_ICON_SIZE, map_icon_art(name)))
     out.append(("GOMapFavouriteOn", STAR_SIZE, STAR_SIZE, map_star_piece(STAR_SIZE, STAR_ON[0], STAR_ON[1], 1.0)))
@@ -716,13 +704,14 @@ def pieces2():
 
 # The icon buttons and the dock icons live in their own atlas, because each interface style has its own look of them. The
 # Refit files sit at the pack root and the Retail files under RetailStyle with the same names, so a style loads one set.
+# The Refit set also holds the list scroll bar. The Retail set has none, so the Retail style keeps the retail scroll bar art.
 ICON_TEXTURE_NAME = "GenOnline_Icons.tga"
 ICON_TEXTURE_PATH = DATA / "Art" / "Textures" / ICON_TEXTURE_NAME
 ICON_INI_PATH = DATA / "Data" / "INI" / "MappedImages" / "TextureSize_512" / "ZZ_GenOnline_Icons.INI"
 RETAIL_ICON_TEXTURE_PATH = DATA / "RetailStyle" / ICON_TEXTURE_PATH.relative_to(DATA)
 RETAIL_ICON_INI_PATH = DATA / "RetailStyle" / ICON_INI_PATH.relative_to(DATA)
 ICON_ATLAS_WIDTH = 128  # in retail pixels
-ICON_TITLE = "the icon buttons and the dock icons"
+ICON_TITLE = "the icon buttons, the dock icons and the list scroll bar"
 
 # the retail look of an icon button: state -> (edge, fill at the top, fill at the bottom, glyph). A retail button is lit
 # from above and answers the mouse with a brighter frame, its content stays white.
@@ -755,6 +744,18 @@ def icon_pieces(retail=False):
     """The icon atlas of one interface style."""
     cell = retail_symbol_piece if retail else symbol_piece
     out = []
+    if not retail:
+        # list scroll bar: a channel the thumb fills, like the slider track, then the arrow chevrons and the separator
+        pw, ph = SCROLL_PILL_ART
+        for part in ("Top", "Center", "Bottom"):
+            out.append((f"GOScrollTrack{part}", pw, ph, flat_piece(pw, ph, SCROLL_TRACK)))
+            for state, color in SCROLL_PILLS.items():
+                out.append((f"GOScrollThumb{state}{part}", pw, ph, flat_piece(pw, ph, color)))
+        cw, ch = SCROLL_CHEVRON_ART
+        for state, glyph in SCROLL_ARROWS.items():
+            out.append((f"GOScrollUp{state}", cw, ch, scroll_chevron_piece(cw, ch, True, glyph)))
+            out.append((f"GOScrollDown{state}", cw, ch, scroll_chevron_piece(cw, ch, False, glyph)))
+        out.append(("GOScrollLine", 4, 4, flat_piece(4, 4, SCROLL_LINE)))
     for name, state in KEEP_OUT_BUTTONS.items():
         out.append((name, 21, 21, cell(21, 21, state, keep_out_glyph(21, 21))))
     for name, state in REPORT_BUTTONS.items():
