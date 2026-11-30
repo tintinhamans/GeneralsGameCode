@@ -117,6 +117,10 @@ Usage:
     python GenOnline/tools/genonline_wnd_layouts.py --report  print the colour inventory and the alignment changes,
                                                and write GenOnline/tools/wnd_review.md
     python GenOnline/tools/genonline_wnd_layouts.py --retail <WindowZH.big>  read the retail layouts from another archive
+    python GenOnline/tools/genonline_wnd_layouts.py --look retail  the same layouts in the retail look for the Retail interface
+                                               style: every geometry rule, none of the kit colours, hover images and GO header
+                                               templates. They go into the RetailStyle folder of each data root, which the
+                                               engine loads in place of the Window folder of the root
 """
 
 import argparse
@@ -317,6 +321,11 @@ GENONLINE_CALLBACK_RE = re.compile(
 # so a mod that replaces Data/<language>/HeaderTemplate.ini cannot resize the GO menus
 GENONLINE_TEMPLATE_PREFIX = "GO"
 GENONLINE_ONLY_TEMPLATES = {"GOLabelTiny"}  # GO header templates without a retail original
+LOOK = "refit"  # set by --look: "retail" keeps the retail colours, art and header templates
+RETAIL_STYLE = "RetailStyle"  # the folder of the retail look layouts in a data root
+NO_TEMPLATE = "[NONE]"  # a window without a header template draws with its FONT line
+# the mapped image INIs of the GO data that the Retail style still loads (ArchiveFileSystem.cpp isRetailStyleFile)
+RETAIL_STYLE_IMAGE_INIS = {"zz_genonline_uikit2.ini", "zz_genonline_shields.ini", "zz_genonline_cursor.ini", "mappreviewicons.ini"}
 RETAIL_TEMPLATES = {
     "Title", "MainButton", "Button", "ButtonSmall", "TextEntry", "ComboBoxEntry", "MinorTitle", "LabelRegular",
     "LabelSmall", "LoadScreenCameos", "LoadScreenMissionLocation", "Arial10BoldTemplate", "Arial12BoldTemplate",
@@ -1584,6 +1593,42 @@ def _clear_button_group(win):
     return True
 
 
+def retail_templates(text):
+    """Point the GO header templates of a layout back at their retail originals. A GO only template becomes NO_TEMPLATE,
+    its window then draws with its FONT line, which holds the same face and size."""
+
+    def swap(m):
+        header = m.group("header")
+        if header in GENONLINE_ONLY_TEMPLATES:
+            return m.group("lead") + NO_TEMPLATE
+        retail = header[len(GENONLINE_TEMPLATE_PREFIX):] if header.startswith(GENONLINE_TEMPLATE_PREFIX) else None
+        return m.group("lead") + (retail if retail in RETAIL_TEMPLATES else header)
+
+    return HEADER_RE.sub(swap, text)
+
+
+def retail_hilite_images(text):
+    """Give hovered pieces the retail image where a source names a kit hover image, the inverse of hilite_images."""
+
+    def swap(m):
+        block = m.group(0)
+        for retail, kit in HILITE_IMAGES.items():
+            block = block.replace(kit, retail)
+        return block
+
+    return HILITE_DRAW_RE.sub(swap, text)
+
+
+def line_colors(text):
+    """The retail blue line colours as the kit line colour, or untouched in the retail look."""
+    return text if LOOK == "retail" else remap_colors(text)
+
+
+def look_root(folder):
+    """The folder the layouts of the current look are written under in a data root."""
+    return folder / RETAIL_STYLE if LOOK == "retail" else folder
+
+
 def button_group_borders(text):
     """Clear the first enabled border colour of every clear button group window."""
     groups = [_clear_button_group(win) for win in parse_windows(text).walk()]
@@ -1991,13 +2036,17 @@ def welcome_stat_labels(text, name):
 def finish(text, name):
     """The fixes after alignment: combo heights, GO header templates, hover images, map preview frames, button groups,
     the game setup rows, the kit colours, the blank layouts and the hidden windows."""
-    text = button_group_borders(map_preview_borders(hilite_images(go_templates(compact_combos(text, name), name))))
+    text = compact_combos(text, name)
+    if LOOK == "retail":
+        # the setup rows and the welcome labels name GO templates, which map back with those of the sources
+        return retail_templates(hide_windows(blank_layout(setup_rows(welcome_stat_labels(text, name), name), name), name))
+    text = button_group_borders(map_preview_borders(hilite_images(go_templates(text, name))))
     return hide_windows(blank_layout(kit_colors(setup_rows(welcome_stat_labels(text, name), name), name), name), name)
 
 
 def transform(text, notes=None, name=None):
     """Apply the kit colours, the alignment rules and the GO header templates for the layout at archive path name."""
-    out, info = align(add_setup_windows(remap_colors(text), name), name)
+    out, info = align(add_setup_windows(line_colors(text), name), name)
     out = finish(out, name)
     if notes is not None:
         notes.extend(info["notes"])
@@ -2079,11 +2128,13 @@ def build(retail, game="zerohour"):
             info = {"frame": False, "stats": Counter(), "notes": [], "changes": [], "uncentred": []}
             # the YAML source is final apart from the combo height, which follows COMBO_HEIGHT like every menu, and the
             # kit colours its shared components still leave retail
-            results.append((name, text, kit_colors(compact_combos(text, name), name), info))
+            out = compact_combos(text, name)
+            out = retail_templates(retail_hilite_images(out)) if LOOK == "retail" else kit_colors(out, name)
+            results.append((name, text, out, info))
             continue
         if game == "generals":
             try:
-                out, info = align(add_setup_windows(remap_colors(text), name), name)
+                out, info = align(add_setup_windows(line_colors(text), name), name)
                 out = finish(out, name)
                 if name.lower() == "window/menus/wolwelcomemenu.wnd":
                     out = generals_community_panel(out)
@@ -2095,7 +2146,7 @@ def build(retail, game="zerohour"):
             except (ValueError, KeyError, IndexError) as error:
                 GENERALS_FAILURES.append((name, str(error)))
             continue
-        out, info = align(add_setup_windows(remap_colors(text), name), name)
+        out, info = align(add_setup_windows(line_colors(text), name), name)
         results.append((name, text, finish(out, name), info))
     return [genonline_copy(r) for r in results]
 
@@ -2217,7 +2268,7 @@ def with_rect(block, rect):
 
 def generals_community_panel(text):
     """The Generals welcome menu with the community panel of the Zero Hour GenOnline layout for the three sides."""
-    zero_hour = (ZERO_HOUR_DATA / "Window" / "Menus" / "GenOnlineWelcomeMenu.wnd").read_bytes().decode("latin-1")
+    zero_hour = (look_root(ZERO_HOUR_DATA) / "Window" / "Menus" / "GenOnlineWelcomeMenu.wnd").read_bytes().decode("latin-1")
     zero_windows = {w.name.split(":")[-1]: w for w in parse_windows(zero_hour).walk()}
     root = parse_windows(text)
     inert = sorted((w for w in root.walk() if COMMUNITY_INERT_RE.fullmatch(w.name.split(":")[-1])), key=lambda w: w.block[0])
@@ -2342,7 +2393,7 @@ def generals_moved_windows(text, retail_name):
 def generals_missing_controls(text, retail_name):
     """The Generals layout with the controls of GENERALS_CONTROLS added as the last children of their parent window."""
     zero_hour_file, parent_name, controls = GENERALS_CONTROLS[retail_name.lower()]
-    zero_hour = (ZERO_HOUR_DATA / "Window" / zero_hour_file).read_bytes().decode("latin-1")
+    zero_hour = (look_root(ZERO_HOUR_DATA) / "Window" / zero_hour_file).read_bytes().decode("latin-1")
     zero_windows = {w.name.split(":")[-1]: w for w in parse_windows(zero_hour).walk()}
     root = parse_windows(text)
     parent = next((w for w in root.walk() if w.name.split(":")[-1] == parent_name), None)
@@ -2385,12 +2436,61 @@ def generals_options_source():
 
 
 def output_root(name, game="zerohour"):
-    """The data folder a layout is written to: generals for the Generals build, core for a layout both games share, else zerohour."""
+    """The folder a layout is written to: generals for the Generals build, core for a layout both games share, else zerohour,
+    and in the retail look the RetailStyle folder of that data folder."""
     if game == "generals":
-        return GENERALS_DATA
+        return look_root(GENERALS_DATA)
     path = name.replace("\\", "/")
     base = path.rsplit("/", 1)[-1]
-    return CORE_DATA if path.startswith("Window/Menus/") and base in CORE_LAYOUTS else ZERO_HOUR_DATA
+    return look_root(CORE_DATA if path.startswith("Window/Menus/") and base in CORE_LAYOUTS else ZERO_HOUR_DATA)
+
+
+MAPPED_IMAGE_RE = re.compile(r"(?mi)^[ \t]*MappedImage[ \t]+(\S+)")
+DRAW_IMAGE_RE = re.compile(r"IMAGE:[ \t]*([^,;\s]+)")
+
+
+def retail_image_names(retail_window_big):
+    """The mapped image names the Retail style can draw, lower case: those of the INI archives beside the retail window
+    archive and of the GO data the Retail style still loads. None when an INI archive is missing."""
+    folder = Path(retail_window_big).parent
+    zero_hour = (folder / "INIZH.big").is_file()
+    archives = [folder / "INIZH.big", folder / "ZH_Generals" / "INI.big"] if zero_hour else [folder / "INI.big"]
+    names = set()
+    for archive in archives:
+        if not archive.is_file():
+            return None
+        data = archive.read_bytes()
+        count, pos = struct.unpack(">I", data[8:12])[0], 16
+        for _ in range(count):
+            offset, size = struct.unpack(">II", data[pos:pos + 8])
+            end = data.index(b"\0", pos + 8)
+            if b"mappedimages" in data[pos + 8:end].lower():
+                names |= {n.lower() for n in MAPPED_IMAGE_RE.findall(data[offset:offset + size].decode("latin-1"))}
+            pos = end + 1
+    for ini in DATA.rglob("*"):
+        if ini.name.lower() in RETAIL_STYLE_IMAGE_INIS:
+            names |= {n.lower() for n in MAPPED_IMAGE_RE.findall(ini.read_text("latin-1"))}
+    return names
+
+
+def retail_look_problems(results, retail_window_big):
+    """What a retail look layout names that the Retail style does not load: a GO header template or a kit image. A name the
+    retail layouts use themselves passes, retail names a few images that no INI defines."""
+    images = retail_image_names(retail_window_big)
+    if images is not None:
+        for raw in read_big(retail_window_big).values():
+            images |= {image.lower() for image in DRAW_IMAGE_RE.findall(raw.decode("latin-1"))}
+    problems = []
+    for name, text, out, info in results:
+        for header in sorted({m.group("header") for m in HEADER_RE.finditer(out)}):
+            if header.startswith(GENONLINE_TEMPLATE_PREFIX):
+                problems.append(f"{name}: GO header template {header}")
+        if images is None:
+            continue
+        for image in sorted(set(DRAW_IMAGE_RE.findall(out))):
+            if image != "NoImage" and image.lower() not in images:
+                problems.append(f"{name}: image {image} is not retail")
+    return problems
 
 
 def main():
@@ -2400,7 +2500,11 @@ def main():
     parser.add_argument("--game", choices=("zerohour", "generals"), default="zerohour",
                         help="generals builds only the GenOnline online layouts from the Generals Window.big into data/generals")
     parser.add_argument("--retail", type=Path, default=None, help="path to the retail WindowZH.big, or Window.big for --game generals")
+    parser.add_argument("--look", choices=("refit", "retail"), default="refit",
+                        help="retail writes the layouts in the retail look into the RetailStyle folder of each data root")
     args = parser.parse_args()
+    global LOOK
+    LOOK = args.look
     if args.retail is None:
         args.retail = RETAIL_BIG_GENERALS if args.game == "generals" else RETAIL_BIG
     if args.game == "generals":
@@ -2449,10 +2553,17 @@ def main():
         print(f"wrote {REVIEW.relative_to(ROOT).as_posix()}")
         return 0
 
+    if LOOK == "retail":
+        problems = retail_look_problems(results, args.retail)
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        if problems:
+            return 1
+
     if args.check:
         expected = {output_root(name, args.game) / name: out.encode("latin-1") for name, text, out, info in results}
         stale = [p for p, data in expected.items() if not p.exists() or p.read_bytes() != data]
-        folders = [GENERALS_DATA] if args.game == "generals" else [CORE_DATA, ZERO_HOUR_DATA]
+        folders = [look_root(GENERALS_DATA)] if args.game == "generals" else [look_root(CORE_DATA), look_root(ZERO_HOUR_DATA)]
         extra = [p for folder in folders if (folder / "Window").is_dir() for p in (folder / "Window").rglob("*.wnd") if p not in expected]
         for p in stale:
             print(f"out of date: {p.relative_to(ROOT).as_posix()}")
@@ -2468,7 +2579,8 @@ def main():
         total += len(info["changes"])
         if info["changes"]:
             print(f"{name}: {len(info['changes'])} rects changed")
-    print(f"wrote {len(results)} layouts into {DATA.relative_to(ROOT).as_posix()}/{args.game if args.game == 'generals' else 'core and zerohour'}, {total} rects changed")
+    where = (args.game if args.game == "generals" else "core and zerohour") + ("/" + RETAIL_STYLE if LOOK == "retail" else "")
+    print(f"wrote {len(results)} layouts into {DATA.relative_to(ROOT).as_posix()}/{where}, {total} rects changed")
     return 0
 
 
