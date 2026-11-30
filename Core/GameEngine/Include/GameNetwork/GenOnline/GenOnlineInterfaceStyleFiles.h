@@ -27,8 +27,8 @@ namespace GenOnlineInterfaceStyleFiles
 		return normalized.compare(0, RETAIL_STYLE_FOLDER_LENGTH, RETAIL_STYLE_FOLDER) == 0;
 	}
 
-	// The Refit interface files that the Retail style leaves out: the Refit layouts, the kit art, the fonts, the GO colours and
-	// the GO header templates. The retail look layouts name none of them.
+	// The Refit interface files that the Retail style leaves out: the Refit layouts, the kit art, the fonts and the GO colours. The
+	// retail look layouts name none of them. The GO header templates stay, the GO screens drawn by code set their text with them.
 	inline bool IsRefitInterfaceFile(const std::string& normalized)
 	{
 		static const char* const prefixes[] = { "window/", "fonts/" };
@@ -46,8 +46,7 @@ namespace GenOnlineInterfaceStyleFiles
 			"data/ini/mappedimages/texturesize_512/zz_genonline_loadbubble.ini",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_unitinfo.ini",
 			"data/ini/mappedimages/texturesize_512/zz_genonline_logo.ini",
-			"data/ini/gouicolors.ini",
-			"data/genonline/headertemplate.ini" };
+			"data/ini/gouicolors.ini" };
 		for (const char* prefix : prefixes)
 		{
 			if (normalized.compare(0, std::strlen(prefix), prefix) == 0)

@@ -559,25 +559,6 @@ def pieces():
     out.append(("hilightedbox", 11, 13, box_piece(11, 13, *SLIDER_ON)))
     out.append(("dehilightedbox", 11, 13, box_piece(11, 13, *SLIDER_OFF)))
     out.append(("linebox", 13, 15, flat_piece(13, 15, SLIDER_HOVER)))
-    # track and fill: one height, flat, square ends
-    th = SLIDER_TRACK_HEIGHT
-    for part in ("Left", "Center", "Right"):
-        out.append((f"GOSliderTrack{part}", th // 2, th, flat_piece(th // 2, th, SLIDER_TRACK)))
-        out.append((f"GOSliderFill{part}", th // 2, th, flat_piece(th // 2, th, SLIDER_FILL)))
-    mw, mh = SLIDER_MARKER_SIZE
-    for state, color in SLIDER_MARKER.items():
-        out.append((f"GOSliderThumb{state}", mw, mh, flat_piece(mw, mh, color)))
-    # list scroll bar: a channel the thumb fills, like the slider track, then the arrow chevrons and the separator
-    pw, ph = SCROLL_PILL_ART
-    for part in ("Top", "Center", "Bottom"):
-        out.append((f"GOScrollTrack{part}", pw, ph, flat_piece(pw, ph, SCROLL_TRACK)))
-        for state, color in SCROLL_PILLS.items():
-            out.append((f"GOScrollThumb{state}{part}", pw, ph, flat_piece(pw, ph, color)))
-    cw, ch = SCROLL_CHEVRON_ART
-    for state, glyph in SCROLL_ARROWS.items():
-        out.append((f"GOScrollUp{state}", cw, ch, scroll_chevron_piece(cw, ch, True, glyph)))
-        out.append((f"GOScrollDown{state}", cw, ch, scroll_chevron_piece(cw, ch, False, glyph)))
-    out.append(("GOScrollLine", 4, 4, flat_piece(4, 4, SCROLL_LINE)))
     return out
 
 
@@ -699,8 +680,28 @@ DOCK_ICONS = {
 
 
 def pieces2():
-    """The second atlas: map preview icons and the favourite stars."""
+    """The second atlas, which both interface styles load: the slider and the list scroll bar, the map preview icons and the
+    favourite stars."""
     out = []
+    # track and fill: one height, flat, square ends
+    th = SLIDER_TRACK_HEIGHT
+    for part in ("Left", "Center", "Right"):
+        out.append((f"GOSliderTrack{part}", th // 2, th, flat_piece(th // 2, th, SLIDER_TRACK)))
+        out.append((f"GOSliderFill{part}", th // 2, th, flat_piece(th // 2, th, SLIDER_FILL)))
+    mw, mh = SLIDER_MARKER_SIZE
+    for state, color in SLIDER_MARKER.items():
+        out.append((f"GOSliderThumb{state}", mw, mh, flat_piece(mw, mh, color)))
+    # list scroll bar: a channel the thumb fills, like the slider track, then the arrow chevrons and the separator
+    pw, ph = SCROLL_PILL_ART
+    for part in ("Top", "Center", "Bottom"):
+        out.append((f"GOScrollTrack{part}", pw, ph, flat_piece(pw, ph, SCROLL_TRACK)))
+        for state, color in SCROLL_PILLS.items():
+            out.append((f"GOScrollThumb{state}{part}", pw, ph, flat_piece(pw, ph, color)))
+    cw, ch = SCROLL_CHEVRON_ART
+    for state, glyph in SCROLL_ARROWS.items():
+        out.append((f"GOScrollUp{state}", cw, ch, scroll_chevron_piece(cw, ch, True, glyph)))
+        out.append((f"GOScrollDown{state}", cw, ch, scroll_chevron_piece(cw, ch, False, glyph)))
+    out.append(("GOScrollLine", 4, 4, flat_piece(4, 4, SCROLL_LINE)))
     for name in genonline_map_icons.ICONS:
         out.append((name, MAP_ICON_SIZE, MAP_ICON_SIZE, map_icon_art(name)))
     out.append(("GOMapFavouriteOn", STAR_SIZE, STAR_SIZE, map_star_piece(STAR_SIZE, STAR_ON[0], STAR_ON[1], 1.0)))

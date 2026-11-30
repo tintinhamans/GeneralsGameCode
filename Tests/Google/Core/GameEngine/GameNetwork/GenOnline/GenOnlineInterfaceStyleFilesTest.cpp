@@ -32,7 +32,6 @@ TEST(GenOnlineInterfaceStyleFiles, RetailLeavesTheRefitInterfaceOut)
 	EXPECT_EQ(RetailPath("Art\\Textures\\GenOnline_UnitInfo.tga"), "-");
 	EXPECT_EQ(RetailPath("Data\\INI\\MappedImages\\TextureSize_512\\ZZ_GenOnline_UIKit.INI"), "-");
 	EXPECT_EQ(RetailPath("Data\\INI\\GOUIColors.ini"), "-");
-	EXPECT_EQ(RetailPath("Data\\GenOnline\\HeaderTemplate.ini"), "-");
 }
 
 TEST(GenOnlineInterfaceStyleFiles, RetailKeepsTheDataBothStylesUse)
@@ -40,6 +39,7 @@ TEST(GenOnlineInterfaceStyleFiles, RetailKeepsTheDataBothStylesUse)
 	EXPECT_EQ(RetailPath("Art\\Textures\\GenOnline_UIKit2.tga"), "Art\\Textures\\GenOnline_UIKit2.tga");
 	EXPECT_EQ(RetailPath("Data\\INI\\MappedImages\\TextureSize_512\\ZZ_GenOnline_Shields.INI"), "Data\\INI\\MappedImages\\TextureSize_512\\ZZ_GenOnline_Shields.INI");
 	EXPECT_EQ(RetailPath("Data\\Cursors\\GOHand.ani"), "Data\\Cursors\\GOHand.ani");
+	EXPECT_EQ(RetailPath("Data\\GenOnline\\HeaderTemplate.ini"), "Data\\GenOnline\\HeaderTemplate.ini");
 }
 
 TEST(GenOnlineInterfaceStyleFiles, RefitLeavesTheRetailLookLayoutsOut)
