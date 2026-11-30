@@ -1283,8 +1283,8 @@ class VanBar:
 # Unit info: the rank chevrons and the ammo pips the game draws over selected units (Drawable.cpp drawVeterancy, drawAmmo),
 # under the retail names at the retail sizes. At five retail px wide only whole pixels stay sharp, so the art is hand placed
 # pixel art on the retail pixel structure, each retail px one solid SCALE x SCALE block. The chevrons catch the light at
-# their peaks and darken at their tips, the full shell is lit from the top left. The contain pips (drawContained) are a
-# small person for full and empty inside an outline of half a retail px. Its own atlas, the Retail style
+# their peaks and darken at their tips, the full shell is lit from the top left. The contain pips (drawContained) are one
+# lozenge for full and empty inside an outline of half a retail px, sampled per texel. Its own atlas, the Retail style
 # leaves the files out and keeps the retail art.
 # =================================================================================================
 
@@ -1331,50 +1331,47 @@ def unit_pixel_piece(rows):
     return [[colors[key] for key in row for _ in range(UNIT_INFO_SCALE)] for row in rows for _ in range(UNIT_INFO_SCALE)]
 
 
-# A contain pip is a small person, a head resting on a rounded body, so a slot reads as a seat. A full one is near white
-# because the engine tints it green or blue, an empty one is the retail warm grey.
-UNIT_PIP_FULL = rgba("#EBEBEB")
+# A full contain pip is near white because the engine tints it green or blue: a white centre column, light grey sides, a
+# grey band across the upper body as retail and a grey lower facet. An empty one is the retail warm grey.
+UNIT_PIP_WHITE = rgba("#FFFFFF")
+UNIT_PIP_SIDE = rgba("#CDCDCD")
+UNIT_PIP_SHADE = rgba("#818181")
 UNIT_PIP_WELL = rgba("#736356")
 UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_PIP_OUTLINE_WIDTH = 0.5  # retail px, about one screen pixel at 1080p
-UNIT_PIP_HEAD = (2.5, 1.7)    # retail px from the top to the centre of the head, and its radius
-UNIT_PIP_BODY = (3.4, 10.4, 1.95, 1.7)  # retail px from the top to the top and the bottom of the body, its half width, its corner radius
-UNIT_PIP_SAMPLES = 3          # samples per texel and axis, so the round head stays smooth
+UNIT_PIP_TIP = 3.25           # retail px from a point of the lozenge to its straight sides, as the retail pip
+UNIT_PIP_BAND = 4.5           # retail px from the top to the centre of the band
+UNIT_PIP_INSET = 1.0 / UNIT_INFO_SCALE  # one clear texel around the pip, so filtering never pulls in a neighbour
+
+
+def unit_inside(x, y, polygon):
+    """Whether a point lies inside a convex polygon listed clockwise on screen, edges included."""
+    for (ax, ay), (bx, by) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (bx - ax) * (y - ay) - (by - ay) * (x - ax) < 0.0:
+            return False
+    return True
 
 
 def unit_pip_piece(w, h, full):
-    """A contain pip, the person drawn inside a thin outline."""
-    middle = w / 2.0
-    top, bottom, half, radius = UNIT_PIP_BODY
-
-    def distance(x, y):
-        head = math.hypot(x - middle, y - UNIT_PIP_HEAD[0]) - UNIT_PIP_HEAD[1]
-        dx = abs(x - middle) - (half - radius)
-        dy = abs(y - (top + bottom) / 2.0) - ((bottom - top) / 2.0 - radius)
-        body = math.hypot(max(dx, 0.0), max(dy, 0.0)) + min(max(dx, dy), 0.0) - radius
-        return min(head, body)
+    """A contain pip, a narrow vertical hexagon with pointed ends, sampled once per texel so its edges stay hard."""
+    left, right, top, bottom, middle = UNIT_PIP_INSET, w - UNIT_PIP_INSET, UNIT_PIP_INSET, h - UNIT_PIP_INSET, w / 2.0
+    hexagon = [(middle, top), (right, top + UNIT_PIP_TIP), (right, bottom - UNIT_PIP_TIP),
+               (middle, bottom), (left, bottom - UNIT_PIP_TIP), (left, top + UNIT_PIP_TIP)]
+    lower = hexagon[2:5]
 
     def sample(x, y):
-        d = distance(x, y)
-        if d >= 0.0:
-            return None
-        return UNIT_PIP_OUTLINE if d > -UNIT_PIP_OUTLINE_WIDTH else (UNIT_PIP_FULL if full else UNIT_PIP_WELL)
+        if not unit_inside(x, y, hexagon):
+            return TRANSPARENT
+        if map_edge_distance(x, y, hexagon) < UNIT_PIP_OUTLINE_WIDTH:
+            return UNIT_PIP_OUTLINE
+        if not full:
+            return UNIT_PIP_WELL
+        if abs(y - UNIT_PIP_BAND) < 0.5 or min(map_edge_distance(x, y, [a, b]) for a, b in zip(lower, lower[1:])) < 2 * UNIT_PIP_OUTLINE_WIDTH:
+            return UNIT_PIP_SHADE
+        return UNIT_PIP_WHITE if abs(x - middle) < 0.5 else UNIT_PIP_SIDE
 
-    step = 1.0 / (UNIT_INFO_SCALE * UNIT_PIP_SAMPLES)
-    texels = []
-    for ty in range(h * UNIT_INFO_SCALE):
-        row = []
-        for tx in range(w * UNIT_INFO_SCALE):
-            hits = [sample((tx * UNIT_PIP_SAMPLES + sx + 0.5) * step, (ty * UNIT_PIP_SAMPLES + sy + 0.5) * step)
-                    for sy in range(UNIT_PIP_SAMPLES) for sx in range(UNIT_PIP_SAMPLES)]
-            hits = [c for c in hits if c is not None]
-            if not hits:
-                row.append(TRANSPARENT)
-                continue
-            a = sum(c[3] for c in hits)
-            row.append(tuple(sum(c[i] * c[3] for c in hits) / a for i in range(3)) + (a / UNIT_PIP_SAMPLES ** 2,))
-        texels.append(row)
-    return texels
+    step = 1.0 / UNIT_INFO_SCALE
+    return [[sample((tx + 0.5) * step, (ty + 0.5) * step) for tx in range(w * UNIT_INFO_SCALE)] for ty in range(h * UNIT_INFO_SCALE)]
 
 
 def unit_info_pieces():
