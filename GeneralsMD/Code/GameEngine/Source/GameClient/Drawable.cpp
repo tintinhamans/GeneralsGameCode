@@ -2978,14 +2978,15 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	Int boxHeight = s_emptyAmmo->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
 #if defined(GENONLINE)
-	Int pipGap = REAL_TO_INT(SPACING);
-	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even and the row moves smoothly.
+	Real pipStep = 0.0f;
+	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even.
 	if (usesGenOnlineUnitInfo())
 	{
 		const Real pipScale = GENONLINE_PIP_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
 		boxHeight = max(1, REAL_TO_INT(s_emptyAmmo->getImageHeight() * pipScale + 0.5f));
-		boxWidth = max(1, REAL_TO_INT(boxHeight * INT_TO_REAL(s_emptyAmmo->getImageWidth()) / INT_TO_REAL(s_emptyAmmo->getImageHeight()) + 0.5f));
-		pipGap = max(1, REAL_TO_INT(pipScale * 0.3f + 0.5f));
+		const Real pipWidth = boxHeight * INT_TO_REAL(s_emptyAmmo->getImageWidth()) / INT_TO_REAL(s_emptyAmmo->getImageHeight());
+		boxWidth = max(1, REAL_TO_INT(pipWidth + 0.5f));
+		pipStep = pipWidth + pipScale * 0.3f;
 	}
 #endif
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
@@ -3012,10 +3013,12 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	{
 		TheDisplay->drawImage(i < numFull ? s_fullAmmo : s_emptyAmmo, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
 #if defined(GENONLINE)
-		posx += boxWidth + pipGap;
-#else
-		posx += boxWidth + SPACING;
+		// Each pip starts at its exact place along the row, so the row grows smoothly with the camera.
+		if (usesGenOnlineUnitInfo())
+			posx = healthBarRegion->lo.x + REAL_TO_INT((i + 1) * pipStep + 0.5f);
+		else
 #endif
+		posx += boxWidth + SPACING;
 	}
 }
 
@@ -3065,14 +3068,15 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	Int boxHeight = s_emptyContainer->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
 #if defined(GENONLINE)
-	Int pipGap = REAL_TO_INT(SPACING);
-	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even and the row moves smoothly.
+	Real pipStep = 0.0f;
+	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even.
 	if (usesGenOnlineUnitInfo())
 	{
 		const Real pipScale = GENONLINE_PIP_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
 		boxHeight = max(1, REAL_TO_INT(s_emptyContainer->getImageHeight() * pipScale + 0.5f));
-		boxWidth = max(1, REAL_TO_INT(boxHeight * INT_TO_REAL(s_emptyContainer->getImageWidth()) / INT_TO_REAL(s_emptyContainer->getImageHeight()) + 0.5f));
-		pipGap = max(1, REAL_TO_INT(pipScale * 0.3f + 0.5f));
+		const Real pipWidth = boxHeight * INT_TO_REAL(s_emptyContainer->getImageWidth()) / INT_TO_REAL(s_emptyContainer->getImageHeight());
+		boxWidth = max(1, REAL_TO_INT(pipWidth + 0.5f));
+		pipStep = pipWidth + pipScale * 0.3f;
 	}
 #endif
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
@@ -3115,10 +3119,12 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 			TheDisplay->drawImage(s_emptyContainer, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
 		}
 #if defined(GENONLINE)
-		posx += boxWidth + pipGap;
-#else
-		posx += boxWidth + SPACING;
+		// Each pip starts at its exact place along the row, so the row grows smoothly with the camera.
+		if (usesGenOnlineUnitInfo())
+			posx = healthBarRegion->lo.x + REAL_TO_INT((i + 1) * pipStep + 0.5f);
+		else
 #endif
+		posx += boxWidth + SPACING;
 	}
 }
 
