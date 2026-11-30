@@ -19,9 +19,9 @@ def _setup_rects(zero_hour=True):
     The Game panel holds a fixed grid of options and the status list under the map. Generals has no starting cash, superweapon or army controls."""
     p = "GameSpyGameOptionsMenu.wnd:"
     rects = {
-        p + "StaticTextPlayers": (85, 85, 225, 109),
-        p + "StaticTextColor": (229, 85, 317, 109),
-        p + "StaticTextFaction": (321, 85, 417, 109),
+        p + "StaticTextPlayers": (85, 85, 213, 109),
+        p + "StaticTextColor": (217, 85, 293, 109),
+        p + "StaticTextFaction": (297, 85, 417, 109),
         p + "StaticTextTeam": (421, 85, 483, 109),
         p + "ListboxChatWindowGameSpyGameSetup": (47, 309, 531, 480),
         p + "TextEntryChat": (47, 486, 497, 511),
@@ -50,10 +50,10 @@ def _setup_rects(zero_hour=True):
     for i in range(8):
         top = 111 + i * 24
         rects[p + f"GenericPing{i}"] = (47, top, 81, top + 20)
-        rects[p + f"StaticTextPlayer{i}"] = (85, top, 225, top + 20)
-        rects[p + f"ComboBoxPlayer{i}"] = (85, top, 225, top + 20)
-        rects[p + f"ComboBoxColor{i}"] = (229, top, 317, top + 20)
-        rects[p + f"ComboBoxPlayerTemplate{i}"] = (321, top, 417, top + 20)
+        rects[p + f"StaticTextPlayer{i}"] = (85, top, 213, top + 20)
+        rects[p + f"ComboBoxPlayer{i}"] = (85, top, 213, top + 20)
+        rects[p + f"ComboBoxColor{i}"] = (217, top, 293, top + 20)
+        rects[p + f"ComboBoxPlayerTemplate{i}"] = (297, top, 417, top + 20)
         rects[p + f"ComboBoxTeam{i}"] = (421, top, 483, top + 20)
         rects[p + f"ButtonKick{i}"] = (487, top, 507, top + 20)
         rects[p + f"ButtonBan{i}"] = (511, top, 531, top + 20)

@@ -5545,7 +5545,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = STATICTEXT;
-      SCREENRECT = UPPERLEFT: 321 85,
+      SCREENRECT = UPPERLEFT: 297 85,
                    BOTTOMRIGHT: 417 109,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextFaction";
@@ -5594,7 +5594,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 321 279,
+      SCREENRECT = UPPERLEFT: 297 279,
                    BOTTOMRIGHT: 417 299,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayerTemplate7";
@@ -5835,7 +5835,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 321 255,
+      SCREENRECT = UPPERLEFT: 297 255,
                    BOTTOMRIGHT: 417 275,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayerTemplate6";
@@ -6076,7 +6076,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 321 231,
+      SCREENRECT = UPPERLEFT: 297 231,
                    BOTTOMRIGHT: 417 251,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayerTemplate5";
@@ -6317,7 +6317,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 321 207,
+      SCREENRECT = UPPERLEFT: 297 207,
                    BOTTOMRIGHT: 417 227,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayerTemplate4";
@@ -6558,7 +6558,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 321 183,
+      SCREENRECT = UPPERLEFT: 297 183,
                    BOTTOMRIGHT: 417 203,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayerTemplate3";
@@ -6799,7 +6799,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 321 159,
+      SCREENRECT = UPPERLEFT: 297 159,
                    BOTTOMRIGHT: 417 179,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayerTemplate2";
@@ -7040,7 +7040,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 321 135,
+      SCREENRECT = UPPERLEFT: 297 135,
                    BOTTOMRIGHT: 417 155,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayerTemplate1";
@@ -7281,7 +7281,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 321 111,
+      SCREENRECT = UPPERLEFT: 297 111,
                    BOTTOMRIGHT: 417 131,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayerTemplate0";
@@ -7522,8 +7522,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = STATICTEXT;
-      SCREENRECT = UPPERLEFT: 229 85,
-                   BOTTOMRIGHT: 317 109,
+      SCREENRECT = UPPERLEFT: 217 85,
+                   BOTTOMRIGHT: 293 109,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextColor";
       STATUS = ENABLED+NOINPUT+NOFOCUS;
@@ -7571,8 +7571,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 229 279,
-                   BOTTOMRIGHT: 317 299,
+      SCREENRECT = UPPERLEFT: 217 279,
+                   BOTTOMRIGHT: 293 299,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxColor7";
       STATUS = ENABLED+IMAGE;
@@ -7812,8 +7812,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 229 255,
-                   BOTTOMRIGHT: 317 275,
+      SCREENRECT = UPPERLEFT: 217 255,
+                   BOTTOMRIGHT: 293 275,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxColor6";
       STATUS = ENABLED+IMAGE;
@@ -8053,8 +8053,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 229 231,
-                   BOTTOMRIGHT: 317 251,
+      SCREENRECT = UPPERLEFT: 217 231,
+                   BOTTOMRIGHT: 293 251,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxColor5";
       STATUS = ENABLED+IMAGE;
@@ -8294,8 +8294,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 229 207,
-                   BOTTOMRIGHT: 317 227,
+      SCREENRECT = UPPERLEFT: 217 207,
+                   BOTTOMRIGHT: 293 227,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxColor4";
       STATUS = ENABLED+IMAGE;
@@ -8535,8 +8535,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 229 183,
-                   BOTTOMRIGHT: 317 203,
+      SCREENRECT = UPPERLEFT: 217 183,
+                   BOTTOMRIGHT: 293 203,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxColor3";
       STATUS = ENABLED+IMAGE;
@@ -8776,8 +8776,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 229 159,
-                   BOTTOMRIGHT: 317 179,
+      SCREENRECT = UPPERLEFT: 217 159,
+                   BOTTOMRIGHT: 293 179,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxColor2";
       STATUS = ENABLED+IMAGE;
@@ -9017,8 +9017,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 229 135,
-                   BOTTOMRIGHT: 317 155,
+      SCREENRECT = UPPERLEFT: 217 135,
+                   BOTTOMRIGHT: 293 155,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxColor1";
       STATUS = ENABLED+IMAGE;
@@ -9258,8 +9258,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 229 111,
-                   BOTTOMRIGHT: 317 131,
+      SCREENRECT = UPPERLEFT: 217 111,
+                   BOTTOMRIGHT: 293 131,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxColor0";
       STATUS = ENABLED+IMAGE;
@@ -9500,7 +9500,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 85,
-                   BOTTOMRIGHT: 225 109,
+                   BOTTOMRIGHT: 213 109,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayers";
       STATUS = ENABLED+NOINPUT+NOFOCUS;
@@ -9549,7 +9549,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = COMBOBOX;
       SCREENRECT = UPPERLEFT: 85 279,
-                   BOTTOMRIGHT: 225 299,
+                   BOTTOMRIGHT: 213 299,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayer7";
       STATUS = ENABLED+IMAGE;
@@ -9790,7 +9790,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = COMBOBOX;
       SCREENRECT = UPPERLEFT: 85 255,
-                   BOTTOMRIGHT: 225 275,
+                   BOTTOMRIGHT: 213 275,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayer6";
       STATUS = ENABLED+IMAGE;
@@ -10031,7 +10031,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = COMBOBOX;
       SCREENRECT = UPPERLEFT: 85 231,
-                   BOTTOMRIGHT: 225 251,
+                   BOTTOMRIGHT: 213 251,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayer5";
       STATUS = ENABLED+IMAGE;
@@ -10272,7 +10272,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = COMBOBOX;
       SCREENRECT = UPPERLEFT: 85 207,
-                   BOTTOMRIGHT: 225 227,
+                   BOTTOMRIGHT: 213 227,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayer4";
       STATUS = ENABLED+IMAGE;
@@ -10513,7 +10513,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = COMBOBOX;
       SCREENRECT = UPPERLEFT: 85 183,
-                   BOTTOMRIGHT: 225 203,
+                   BOTTOMRIGHT: 213 203,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayer3";
       STATUS = ENABLED+IMAGE;
@@ -10754,7 +10754,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = COMBOBOX;
       SCREENRECT = UPPERLEFT: 85 159,
-                   BOTTOMRIGHT: 225 179,
+                   BOTTOMRIGHT: 213 179,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayer2";
       STATUS = ENABLED+IMAGE;
@@ -10995,7 +10995,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = COMBOBOX;
       SCREENRECT = UPPERLEFT: 85 135,
-                   BOTTOMRIGHT: 225 155,
+                   BOTTOMRIGHT: 213 155,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayer1";
       STATUS = ENABLED+IMAGE;
@@ -11236,7 +11236,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = COMBOBOX;
       SCREENRECT = UPPERLEFT: 85 111,
-                   BOTTOMRIGHT: 225 131,
+                   BOTTOMRIGHT: 213 131,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:ComboBoxPlayer0";
       STATUS = ENABLED+IMAGE;
@@ -11477,7 +11477,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 279,
-                   BOTTOMRIGHT: 225 299,
+                   BOTTOMRIGHT: 213 299,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayer7";
       STATUS = ENABLED+IMAGE;
@@ -11525,7 +11525,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 255,
-                   BOTTOMRIGHT: 225 275,
+                   BOTTOMRIGHT: 213 275,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayer6";
       STATUS = ENABLED+IMAGE;
@@ -11573,7 +11573,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 231,
-                   BOTTOMRIGHT: 225 251,
+                   BOTTOMRIGHT: 213 251,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayer5";
       STATUS = ENABLED+IMAGE;
@@ -11621,7 +11621,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 207,
-                   BOTTOMRIGHT: 225 227,
+                   BOTTOMRIGHT: 213 227,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayer4";
       STATUS = ENABLED+IMAGE;
@@ -11669,7 +11669,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 183,
-                   BOTTOMRIGHT: 225 203,
+                   BOTTOMRIGHT: 213 203,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayer3";
       STATUS = ENABLED+IMAGE;
@@ -11717,7 +11717,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 159,
-                   BOTTOMRIGHT: 225 179,
+                   BOTTOMRIGHT: 213 179,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayer2";
       STATUS = ENABLED+IMAGE;
@@ -11765,7 +11765,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 135,
-                   BOTTOMRIGHT: 225 155,
+                   BOTTOMRIGHT: 213 155,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayer1";
       STATUS = ENABLED+IMAGE;
@@ -11813,7 +11813,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 85 111,
-                   BOTTOMRIGHT: 225 131,
+                   BOTTOMRIGHT: 213 131,
                    CREATIONRESOLUTION: 800 600;
       NAME = "GameSpyGameOptionsMenu.wnd:StaticTextPlayer0";
       STATUS = ENABLED+IMAGE;
