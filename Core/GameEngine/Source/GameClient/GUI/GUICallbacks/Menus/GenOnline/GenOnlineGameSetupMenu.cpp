@@ -1605,6 +1605,19 @@ void GenOnlineDisplayGameOptions()
 }
 
 
+// The anti-cheat shield of the lobby sits before the name of every player.
+static void updateNamePrefixes(GenOnlineGame* game)
+{
+    for (Int i = 0; i < MAX_SLOTS; ++i)
+    {
+        if (comboBoxPlayer[i] == nullptr)
+            continue;
+        GenOnlineGameSlot* slot = game == nullptr ? nullptr : game->getGameSpySlot(i);
+        const Bool human = slot != nullptr && slot->isHuman();
+        GadgetTextEntrySetPrefixImage(GadgetComboBoxGetEditBox(comboBoxPlayer[i]), human ? iconCellShield : nullptr);
+    }
+}
+
 static void WOLRefreshConnectionIndicators(void)
 {
     GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
@@ -1691,15 +1704,11 @@ static void WOLConnectionIndicatorDraw(GameWindow *window, WinInstanceData *inst
     if (!cell.human)
         return;
 
-    // The shield and the bars sit at fixed spots, so nothing moves when the state of a player changes.
+    // The anti-cheat shield sits before the name, so the cell holds the connection alone.
     const Int size = (Int)(height * 0.6f);
-    const Int gap = (width - 2 * size) / 3;
-    const Int left = x + 2 * gap + size;
+    const Int left = x + (width - size) / 2;
     const Int top = y + (height - size) / 2;
     const Int state = connectionIndicatorState[slot];
-
-    if (iconCellShield != nullptr)
-        TheDisplay->drawImage(iconCellShield, x + gap, top, x + gap + size, top + size);
 
     if (state == CONNECTION_INDICATOR_NONE)
         return;
@@ -1916,6 +1925,7 @@ void GenOnlineDisplaySlotList(void)
             buttonAccept[i]->winHide(TRUE);
         }
     }
+    updateNamePrefixes(game);
     updateReadyInfo(game);
     updateRowButtons(game, pLobbyInterface->IsHost());
 

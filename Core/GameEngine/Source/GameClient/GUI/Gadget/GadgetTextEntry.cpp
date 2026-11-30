@@ -659,4 +659,14 @@ void GadgetTextEntrySetCompletionHint( GameWindow *g, const UnicodeString &hint 
 	EntryData *data = static_cast<EntryData *>( g->winGetUserData() );
 	data->completionHint->setText( hint );
 }
+
+//=============================================================================
+void GadgetTextEntrySetPrefixImage( GameWindow *g, const Image *image )
+{
+	if( g == nullptr )
+		return;
+
+	EntryData *data = static_cast<EntryData *>( g->winGetUserData() );
+	data->prefixImage = image;
+}
 #endif
