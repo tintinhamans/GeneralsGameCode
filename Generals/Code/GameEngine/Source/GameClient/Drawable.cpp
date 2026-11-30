@@ -2977,7 +2977,7 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even and the row moves smoothly.
 	if (usesGenOnlineUnitInfo())
 	{
-		const Real pipScale = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
+		const Real pipScale = GENONLINE_PIP_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
 		boxHeight = max(1, REAL_TO_INT(s_emptyAmmo->getImageHeight() * pipScale + 0.5f));
 		boxWidth = max(1, REAL_TO_INT(boxHeight * INT_TO_REAL(s_emptyAmmo->getImageWidth()) / INT_TO_REAL(s_emptyAmmo->getImageHeight()) + 0.5f));
 		pipGap = max(1, REAL_TO_INT(pipScale * 0.3f + 0.5f));
@@ -3064,7 +3064,7 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even and the row moves smoothly.
 	if (usesGenOnlineUnitInfo())
 	{
-		const Real pipScale = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
+		const Real pipScale = GENONLINE_PIP_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
 		boxHeight = max(1, REAL_TO_INT(s_emptyContainer->getImageHeight() * pipScale + 0.5f));
 		boxWidth = max(1, REAL_TO_INT(boxHeight * INT_TO_REAL(s_emptyContainer->getImageWidth()) / INT_TO_REAL(s_emptyContainer->getImageHeight()) + 0.5f));
 		pipGap = max(1, REAL_TO_INT(pipScale * 0.3f + 0.5f));
@@ -3944,7 +3944,7 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 		if (usesGenOnlineUnitInfo())
 		{
 			// GenOnline @tweak arcticdolphin 30/11/2026 The rank chevrons follow the camera on the health bar curve, so they stay readable from high up.
-			const Real chevronScale = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
+			const Real chevronScale = GENONLINE_RANK_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
 			vetBoxWidth = image->getImageWidth() * chevronScale;
 			vetBoxHeight = image->getImageHeight() * chevronScale;
 			screenCenter.x = healthBarRegion->hi.x + REAL_TO_INT(vetBoxWidth * 0.5f);

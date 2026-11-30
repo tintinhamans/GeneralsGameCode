@@ -64,6 +64,10 @@ void GenOnlineShowCommunicatorNotice(long long peerUserID, UnicodeString message
 #define GENONLINE_HEALTH_BAR_THICKNESS 2.0f
 // The health bar width against the retail width.
 #define GENONLINE_HEALTH_BAR_WIDTH 0.9f
+// The ammo and contain pips against their retail size at the default camera height.
+#define GENONLINE_PIP_SCALE 0.8f
+// The rank chevrons against their retail size at the default camera height.
+#define GENONLINE_RANK_SCALE 0.8f
 
 // The OAuth client id names the game tree.
 #if RTS_GENERALS
