@@ -1280,12 +1280,12 @@ class VanBar:
 
 
 # =================================================================================================
-# Unit info: the rank chevrons and the ammo pips the game draws over selected units (Drawable.cpp drawVeterancy, drawAmmo),
-# under the retail names at the retail sizes. At five retail px wide only whole pixels stay sharp, so the art is hand placed
-# pixel art on the retail pixel structure, each retail px one solid SCALE x SCALE block. The chevrons catch the light at
-# their peaks and darken at their tips, the full shell is lit from the top left. The contain pips (drawContained) are one
-# lozenge for full and empty inside an outline of half a retail px, sampled per texel. Its own atlas, the Retail style
-# leaves the files out and keeps the retail art.
+# Unit info: the rank chevrons and the ammo and contain pips the game draws over selected units (Drawable.cpp drawVeterancy,
+# drawAmmo, drawContained), under the retail names at the retail sizes. The rank chevrons are smooth shapes, a light top edge
+# over the retail yellow and orange, so they stay clean when drawn large. The ammo shells are hand placed pixel art on the
+# retail pixel structure, each retail px one solid block of texels, the full shell lit from the top left. The contain pips are
+# one lozenge for full and empty inside an outline of half a retail px. Its own atlas, the Retail style leaves the files out
+# and keeps the retail art.
 # =================================================================================================
 
 UNIT_INFO_TEXTURE_NAME = "GenOnline_UnitInfo.tga"
@@ -1298,10 +1298,6 @@ UNIT_INFO_TITLE = "the unit rank chevrons and ammo and contain pips"
 UNIT_PIXELS = {
     ".": None,
     "K": "#000000",  # the retail black frame and separators
-    "Y": "#F9F400",  # retail chevron yellow
-    "O": "#EE8900",  # retail chevron orange
-    "H": "#FFFBB0",  # the light peak of a chevron
-    "D": "#C86A00",  # the shaded tip of a chevron
     "G": "#736258",  # the retail warm grey of an empty slot
     "L": "#FFD85A",  # the lit left side of a shell
     "C": "#FFF200",  # the retail shell yellow
@@ -1312,17 +1308,76 @@ UNIT_PIXELS = {
     "A": "#F7941D",  # the retail shell orange
 }
 
-UNIT_CHEVRON_TOP = [".." + "H" + "..", ".HOH.", "YOKOY"]
-UNIT_CHEVRON_NEXT = ["DKHKD", "KHOHK", "YOKOY"]
-UNIT_CHEVRON_END = ["DK.KD", "K...K"]
-
 UNIT_AMMO_FULL = [".KKK.", "KKWKK", "KTWRK", "KLWRK", "KKKKK", "KLWRK", "KLCRK", "KLCRK", "KBBAK", "KKKKK"]
 UNIT_AMMO_EMPTY = [".KKK.", "KKGKK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KGGGK", "KKKKK"]
 
 
-def unit_chevrons(count):
-    """count stacked chevrons, three retail px apart as retail."""
-    return UNIT_CHEVRON_TOP + UNIT_CHEVRON_NEXT * (count - 1) + UNIT_CHEVRON_END
+# A rank chevron is a gold band bent up to a point inside a thin outline, drawn as a smooth shape so it stays clean at any size:
+# a light top edge, the retail yellow and the retail orange underside. Each is measured in retail px.
+UNIT_CHEVRON_LIGHT = rgba("#FFFBB0")
+UNIT_CHEVRON_GOLD = rgba("#F9EC00")
+UNIT_CHEVRON_ORANGE = rgba("#EE8900")
+UNIT_CHEVRON_OUTLINE = rgba("#0A0B08", 0.95)
+UNIT_CHEVRON_APEX = 0.35     # from the top of a chevron down to its point
+UNIT_CHEVRON_WING = 2.6      # from the top of a chevron down to the top of its wing ends
+UNIT_CHEVRON_INSET = 0.35    # from the sides in to the wing ends
+UNIT_CHEVRON_BAND = 1.75     # of gold under the top edge, measured straight down
+UNIT_CHEVRON_EDGE = 0.45     # of outline around the gold
+UNIT_CHEVRON_STEP = 3.0      # between stacked chevrons, as retail
+UNIT_SAMPLES = 3             # samples per texel and axis, so smooth shapes keep soft edges
+
+
+def unit_polygon_distance(x, y, points):
+    """Signed distance from a point to a polygon, negative inside."""
+    d = map_edge_distance(x, y, points)
+    inside = False
+    for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
+        if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+            inside = not inside
+    return -d if inside else d
+
+
+def unit_smooth_piece(w, h, sample):
+    """sample(x, y) -> rgba or None in retail px, averaged over UNIT_SAMPLES squared points in each texel."""
+    step = 1.0 / (UNIT_INFO_SCALE * UNIT_SAMPLES)
+    texels = []
+    for ty in range(h * UNIT_INFO_SCALE):
+        row = []
+        for tx in range(w * UNIT_INFO_SCALE):
+            hits = [sample((tx * UNIT_SAMPLES + sx + 0.5) * step, (ty * UNIT_SAMPLES + sy + 0.5) * step)
+                    for sy in range(UNIT_SAMPLES) for sx in range(UNIT_SAMPLES)]
+            hits = [c for c in hits if c is not None]
+            if not hits:
+                row.append(TRANSPARENT)
+                continue
+            a = sum(c[3] for c in hits)
+            row.append(tuple(sum(c[i] * c[3] for c in hits) / a for i in range(3)) + (a / UNIT_SAMPLES ** 2,))
+        texels.append(row)
+    return texels
+
+
+def unit_chevrons_piece(count, w=5):
+    """count rank chevrons stacked UNIT_CHEVRON_STEP apart, at the retail size of the image."""
+    middle = w / 2.0
+    slope = (UNIT_CHEVRON_WING - UNIT_CHEVRON_APEX) / (middle - UNIT_CHEVRON_INSET)
+    bands = []
+    for i in range(count):
+        top = i * UNIT_CHEVRON_STEP
+        outer = [(UNIT_CHEVRON_INSET, top + UNIT_CHEVRON_WING), (middle, top + UNIT_CHEVRON_APEX), (w - UNIT_CHEVRON_INSET, top + UNIT_CHEVRON_WING)]
+        bands.append((top, outer + [(x, y + UNIT_CHEVRON_BAND) for x, y in reversed(outer)]))
+
+    def sample(x, y):
+        found = None
+        for top, polygon in bands:
+            d = unit_polygon_distance(x, y, polygon)
+            if d < 0.0:
+                depth = y - (top + UNIT_CHEVRON_APEX + slope * abs(x - middle))
+                return UNIT_CHEVRON_LIGHT if depth < 0.4 else UNIT_CHEVRON_GOLD if depth < 1.0 else UNIT_CHEVRON_ORANGE
+            if d < UNIT_CHEVRON_EDGE:
+                found = UNIT_CHEVRON_OUTLINE
+        return found
+
+    return unit_smooth_piece(w, round(5 + (count - 1) * UNIT_CHEVRON_STEP), sample)
 
 
 def unit_pixel_piece(rows):
@@ -1339,7 +1394,7 @@ UNIT_PIP_SHADE = rgba("#818181")
 UNIT_PIP_WELL = rgba("#736356")
 UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
 UNIT_PIP_OUTLINE_WIDTH = 0.5  # retail px, about one screen pixel at 1080p
-UNIT_PIP_TIP = 3.25           # retail px from a point of the lozenge to its straight sides, as the retail pip
+UNIT_PIP_TIP = 2.5            # retail px from a point of the lozenge to its straight sides, as the retail pip
 UNIT_PIP_BAND = 4.5           # retail px from the top to the centre of the band
 UNIT_PIP_INSET = 1.0 / UNIT_INFO_SCALE  # one clear texel around the pip, so filtering never pulls in a neighbour
 
@@ -1376,10 +1431,10 @@ def unit_pip_piece(w, h, full):
 
 def unit_info_pieces():
     """The retail image names at the retail sizes in retail px."""
-    arts = [("SCVeter1", unit_chevrons(1)), ("SCVeter2", unit_chevrons(2)), ("SCVeter3", unit_chevrons(3)),
-            ("SCPAmmoFull", UNIT_AMMO_FULL), ("SCPAmmoEmpty", UNIT_AMMO_EMPTY)]
+    arts = [("SCPAmmoFull", UNIT_AMMO_FULL), ("SCPAmmoEmpty", UNIT_AMMO_EMPTY)]
+    chevrons = [(f"SCVeter{count}", 5, round(5 + (count - 1) * UNIT_CHEVRON_STEP), unit_chevrons_piece(count)) for count in (1, 2, 3)]
     pips = [("SCPPipFull", 4, 12, unit_pip_piece(4, 12, True)), ("SCPPipEmpty", 4, 12, unit_pip_piece(4, 12, False))]
-    return [(name, len(rows[0]), len(rows), unit_pixel_piece(rows)) for name, rows in arts] + pips
+    return chevrons + [(name, len(rows[0]), len(rows), unit_pixel_piece(rows)) for name, rows in arts] + pips
 
 # ============================== end of the unit info section ==============================
 
