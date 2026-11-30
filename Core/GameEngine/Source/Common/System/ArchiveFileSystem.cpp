@@ -64,6 +64,7 @@
 #include "Common/Registry.h"
 #include "../GenOnlineInclude.h"
 #include "../GenOnlineInit.h"
+#include "GameNetwork/GenOnline/GenOnlineInterfaceStyleFiles.h"
 #endif
 #if defined(GENONLINE)
 #include "gitinfo.h"
@@ -441,7 +442,9 @@ Bool ArchiveFileSystem::parseMountEntry(const AsciiString& text, ArchiveMountEnt
 	return TRUE;
 }
 
-static Bool isNotGenOnlineInterfaceFile(const char* path);
+static Bool isRefitStyleFile(char* path);
+static Bool isRetailStyleFile(char* path);
+static Bool isRetailStyleShellLayout(char* path);
 
 void ArchiveFileSystem::mountListedArchive(const ArchiveMountEntry& entry, Int priority, std::vector<AsciiString>* genOnlineArchives)
 {
@@ -483,7 +486,7 @@ void ArchiveFileSystem::mountListedArchive(const ArchiveMountEntry& entry, Int p
 			continue;
 		}
 		const Bool genOnline = getBaseFilename(AsciiString(bigPath.c_str())).startsWithNoCase("genonline_");
-		ArchiveFile* archiveFile = openArchiveFile(bigPath.c_str(), genOnline && m_retailInterface ? isNotGenOnlineInterfaceFile : nullptr);
+		ArchiveFile* archiveFile = openArchiveFile(bigPath.c_str(), !genOnline ? nullptr : m_retailInterface ? isRetailStyleFile : isRefitStyleFile);
 		if (archiveFile == nullptr)
 		{
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "Archive %s could not be opened", bigPath.c_str());
@@ -508,7 +511,7 @@ void ArchiveFileSystem::mountListedArchive(const ArchiveMountEntry& entry, Int p
 #if defined(GENONLINE)
 // A GO menu layout: Window/Menus without the screens shown during a match (the list of GenOnline/tools/genonline_wnd_layouts.py IN_MATCH_MENUS),
 // or the GO header templates those layouts use
-static Bool isGenOnlineShellLayout(const char* path)
+static Bool isGenOnlineShellLayout(char* path)
 {
 	static const char* const inGameLayouts[] = {
 		"crcmismatch.wnd", "defeat.wnd", "disconnectscreen.wnd", "localdefeat.wnd", "observerquit.wnd", "popupsaveload.wnd",
@@ -570,10 +573,11 @@ static Bool isGenOnlineShellLayout(const char* path)
 
 void ArchiveFileSystem::mountGenOnlineMenus(const std::vector<AsciiString>& genOnlineArchives)
 {
-	// the GO menu layouts also rank above -mod and every BIG so a mod cannot replace them, loose files still win
+	// the GO menu layouts also rank above -mod and every BIG so a mod cannot replace them, loose files still win. The Retail
+	// style ranks its retail look menu layouts the same way.
 	for (const AsciiString& archivePath : genOnlineArchives)
 	{
-		ArchiveFile* guiArchive = openArchiveFile(archivePath.str(), isGenOnlineShellLayout);
+		ArchiveFile* guiArchive = openArchiveFile(archivePath.str(), m_retailInterface ? isRetailStyleShellLayout : isGenOnlineShellLayout);
 		if (guiArchive == nullptr)
 		{
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "GO menu layouts of %s could not be opened", archivePath.str());
@@ -589,59 +593,26 @@ void ArchiveFileSystem::mountGenOnlineMenus(const std::vector<AsciiString>& genO
 	}
 }
 
-// The GO interface files of the genonline_ archives that the Retail style leaves out: their copies of retail layouts, kit art,
-// fonts and header templates. Layouts retail never had (GO popups) stay so their features keep a window
-static Bool isNotGenOnlineInterfaceFile(const char* path)
+// The Refit style mounts a genonline_ archive without its retail look layouts.
+static Bool isRefitStyleFile(char* path)
 {
-	static const char* const prefixes[] = { "fonts/" };
-	static const char* const files[] = {
-		"art/textures/genonline_uikit.tga",
-		"art/textures/genonline_loadlogo.tga",
-		"art/textures/genonline_van.tga",
-		"art/textures/genonline_loadroad.tga",
-		"art/textures/genonline_loadbubble.tga",
-		"art/textures/genonline_unitinfo.tga",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_uikit.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_loadlogo.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_van.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_loadroad.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_loadbubble.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_unitinfo.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_logo.ini",
-		"data/ini/gouicolors.ini",
-		"data/genonline/headertemplate.ini" };
+	return GenOnlineInterfaceStyleFiles::KeepForRefitStyle(path);
+}
 
-	// paths in a BIG use backslashes, the lists above use slashes
-	AsciiString lower;
-	for (const char* c = path; *c != '\0'; ++c)
+// The Retail style mounts the retail look layouts of a genonline_ archive in place of its Refit interface files.
+static Bool isRetailStyleFile(char* path)
+{
+	return GenOnlineInterfaceStyleFiles::KeepForRetailStyle(path);
+}
+
+// A retail look menu layout, mounted at its Window path.
+static Bool isRetailStyleShellLayout(char* path)
+{
+	if (!GenOnlineInterfaceStyleFiles::IsRetailStylePath(GenOnlineInterfaceStyleFiles::NormalizedPath(path)))
 	{
-		lower.concat(*c == '\\' ? '/' : static_cast<char>(tolower(static_cast<unsigned char>(*c))));
+		return FALSE;
 	}
-	const char* name = lower.str();
-	if (strncmp(name, "window/", 7) == 0)
-	{
-		// GenOnline @feature arcticdolphin 09/11/2026 The GO shell copy of the quit box goes too, so Retail opens the retail one.
-		if (strcmp(name, "window/menus/goshellquitmessagebox.wnd") == 0)
-		{
-			return FALSE;
-		}
-		return TheArchiveFileSystem == nullptr || !TheArchiveFileSystem->doesFileExist(name);
-	}
-	for (size_t p = 0; p < ARRAY_SIZE(prefixes); ++p)
-	{
-		if (strncmp(name, prefixes[p], strlen(prefixes[p])) == 0)
-		{
-			return FALSE;
-		}
-	}
-	for (size_t f = 0; f < ARRAY_SIZE(files); ++f)
-	{
-		if (strcmp(name, files[f]) == 0)
-		{
-			return FALSE;
-		}
-	}
-	return TRUE;
+	return GenOnlineInterfaceStyleFiles::KeepForRetailStyle(path) && isGenOnlineShellLayout(path);
 }
 
 void ArchiveFileSystem::setInterfaceStyle(const AsciiString& style)
@@ -653,7 +624,7 @@ void ArchiveFileSystem::setInterfaceStyle(const AsciiString& style)
 	}
 	if (m_retailInterface)
 	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Retail, the GO layouts, kit art and fonts are left out");
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Retail, the retail look layouts without the kit art and fonts");
 		return;
 	}
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Refit");
@@ -752,10 +723,6 @@ void ArchiveFileSystem::mountDataPacks(const std::vector<std::string>* include)
 		mountListedArchive(entry, priority + ARCHIVE_PRIORITY_PACK_TOP_BIGS, &genOnlineArchives);
 	}
 
-	if (m_retailInterface)
-	{
-		return;
-	}
 	mountGenOnlineMenus(genOnlineArchives);
 }
 #endif

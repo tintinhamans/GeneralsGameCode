@@ -71,8 +71,9 @@ class ArchiveFile;
 //----------------------------------------------------------------------------
 
 #if defined(GENONLINE)
-// Picks the files of a BIG to mount by their path inside it, TRUE keeps the file
-typedef Bool (*ArchivePathFilter)(const char* path);
+// Picks the files of a BIG to mount by their path inside it, TRUE keeps the file. A filter may shorten the path in place to
+// mount the file somewhere else, never lengthen it.
+typedef Bool (*ArchivePathFilter)(char* path);
 
 #endif
 
@@ -210,7 +211,7 @@ public:
 	ArchivedDirectoryInfo* friend_getArchivedDirectoryInfo(const Char* directory);
 
 #if defined(GENONLINE)
-	Bool usesRetailInterface() const { return m_retailInterface; }	///< the Retail style: retail layouts, art and fonts, none of the GO interface files
+	Bool usesRetailInterface() const { return m_retailInterface; }	///< the Retail style: the retail look layouts, retail art and fonts, none of the Refit interface files
 
 	/// Makes the patterns of data.exclude the excluded paths of the file system. They unmount matching game folder BIGs and hide their files.
 	/// loadMods calls it right before it mounts the data packs.
