@@ -2972,6 +2972,17 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	Int boxWidth  = s_emptyAmmo->getImageWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	Int boxHeight = s_emptyAmmo->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#if defined(GENONLINE)
+	Int pipGap = REAL_TO_INT(SPACING);
+	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even and the row moves smoothly.
+	if (usesGenOnlineUnitInfo())
+	{
+		const Real pipScale = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
+		boxHeight = max(1, REAL_TO_INT(s_emptyAmmo->getImageHeight() * pipScale + 0.5f));
+		boxWidth = max(1, REAL_TO_INT(boxHeight * INT_TO_REAL(s_emptyAmmo->getImageWidth()) / INT_TO_REAL(s_emptyAmmo->getImageHeight()) + 0.5f));
+		pipGap = max(1, REAL_TO_INT(pipScale * 0.3f + 0.5f));
+	}
+#endif
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
@@ -2995,7 +3006,11 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	for (Int i = 0; i < numTotal; ++i)
 	{
 		TheDisplay->drawImage(i < numFull ? s_fullAmmo : s_emptyAmmo, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
+#if defined(GENONLINE)
+		posx += boxWidth + pipGap;
+#else
 		posx += boxWidth + SPACING;
+#endif
 	}
 }
 
@@ -3044,6 +3059,17 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	Int boxWidth  = s_emptyContainer->getImageWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	Int boxHeight = s_emptyContainer->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#if defined(GENONLINE)
+	Int pipGap = REAL_TO_INT(SPACING);
+	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even and the row moves smoothly.
+	if (usesGenOnlineUnitInfo())
+	{
+		const Real pipScale = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
+		boxHeight = max(1, REAL_TO_INT(s_emptyContainer->getImageHeight() * pipScale + 0.5f));
+		boxWidth = max(1, REAL_TO_INT(boxHeight * INT_TO_REAL(s_emptyContainer->getImageWidth()) / INT_TO_REAL(s_emptyContainer->getImageHeight()) + 0.5f));
+		pipGap = max(1, REAL_TO_INT(pipScale * 0.3f + 0.5f));
+	}
+#endif
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
@@ -3083,7 +3109,11 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 #endif
 			TheDisplay->drawImage(s_emptyContainer, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
 		}
+#if defined(GENONLINE)
+		posx += boxWidth + pipGap;
+#else
 		posx += boxWidth + SPACING;
+#endif
 	}
 }
 
