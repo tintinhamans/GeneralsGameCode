@@ -713,31 +713,68 @@ RETAIL_ICON_INI_PATH = DATA / "RetailStyle" / ICON_INI_PATH.relative_to(DATA)
 ICON_ATLAS_WIDTH = 128  # in retail pixels
 ICON_TITLE = "the icon buttons, the dock icons and the list scroll bar"
 
-# the retail look of an icon button: state -> (edge, fill at the top, fill at the bottom, glyph). A retail button is lit
-# from above and answers the mouse with a brighter frame, its content stays white.
-RETAIL_CONTROL = {
-    "Enabled": (EDGE, rgba("#2F37A8", 0.82), FILL, GLYPH),
-    "Hilite": (LIGHT, PRESSED_FILL, HOVER_FILL, GLYPH),
-    "Pushed": (LIGHT, HOVER_FILL, PRESSED_FILL, GLYPH),
-    "Disabled": (EDGE_OFF, FILL_OFF, FILL_OFF, GLYPH_DISABLED),
+# The retail look of an icon button, measured on the retail ReturnButton art: three one pixel rings, a black field, and a
+# glyph with a one pixel outline. Under the mouse and pushed the field holds a blue panel and the glyph casts two dark rings.
+# state -> (rings from the outside in, (panel edge, panel fill) or None, glyph, glyph outline, glyph shadows or None)
+RETAIL_BLACK = rgba("#000000")
+RETAIL_ICON = {
+    "Enabled": ((rgba("#2534FF"), rgba("#00E3FF"), rgba("#5862EC")), None, rgba("#5B66FF"), rgba("#2F37A8"), None),
+    "Hilite": ((rgba("#2534FF"), rgba("#00E3FF"), rgba("#5862EC")), (rgba("#171A51"), rgba("#2F37A8")),
+               rgba("#969DFF"), rgba("#5862EC"), (rgba("#08091C"), rgba("#1C2063"))),
+    "Pushed": ((rgba("#626DFA"), rgba("#D0D4FF"), rgba("#626DFA")), (rgba("#1D2057"), rgba("#3B43B4")),
+               rgba("#D0D4FF"), rgba("#626DFA"), (rgba("#08091C"), rgba("#23276A"))),
+    "Disabled": ((rgba("#4E5073"), rgba("#8589C5"), rgba("#4E5073")), None, rgba("#7F82B2"), rgba("#41435F"), None),
 }
-# the dock icons in the retail look: the soft blue of retail labels at rest, white under the mouse
-RETAIL_DOCK_GLYPHS = (("Enabled", LIGHT), ("Hilite", GLYPH))
+RETAIL_DOCK_STATES = (("Enabled", "Enabled"), ("Hilite", "Hilite"))
+# the eight directions a glyph outline or shadow ring is looked up in
+RING_STEPS = ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (0.7, 0.7), (0.7, -0.7), (-0.7, 0.7), (-0.7, -0.7))
+
+
+def retail_glyph_sample(state, glyph_hit):
+    """The glyph of a retail look icon with its outline and shadow rings: (x, y) -> colour, or None off the glyph."""
+    _, _, glyph, outline, shadows = RETAIL_ICON[state]
+
+    def near(x, y, radius):
+        return any(glyph_hit(x + dx * radius, y + dy * radius) for dx, dy in RING_STEPS)
+
+    def sample(x, y):
+        if glyph_hit(x, y):
+            return glyph
+        if near(x, y, 1.0):
+            return outline
+        if shadows is not None:
+            if near(x, y, 2.0):
+                return shadows[0]
+            if near(x, y, 3.0):
+                return shadows[1]
+        return None
+
+    return sample
 
 
 def retail_symbol_piece(w, h, state, glyph_hit):
-    """An icon button in the retail look: the frame, a fill that fades from top to bottom, and the glyph."""
-    line, top, bottom, glyph = RETAIL_CONTROL[state]
+    """An icon button in the retail look: the three rings, the black field or the blue panel, and the glyph."""
+    rings, panel, _, _, _ = RETAIL_ICON[state]
+    glyph = retail_glyph_sample(state, glyph_hit)
 
     def sample(x, y):
-        if edge(x, y, w, h, True, True) < LINE_LAYOUT:
-            return line
-        if glyph_hit(x, y):
-            return glyph
-        t = y / h
-        return tuple(a + (b - a) * t for a, b in zip(top, bottom))
+        d = edge(x, y, w, h, True, True)
+        if d < 3.0:
+            return rings[int(d)]
+        color = glyph(x, y) if d >= 4.0 else None
+        if color is not None:
+            return color
+        if panel is None or d < 4.0:
+            return RETAIL_BLACK
+        return panel[0] if d < 5.0 else panel[1]
 
     return paint(w, h, sample)
+
+
+def retail_dock_piece(size, state, glyph_hit):
+    """A dock icon in the retail look: the glyph and its outline, without a cell."""
+    glyph = retail_glyph_sample(state, glyph_hit)
+    return paint(size, size, lambda x, y: glyph(x, y) or TRANSPARENT)
 
 
 def icon_pieces(retail=False):
@@ -764,7 +801,11 @@ def icon_pieces(retail=False):
         out.append((name, 24, 24, cell(24, 24, state, edit_glyph(24, 24))))
     for name, glyph in DOCK_ICONS.items():
         hit = glyph(DOCK_ICON_SIZE, DOCK_ICON_SIZE)
-        for state, color in (RETAIL_DOCK_GLYPHS if retail else (("Enabled", GLYPH), ("Hilite", GLYPH_HOVER))):
+        if retail:
+            for state, look in RETAIL_DOCK_STATES:
+                out.append((f"{name}{state}", DOCK_ICON_SIZE, DOCK_ICON_SIZE, retail_dock_piece(DOCK_ICON_SIZE, look, hit)))
+            continue
+        for state, color in (("Enabled", GLYPH), ("Hilite", GLYPH_HOVER)):
             out.append((f"{name}{state}", DOCK_ICON_SIZE, DOCK_ICON_SIZE,
                         paint(DOCK_ICON_SIZE, DOCK_ICON_SIZE, lambda x, y, hit=hit, color=color: color if hit(x, y) else TRANSPARENT)))
     return out
