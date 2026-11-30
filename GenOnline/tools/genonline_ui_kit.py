@@ -1284,7 +1284,7 @@ class VanBar:
 # drawAmmo, drawContained), under the retail names at the retail sizes. The rank chevrons are smooth shapes, a light top edge
 # over the retail yellow and orange, so they stay clean when drawn large. The ammo shells are hand placed pixel art on the
 # retail pixel structure, each retail px one solid block of texels, the full shell lit from the top left. The contain pips are
-# one lozenge for full and empty inside an outline of half a retail px. Its own atlas, the Retail style leaves the files out
+# one smooth lozenge for full and empty inside an outline of half a retail px. Its own atlas, the Retail style leaves the files out
 # and keeps the retail art.
 # =================================================================================================
 
@@ -1387,37 +1387,31 @@ def unit_pixel_piece(rows):
 
 
 # A full contain pip is near white because the engine tints it green or blue: a white centre column, light grey sides, a
-# grey band across the upper body as retail and a grey lower facet. An empty one is the retail warm grey.
+# grey band across the upper body as retail and a grey lower facet. An empty one is the retail warm grey, a little see
+# through so it sits on the ground.
 UNIT_PIP_WHITE = rgba("#FFFFFF")
 UNIT_PIP_SIDE = rgba("#CDCDCD")
 UNIT_PIP_SHADE = rgba("#818181")
-UNIT_PIP_WELL = rgba("#736356")
+UNIT_PIP_WELL = rgba("#736356", 0.75)
 UNIT_PIP_OUTLINE = rgba("#0A0B08", 0.92)
-UNIT_PIP_OUTLINE_WIDTH = 0.5  # retail px, about one screen pixel at 1080p
-UNIT_PIP_TIP = 2.5            # retail px from a point of the lozenge to its straight sides, as the retail pip
-UNIT_PIP_BAND = 4.5           # retail px from the top to the centre of the band
-UNIT_PIP_INSET = 1.0 / UNIT_INFO_SCALE  # one clear texel around the pip, so filtering never pulls in a neighbour
-
-
-def unit_inside(x, y, polygon):
-    """Whether a point lies inside a convex polygon listed clockwise on screen, edges included."""
-    for (ax, ay), (bx, by) in zip(polygon, polygon[1:] + polygon[:1]):
-        if (bx - ax) * (y - ay) - (by - ay) * (x - ax) < 0.0:
-            return False
-    return True
+UNIT_PIP_OUTLINE_WIDTH = 0.45  # retail px, about one screen pixel at 1080p
+UNIT_PIP_TIP = 2.1             # retail px from a point of the lozenge to its straight sides
+UNIT_PIP_BAND = 4.5            # retail px from the top to the centre of the band
+UNIT_PIP_INSET = (0.35, 0.4)   # retail px from the sides and from the ends of the image, so the outline stays inside it
 
 
 def unit_pip_piece(w, h, full):
-    """A contain pip, a narrow vertical hexagon with pointed ends, sampled once per texel so its edges stay hard."""
-    left, right, top, bottom, middle = UNIT_PIP_INSET, w - UNIT_PIP_INSET, UNIT_PIP_INSET, h - UNIT_PIP_INSET, w / 2.0
+    """A contain pip, a narrow vertical hexagon with pointed ends, drawn smooth so its outline is even on every side."""
+    left, right, top, bottom, middle = UNIT_PIP_INSET[0], w - UNIT_PIP_INSET[0], UNIT_PIP_INSET[1], h - UNIT_PIP_INSET[1], w / 2.0
     hexagon = [(middle, top), (right, top + UNIT_PIP_TIP), (right, bottom - UNIT_PIP_TIP),
                (middle, bottom), (left, bottom - UNIT_PIP_TIP), (left, top + UNIT_PIP_TIP)]
     lower = hexagon[2:5]
 
     def sample(x, y):
-        if not unit_inside(x, y, hexagon):
-            return TRANSPARENT
-        if map_edge_distance(x, y, hexagon) < UNIT_PIP_OUTLINE_WIDTH:
+        d = unit_polygon_distance(x, y, hexagon)
+        if d >= 0.0:
+            return None
+        if d > -UNIT_PIP_OUTLINE_WIDTH:
             return UNIT_PIP_OUTLINE
         if not full:
             return UNIT_PIP_WELL
@@ -1425,8 +1419,7 @@ def unit_pip_piece(w, h, full):
             return UNIT_PIP_SHADE
         return UNIT_PIP_WHITE if abs(x - middle) < 0.5 else UNIT_PIP_SIDE
 
-    step = 1.0 / UNIT_INFO_SCALE
-    return [[sample((tx + 0.5) * step, (ty + 0.5) * step) for tx in range(w * UNIT_INFO_SCALE)] for ty in range(h * UNIT_INFO_SCALE)]
+    return unit_smooth_piece(w, h, sample)
 
 
 def unit_info_pieces():
