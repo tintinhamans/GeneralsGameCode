@@ -2691,6 +2691,22 @@ static void placeStatusIcon(const IRegion2D* bar, const Anim2D* icon, Real size,
 	screen.y = bar->lo.y - frameHeight - 2;
 }
 
+// GenOnline @tweak arcticdolphin 30/11/2026 A pip shorter than GENONLINE_PIXEL_PIP_HEIGHT is drawn in whole pixels like the health bar,
+// a one pixel outline with its corners cut around the fill, so it stays sharp and steady where a shrunk texture would shimmer.
+static void drawPixelPip(Int x, Int y, Int w, Int h, Color fill, Int seamRow)
+{
+	const Color edge = GameMakeColor(10, 11, 8, 235);
+	w = max(3, w);
+	h = max(3, h);
+	TheDisplay->drawFillRect(x + 1, y, w - 2, 1, edge);
+	TheDisplay->drawFillRect(x + 1, y + h - 1, w - 2, 1, edge);
+	TheDisplay->drawFillRect(x, y + 1, 1, h - 2, edge);
+	TheDisplay->drawFillRect(x + w - 1, y + 1, 1, h - 2, edge);
+	TheDisplay->drawFillRect(x + 1, y + 1, w - 2, h - 2, fill);
+	if (seamRow > 0 && seamRow < h - 1)
+		TheDisplay->drawFillRect(x + 1, y + seamRow, w - 2, 1, edge);
+}
+
 // The colour is GENONLINE_HEALTH_BAR_THICKNESS thirds of the height in solid rows and its fraction one more row drawn as that
 // share of its colour, so the bar thins smoothly.
 struct HealthBarLayout
@@ -3006,6 +3022,14 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 #endif
 	for (Int i = 0; i < numTotal; ++i)
 	{
+#if defined(GENONLINE)
+		if (usesGenOnlineUnitInfo() && boxHeight < GENONLINE_PIXEL_PIP_HEIGHT)
+		{
+			drawPixelPip(posx, posy + 1, boxWidth, boxHeight, i < numFull ? GameMakeColor(255, 200, 0, 255) : GameMakeColor(115, 99, 86, 190), boxHeight * 3 / 8);
+			posx += max(3, boxWidth) + 1;
+			continue;
+		}
+#endif
 		TheDisplay->drawImage(i < numFull ? s_fullAmmo : s_emptyAmmo, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
 #if defined(GENONLINE)
 		// Each pip starts at its exact place along the row, so the row grows smoothly with the camera.
@@ -3100,6 +3124,14 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	{
 		const Color INFANTRY_COLOR = GameMakeColor(0, 255, 0, 255);
 		const Color NON_INFANTRY_COLOR = GameMakeColor(0, 0, 255, 255);
+#if defined(GENONLINE)
+		if (usesGenOnlineUnitInfo() && boxHeight < GENONLINE_PIXEL_PIP_HEIGHT)
+		{
+			drawPixelPip(posx, posy, boxWidth, boxHeight, i < numFull ? ((i < numInfantry) ? INFANTRY_COLOR : NON_INFANTRY_COLOR) : GameMakeColor(115, 99, 86, 190), 0);
+			posx += max(3, boxWidth) + 1;
+			continue;
+		}
+#endif
 		if (i < numFull)
 			TheDisplay->drawImage(s_fullContainer, posx, posy, posx + boxWidth, posy + boxHeight,
 				(i < numInfantry) ? INFANTRY_COLOR : NON_INFANTRY_COLOR);
