@@ -40,6 +40,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeStaffActions.h"
 
 namespace
 {
@@ -224,16 +226,9 @@ UnicodeString relation(int64_t user, Color *color)
 	return social->IsUserFriend(user) ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOProfileFriend", L"Friend") : UnicodeString::TheEmptyString;
 }
 
-Bool localIsAdmin()
+Bool showsUserID()
 {
-	GenOnlineAuthInterface *auth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
-	GenOnlineRoomsInterface *rooms = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
-	if (auth == nullptr || rooms == nullptr)
-	{
-		return FALSE;
-	}
-	NetworkRoomMember *member = rooms->GetRoomMemberFromID(auth->GetUserID());
-	return member != nullptr && member->m_bIsAdmin;
+	return GenOnlineRealtime::ShowsUserIDOnCard(GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_INSPECT_PLAYERS));
 }
 
 void drawLines(const std::vector<GenOnlineProfileLine> &lines, Int left, Int right, Int &y)
@@ -269,8 +264,8 @@ Int drawCardAt(Int left, Int top, Bool paint)
 	{
 		y = extraTop + scaleY(4) + (Int)s_info.lines.size() * scaleY(LINE);
 	}
-	const Bool admin = localIsAdmin();
-	if (admin)
+	const Bool userID = showsUserID();
+	if (userID)
 	{
 		y += scaleY(LINE);
 	}
@@ -335,7 +330,7 @@ Int drawCardAt(Int left, Int top, Bool paint)
 		linesY = extraTop + scaleY(4);
 		drawLines(s_info.lines, left + pad, right - pad, linesY);
 	}
-	if (admin)
+	if (userID)
 	{
 		UnicodeString id;
 		id.format(L"%lld", s_info.user);

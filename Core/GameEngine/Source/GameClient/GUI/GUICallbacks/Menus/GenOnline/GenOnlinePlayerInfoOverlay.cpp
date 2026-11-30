@@ -64,6 +64,8 @@
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
 #include "GameNetwork/GenOnline/GenOnlineInclude.h"
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
+#include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeStaffActions.h"
 
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
@@ -950,6 +952,19 @@ void GenOnlinePopulatePlayerInfoWindows( AsciiString parentWindowName )
 			win = findWindow(parentWindow, parentWindowName, "StaticTextRank");
 			if (win)
 			{
+				// The persona shows its user ID to its own player and to staff who may inspect players.
+				GenOnlineAuthInterface *selfAuth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+				if (GenOnlineRealtime::ShowsUserIDOnPersona(lookAtPlayerID, selfAuth != nullptr ? selfAuth->GetUserID() : -1,
+					GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_INSPECT_PLAYERS)))
+				{
+					UnicodeString id;
+					id.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUserIDShort", L"ID %lld"), static_cast<long long>(lookAtPlayerID));
+					if (!rankStr.isEmpty())
+					{
+						rankStr.concat(L" · ");
+					}
+					rankStr.concat(id);
+				}
 				GadgetStaticTextSetText(win, rankStr);  //just rank
 				//x		win->setTooltipText(sideRankStr);  //ex: Toxin General - Corporal
 			}

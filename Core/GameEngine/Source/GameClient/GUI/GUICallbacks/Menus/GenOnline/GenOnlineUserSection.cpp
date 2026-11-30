@@ -36,6 +36,7 @@
 #include <chrono>
 #include <deque>
 #include <vector>
+#include "GameNetwork/GenOnline/Realtime/RealtimeStaffActions.h"
 
 namespace
 {
@@ -606,6 +607,17 @@ void drawPanel(GameWindow *window, WinInstanceData *)
 		GenOnlineGetPersona(stats, &rankImage, &generalImage, &rankName);
 		drawText(s_textSmall, rankName, nameLeft, y + half + (half - smallHeight) / 2, textRight, muted);
 	}
+	{
+		// The player sees the own user ID here and on the own persona, nobody else does without the inspect permission.
+		GenOnlineAuthInterface *self = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+		if (self != nullptr && self->GetUserID() > 0)
+		{
+			UnicodeString id;
+			id.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUserIDShort", L"ID %lld"), static_cast<long long>(self->GetUserID()));
+			const Int idWidth = textWidth(s_textSmall, id);
+			drawText(s_textSmall, id, textRight - idWidth, y + half + (half - smallHeight) / 2, textRight, muted);
+		}
+	}
 	y += persona;
 	if (errorHeight > 0)
 	{
@@ -649,7 +661,7 @@ void drawPanel(GameWindow *window, WinInstanceData *)
 		const WideChar *text;
 	};
 	const ButtonSpec specs[] = {
-		{ ACTION_PROFILE, "GUI:GOUserMyProfile", L"My profile" },
+		{ ACTION_PROFILE, "GUI:GOUserMyPersona", L"My persona" },
 		{ ACTION_SIGN_OUT, "GUI:GOUserSignOut", L"Sign out" },
 	};
 	const Int buttonGap = scaleX(4);
@@ -847,7 +859,8 @@ void refreshPeer(Conversation &conversation)
 	}
 	else if (conversation.name.isEmpty())
 	{
-		conversation.name.format(L"Player %I64d", conversation.peer);
+		// A peer whose name is not known yet shows no account detail.
+		conversation.name = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnknownPlayer", L"Player");
 	}
 }
 

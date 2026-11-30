@@ -765,12 +765,8 @@ static void gameTooltip(GameWindow *window,
 	gameName.format(L"%s", from_utf8(lobbyEntry.name).c_str());
 	tooltip.format(TheGameText->fetch("TOOLTIP:GameInfoGameName"), gameName.str());
 
-	UnicodeString region;
-	region.format(L"\n\nRegion: %s", from_utf8(lobbyEntry.region).c_str());
-	tooltip.concat(region);
-
 	UnicodeString latency;
-	latency.format(L"\nLatency: %d [%dms]\n", ConvertMSLatencyToFrames(lobbyEntry.latency), lobbyEntry.latency);
+	latency.format(L"\n\nLatency: %d [%dms]\n", ConvertMSLatencyToFrames(lobbyEntry.latency), lobbyEntry.latency);
 	tooltip.concat(latency);
 #else
 	tooltip.format(TheGameText->fetch("TOOLTIP:GameInfoGameName"), room->getGameName().str());

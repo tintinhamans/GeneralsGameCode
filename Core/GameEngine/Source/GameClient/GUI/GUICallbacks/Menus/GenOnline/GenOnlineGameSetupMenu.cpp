@@ -482,9 +482,6 @@ static void playerTooltip(GameWindow *window,
 			info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOConnection", L"Connection"), TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOConnecting", L"Connecting...") });
 		}
 	}
-	UnicodeString region;
-	region.format(L"%hs", member.region.c_str());
-	info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GORegion", L"Region"), region });
 
 	Int left, top, width, height;
 	window->winGetScreenPosition(&left, &top);
