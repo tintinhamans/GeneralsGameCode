@@ -1318,11 +1318,12 @@ UNIT_CHEVRON_LIGHT = rgba("#FFFBB0")
 UNIT_CHEVRON_GOLD = rgba("#F9EC00")
 UNIT_CHEVRON_ORANGE = rgba("#EE8900")
 UNIT_CHEVRON_OUTLINE = rgba("#0A0B08", 0.95)
-UNIT_CHEVRON_APEX = 0.75     # from the top of a chevron down to its point, so the outline stays inside the image
-UNIT_CHEVRON_WING = 2.75     # from the top of a chevron down to the top of its wing ends
-UNIT_CHEVRON_INSET = 0.75    # from the sides in to the wing ends, so the outline stays inside the image
-UNIT_CHEVRON_BAND = 1.55     # of gold under the top edge, measured straight down
-UNIT_CHEVRON_EDGE = 0.45     # of outline around the gold
+UNIT_CHEVRON_APEX = 0.7      # from the top of a chevron down to its point
+UNIT_CHEVRON_INSET = 0.65    # from the sides in to the wing ends
+UNIT_CHEVRON_SLOPE = 1.0     # down per across along each wing, a right angle at the point
+UNIT_CHEVRON_BAND = 1.4      # of gold under the top edge, measured straight down
+UNIT_CHEVRON_LIGHT_DEPTH = 0.3  # of the light top edge, measured straight down
+UNIT_CHEVRON_EDGE = 0.35     # of outline around the gold, mitred so the point stays sharp
 UNIT_CHEVRON_STEP = 3.0      # between stacked chevrons, as retail
 UNIT_SAMPLES = 3             # samples per texel and axis, so smooth shapes keep soft edges
 
@@ -1357,25 +1358,20 @@ def unit_smooth_piece(w, h, sample):
 
 
 def unit_chevrons_piece(count, w=5):
-    """count rank chevrons stacked UNIT_CHEVRON_STEP apart, at the retail size of the image."""
+    """count rank chevrons stacked UNIT_CHEVRON_STEP apart, at the retail size of the image. The outline is the gold band
+    widened by UNIT_CHEVRON_EDGE along each edge, so it meets in sharp mitres at the point and at the wing ends."""
     middle = w / 2.0
-    slope = (UNIT_CHEVRON_WING - UNIT_CHEVRON_APEX) / (middle - UNIT_CHEVRON_INSET)
-    bands = []
-    for i in range(count):
-        top = i * UNIT_CHEVRON_STEP
-        outer = [(UNIT_CHEVRON_INSET, top + UNIT_CHEVRON_WING), (middle, top + UNIT_CHEVRON_APEX), (w - UNIT_CHEVRON_INSET, top + UNIT_CHEVRON_WING)]
-        bands.append((top, outer + [(x, y + UNIT_CHEVRON_BAND) for x, y in reversed(outer)]))
+    rise = UNIT_CHEVRON_EDGE * math.hypot(1.0, UNIT_CHEVRON_SLOPE)
 
     def sample(x, y):
-        found = None
-        for top, polygon in bands:
-            d = unit_polygon_distance(x, y, polygon)
-            if d < 0.0:
-                depth = y - (top + UNIT_CHEVRON_APEX + slope * abs(x - middle))
-                return UNIT_CHEVRON_LIGHT if depth < 0.4 else UNIT_CHEVRON_GOLD if depth < 1.0 else UNIT_CHEVRON_ORANGE
-            if d < UNIT_CHEVRON_EDGE:
-                found = UNIT_CHEVRON_OUTLINE
-        return found
+        for i in range(count):
+            top = i * UNIT_CHEVRON_STEP + UNIT_CHEVRON_APEX + UNIT_CHEVRON_SLOPE * abs(x - middle)
+            depth = y - top
+            if UNIT_CHEVRON_INSET <= x <= w - UNIT_CHEVRON_INSET and 0.0 <= depth <= UNIT_CHEVRON_BAND:
+                return UNIT_CHEVRON_LIGHT if depth < UNIT_CHEVRON_LIGHT_DEPTH else UNIT_CHEVRON_GOLD if depth < 0.85 else UNIT_CHEVRON_ORANGE
+            if UNIT_CHEVRON_INSET - UNIT_CHEVRON_EDGE <= x <= w - UNIT_CHEVRON_INSET + UNIT_CHEVRON_EDGE and -rise <= depth <= UNIT_CHEVRON_BAND + rise:
+                return UNIT_CHEVRON_OUTLINE
+        return None
 
     return unit_smooth_piece(w, round(5 + (count - 1) * UNIT_CHEVRON_STEP), sample)
 
