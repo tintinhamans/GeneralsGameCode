@@ -31,6 +31,8 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/GenOnlineMenus.h"
+#include "GameClient/GenOnlineMotd.h"
+#include "GameClient/GenOnlineMotdImages.h"
 #include "GameClient/GenOnlineUserSection.h"
 
 #include "gamespy/peer/peer.h"
@@ -162,15 +164,6 @@ static void shutdownComplete( WindowLayout *layout )
 static Int lastNumPlayersOnline = 0;
 static Int s_shownMOTDRevision = -1;
 
-static UnsignedByte grabUByte(const char *s)
-{
-	char tmp[5] = "0xff";
-	tmp[2] = s[0];
-	tmp[3] = s[1];
-	UnsignedByte b = strtol(tmp, nullptr, 16);
-	return b;
-}
-
 static void updateNumPlayersOnline()
 {
 	s_shownMOTDRevision = GenOnlineServicesManager::GetInstance() == nullptr ? -1 : GenOnlineServicesManager::GetInstance()->GetMOTDRevision();
@@ -187,67 +180,33 @@ static void updateNumPlayersOnline()
 	if (listboxInfo)
 	{
 		GadgetListBoxReset(listboxInfo);
-		AsciiString aLine;
-		UnicodeString line;
-
-		AsciiString aMotd = GenOnlineServicesManager::GetInstance() == nullptr ? AsciiString() : AsciiString(GenOnlineServicesManager::GetInstance()->GetMOTD().c_str());
-		UnicodeString headingStr;
-		//Kris: Patch 1.01 - November 12, 2003
-		//Removed number of players from string, and removed the argument. The number is incorrect anyways...
-		//This was a Harvard initiated fix.
-		// The Generals string still holds a %d and the Zero Hour string does not, so the count is always passed.
-		headingStr.format(TheGameText->fetch("MOTD:NumPlayersHeading"), lastNumPlayersOnline);
-
-		//<hexcol>%hs for colors
-		while (headingStr.nextToken(&line, L"\n"))
+		AsciiString motd = GenOnlineServicesManager::GetInstance() == nullptr ? AsciiString() : AsciiString(GenOnlineServicesManager::GetInstance()->GetMOTD().c_str());
+		std::vector<GenOnlineMotdRow> rows;
+		GenOnlineMotdRows(motd, GameSpyColor[GSCOLOR_MOTD], rows);
+		std::vector<std::string> imageIds;
+		for (const GenOnlineMotdRow &row : rows)
 		{
-			if (line.getCharAt(line.getLength()-1) == '\r')
-				line.removeLastChar();	// there is a trailing '\r'
-
-			line.trim();
-
-			if (line.isEmpty())
-			{
-				line = L" ";
-			}
-
-			GadgetListBoxAddEntryText(listboxInfo, line, GameSpyColor[GSCOLOR_MOTD_HEADING], -1, -1);
+			GadgetListBoxAddEntryText(listboxInfo, row.text, row.color, -1, -1);
+			if (!row.imageId.isEmpty())
+				imageIds.push_back(row.imageId.str());
 		}
-		GadgetListBoxAddEntryText(listboxInfo, L" ", GameSpyColor[GSCOLOR_MOTD_HEADING], -1, -1);
 
-		// END NETWORK CAPS
-		while (aMotd.nextToken(&aLine, "\n"))
+		GenOnlineMotdImages::Prune(imageIds);
+		const Int revision = s_shownMOTDRevision;
+		for (size_t i = 0; i < rows.size(); ++i)
 		{
-			if (aLine.getCharAt(aLine.getLength()-1) == '\r')
-				aLine.removeLastChar();	// there is a trailing '\r'
-
-			aLine.trim();
-
-			if (aLine.isEmpty())
-			{
-				aLine = " ";
-			}
-
-			Color c = GameSpyColor[GSCOLOR_MOTD];
-			if (aLine.startsWith("\\\\"))
-			{
-				aLine = aLine.str()+1;
-			}
-			else if (aLine.startsWith("\\") && aLine.getLength() > 9)
-			{
-				// take out the hex value from strings starting as "\ffffffffText"
-				UnsignedByte a, r, g, b;
-				a = grabUByte(aLine.str()+1);
-				r = grabUByte(aLine.str()+3);
-				g = grabUByte(aLine.str()+5);
-				b = grabUByte(aLine.str()+7);
-				c = GameMakeColor(r, g, b, a);
-				DEBUG_LOG(("MOTD line '%s' has color %X", aLine.str(), c));
-				aLine = aLine.str() + 9;
-			}
-			line = UnicodeString(MultiByteToWideCharSingleLine(aLine.str()).c_str());
-
-			GadgetListBoxAddEntryText(listboxInfo, line, c, -1, -1);
+			if (rows[i].imageId.isEmpty())
+				continue;
+			const Int rowIndex = (Int)i;
+			GenOnlineMotdImages::Request(rows[i].imageId.str(), [revision, rowIndex](const Image *image, Int width, Int height)
+				{
+					// The row only belongs to the image while the same message shows in the open screen.
+					if (!s_welcomeOpen || listboxInfo == nullptr || s_shownMOTDRevision != revision || rowIndex >= GadgetListBoxGetNumEntries(listboxInfo))
+						return;
+					Int fitWidth, fitHeight;
+					GenOnlineMotdImages::FitWidth(width, height, GadgetListBoxGetColumnWidth(listboxInfo, 0) - 2, fitWidth, fitHeight);
+					GadgetListBoxAddEntryImage(listboxInfo, image, rowIndex, 0, fitHeight, fitWidth);
+				});
 		}
 	}
 }
@@ -269,58 +228,46 @@ static void updateOverallStats()
 		return;
 	}
 
+	// The panel shows one total per side, so the check boxes of the generals stay hidden.
+	for (const auto &entry : g_mapServiceIndexToPlayerTemplateString)
+	{
+		AsciiString wndName;
+		wndName.format("WOLWelcomeMenu.wnd:Percent%s", entry.second.c_str());
+		GameWindow *pWin = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY(wndName));
+		if (pWin != nullptr && entry.second != "USA" && entry.second != "China" && entry.second != "GLA")
+			pWin->winHide(TRUE);
+	}
+
 	pStatsInterface->GetGlobalStats([=](GlobalStats stats)
 		{
-			UnicodeString percStr;
-			AsciiString wndName;
-			GameWindow* pWin;
-
-			// calculate total win percent
-			int totalWins = 0;
-			int totalGames = 0;
-			s_totalWinPercent = 0.f;
-
-			for (int i = 0; i < stats.matches.size(); ++i)
+			const char *sides[] = { "USA", "China", "GLA" };
+			Int wins[3] = { 0, 0, 0 };
+			Int matches[3] = { 0, 0, 0 };
+			for (size_t i = 0; i < stats.matches.size() && i < stats.wins.size(); ++i)
 			{
-				totalWins += stats.wins[i];
-				totalGames += stats.matches[i];
+				const std::string &name = g_mapServiceIndexToPlayerTemplateString[(int)i];
+				const Int side = name == "USA" || name.rfind("America", 0) == 0 ? 0
+					: name.rfind("China", 0) == 0 ? 1
+					: name.rfind("GLA", 0) == 0 ? 2 : -1;
+				if (side < 0)
+					continue;
+				wins[side] += stats.wins[i];
+				matches[side] += stats.matches[i];
 			}
-
-			if (totalGames <= 0)
-				totalGames = 1;  //prevent divide by zero
-
-			s_totalWinPercent = ((float)totalWins / (float)totalGames);
-
-			if (s_totalWinPercent <= 0)
-				s_totalWinPercent = 1;  //prevent divide by zero
-
-			//std::map<AsciiString, float>::iterator it;
-			//for (it = s_winStats.begin(); it != s_winStats.end(); ++it)
-			for (int i = 0; i < stats.matches.size(); ++i)
+			for (Int side = 0; side < 3; ++side)
 			{
-				int wins = stats.wins[i];
-				int matches = stats.matches[i];
-
-				// div by 0 fix
-				if (matches == 0)
-				{
-					matches = 1;
-				}
-
-
-				float fThisPercent = ((float)wins / (float)matches);
-
-				std::string teamName = g_mapServiceIndexToPlayerTemplateString[i]; 
-
-				//int percent = (int)(100.0f * (fThisPercent / s_totalWinPercent));
-				//percStr.format(TheGameText->fetch("GUI:WinPercent"), percent);
-
-				percStr.format(L"%d%% (%d of %d)", (int)(100.f*fThisPercent), stats.wins[i], stats.matches[i]);
-				wndName.format("WOLWelcomeMenu.wnd:Percent%s", teamName.c_str());
-				pWin = TheWindowManager->winGetWindowFromId(NULL, NAMEKEY(wndName));
+				AsciiString wndName;
+				wndName.format("WOLWelcomeMenu.wnd:Percent%s", sides[side]);
+				GameWindow *pWin = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY(wndName));
+				if (pWin == nullptr)
+					continue;
+				UnicodeString percStr;
+				if (matches[side] > 0)
+					percStr.format(L"%d%% (%d of %d)", (wins[side] * 100) / matches[side], wins[side], matches[side]);
+				else
+					percStr = L"No games yet";
 				GadgetCheckBoxSetText(pWin, percStr);
-				//x		DEBUG_LOG(("Initialized win percent: %s -> %s %f=%s\n", wndName.str(), it->first.str(), it->second, percStr.str() ));
-			} //for
+			}
 		});
 
 	return;
@@ -428,9 +375,14 @@ void GenOnlineWelcomeMenuInit( WindowLayout *layout, void *userData )
 		GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 		if (pAuthInterface != nullptr)
 		{
-			title.format(L"Welcome to Generals Online, %s", pAuthInterface->GetDisplayNameW().c_str());
+			title.format(L"Welcome back, %s", pAuthInterface->GetDisplayNameW().c_str());
 			GadgetStaticTextSetText(staticTextTitle, title);
 		}
+	}
+
+	if (GameWindow *staticTextCommunity = TheWindowManager->winGetWindowFromId(parentWOLWelcome, NAMEKEY("WOLWelcomeMenu.wnd:StaticTextCommunity")))
+	{
+		GadgetStaticTextSetText(staticTextCommunity, UnicodeString(L"Today by side"));
 	}
 
 	// Clear some defaults

@@ -30,6 +30,8 @@ list(APPEND GAMEENGINE_SRC
     Include/GameClient/GenOnlineUIKit.h
     Include/GameClient/GenOnlineMenus.h
     Include/GameClient/GenOnlineMiniProfile.h
+    Include/GameClient/GenOnlineMotd.h
+    Include/GameClient/GenOnlineMotdImages.h
     Include/GameClient/GenOnlineSanctionDialog.h
     Include/GameClient/GenOnlineScoreScreenActions.h
     Include/GameClient/GenOnlineUserSection.h
@@ -78,6 +80,8 @@ list(APPEND GAMEENGINE_SRC
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineCommunicator.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineGameSetupMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineContextMenu.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineMotd.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineMotdImages.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineUIKit.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLobbyMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLoginMenu.cpp
@@ -239,6 +243,7 @@ macro(genonline_core_gameengine_targets)
             GenOnline::PluginApi
             bcrypt
             monocypher
+            stb
         )
 
         # Lets a build without plugin signing keys load unsigned GenOnline plugins with a warning. A build with a key

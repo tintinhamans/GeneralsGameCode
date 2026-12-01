@@ -8,6 +8,8 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/INITest.cpp
     GameEngine/GameClient/DisplayStringDummyTest.cpp
     GameEngine/GameClient/GenOnlineChatSpansTest.cpp
+    GameEngine/GameClient/GenOnlineMotdImagesTest.cpp
+    GameEngine/GameClient/GenOnlineMotdTest.cpp
     GameEngine/GameClient/GenOnlineScrollScaleTest.cpp
     GameEngine/GameLogic/PathfindHierarchyTest.cpp
     GameEngine/GameLogic/PathfindTieBreakingTest.cpp
