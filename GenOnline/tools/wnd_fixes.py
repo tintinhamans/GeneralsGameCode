@@ -122,45 +122,23 @@ FIXES = {
     # the game speed slider rect reached 10 units below its row, centred on the row, its label and value box follow it
     "Window/Menus/SkirmishGameOptionsMenu.wnd": {
         "SkirmishGameOptionsMenu.wnd:SliderGameSpeed": (175, 335, 265, 362),
+        # the select map button lines up with the map preview and its heading
+        "SkirmishGameOptionsMenu.wnd:ButtonSelectMap": (582, 280, 746, 302),
+        "SkirmishGameOptionsMenu.wnd:MapWindow": (582, 112, 746, 248),
     },
     "Window/Menus/GameSpyGameOptionsMenu.wnd": _setup_rects(),
     "Window/Menus/WOLWelcomeMenu.wnd": _welcome_rects(True),
     "Window/Menus/WOLBuddyOverlay.wnd": _communicator_rects(),
-    # layout E: the games list runs the full height, the sidebar holds the players or game details panel under their header over the chat under its header, the chat entry and emote sit under the chat
+    # layout E: the games list runs the full height, the sidebar holds the players under their header over the chat under its header, the chat entry and emote sit under the chat
     "Window/Menus/WOLCustomLobby.wnd": {
-        "WOLCustomLobby.wnd:ParentGameListLarge": (47, 77, 531, 511),
-        "WOLCustomLobby.wnd:ListboxGamesLarge": (47, 97, 531, 511),
-        "WOLCustomLobby.wnd:ListboxPlayers": (537, 91, 753, 315),
-        "WOLCustomLobby.wnd:ListboxChat": (537, 335, 753, 480),
-        "WOLCustomLobby.wnd:TextEntryChat": (537, 486, 717, 511),
+        "WOLCustomLobby.wnd:ParentGameListLarge": (47, 77, 491, 511),
+        "WOLCustomLobby.wnd:ListboxGamesLarge": (47, 97, 491, 511),
+        "WOLCustomLobby.wnd:ListboxPlayers": (497, 91, 753, 250),
+        "WOLCustomLobby.wnd:ListboxChat": (497, 270, 753, 480),
+        "WOLCustomLobby.wnd:TextEntryChat": (497, 486, 717, 511),
         "WOLCustomLobby.wnd:ButtonEmote": (723, 486, 753, 511),
-        "WOLCustomLobby.wnd:ButtonRefresh": (47, 49, 67, 69),
-        "WOLCustomLobby.wnd:TextEntrySearch": (73, 49, 391, 69),
-        "WOLCustomLobby.wnd:ComboBoxLobbyFilter": (395, 49, 531, 69),
-        "WOLCustomLobby.wnd:ParentGameDetails": (537, 77, 753, 315),
-        "WOLCustomLobby.wnd:StaticTextDetailsName": (545, 93, 749, 109),
-        "WOLCustomLobby.wnd:StaticTextDetailsHost": (545, 111, 749, 125),
-        "WOLCustomLobby.wnd:WindowDetailsMap": (545, 129, 749, 171),
-        "WOLCustomLobby.wnd:StaticTextDetailsMapName": (545, 173, 749, 187),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelPlayers": (545, 189, 637, 203),
-        "WOLCustomLobby.wnd:StaticTextDetailsValuePlayers": (641, 189, 749, 203),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelAnticheat": (545, 203, 637, 217),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueAnticheat": (655, 203, 749, 217),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelCash": (545, 217, 637, 231),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueCash": (641, 217, 749, 231),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelSuperweapons": (545, 231, 637, 245),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueSuperweapons": (641, 231, 749, 245),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelCameraHeight": (545, 245, 637, 259),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueCameraHeight": (641, 245, 749, 259),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelStats": (545, 259, 637, 273),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueStats": (641, 259, 749, 273),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelObservers": (545, 273, 637, 287),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueObservers": (641, 273, 749, 287),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelAccess": (545, 287, 637, 301),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueAccess": (641, 287, 749, 301),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelArmies": (545, 301, 637, 315),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueArmies": (641, 301, 749, 315),
-        "WOLCustomLobby.wnd:WindowDetailsShield": (641, 203, 653, 215),
+        "WOLCustomLobby.wnd:TextEntrySearch": (47, 49, 351, 69),
+        "WOLCustomLobby.wnd:ComboBoxLobbyFilter": (355, 49, 491, 69),
     },
 }
 
@@ -187,6 +165,9 @@ HIDDEN_WINDOWS = {
     "Window/Menus/GameSpyGameOptionsMenu.wnd": ("GameSpyGameOptionsMenu.wnd:ButtonCommunicator",
                                                 *(f"GameSpyGameOptionsMenu.wnd:ButtonAccept{i}" for i in range(8))),
     "Window/Menus/ScoreScreen.wnd": ("ScoreScreen.wnd:ButtonBuddy",),
+    # the lobby list follows the service in real time, so the lobby has no refresh button
+    # the game list hover cards show the game details, so the details panel never shows
+    "Window/Menus/WOLCustomLobby.wnd": ("WOLCustomLobby.wnd:ButtonRefresh", "WOLCustomLobby.wnd:ParentGameDetails"),
 }
 
 # column headings of the game setup screens, left aligned over their player list column or map preview

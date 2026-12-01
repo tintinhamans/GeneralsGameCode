@@ -65,7 +65,9 @@
 #include "GameClient/Display.h"
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameClient/GameWindowTransitions.h"
-#include "GameClient/GenOnlineLobbyGameDetails.h"
+#include "GameClient/DisplayString.h"
+#include "GameClient/DisplayStringManager.h"
+#include "GameClient/HeaderTemplate.h"
 
 #include "GameLogic/GameLogic.h"
 
@@ -123,7 +125,6 @@ enum { COLUMN_STATUS = 1, COLUMN_PLAYERNAME = 2 };
 static NameKeyType parentWOLLobbyID = NAMEKEY_INVALID;
 static NameKeyType buttonBackID = NAMEKEY_INVALID;
 static NameKeyType buttonHostID = NAMEKEY_INVALID;
-static NameKeyType buttonRefreshID = NAMEKEY_INVALID;
 static NameKeyType buttonJoinID = NAMEKEY_INVALID;
 static NameKeyType buttonBuddyID = NAMEKEY_INVALID;
 static NameKeyType buttonChatID = NAMEKEY_INVALID;
@@ -137,7 +138,6 @@ static NameKeyType comboLobbyGroupRoomsID = NAMEKEY_INVALID;
 static GameWindow *parentWOLLobby = nullptr;
 static GameWindow *buttonBack = nullptr;
 static GameWindow *buttonHost = nullptr;
-static GameWindow *buttonRefresh = nullptr;
 static GameWindow *buttonJoin = nullptr;
 static GameWindow *buttonBuddy = nullptr;
 static GameWindow *buttonChat = nullptr;
@@ -534,6 +534,128 @@ static Bool s_tryingToHostOrJoin = FALSE;
 void GenOnlineSetLobbyAttemptHostJoin(Bool start)
 {
 	s_tryingToHostOrJoin = start;
+}
+
+// Sidebar headers -------------------------------------------------------------------------
+static GameWindow *s_headers = nullptr;
+static DisplayString *s_headerString = nullptr;
+
+// 800x600 layout units, the header rows are the 12 units over the players list and the chat list.
+static constexpr Int HEADER_HEIGHT = 12;
+
+static void drawSidebarHeader(Int x, Int y, Int height, const UnicodeString &text)
+{
+	Int textWidth, textHeight;
+	s_headerString->setText(text);
+	s_headerString->getSize(&textWidth, &textHeight);
+	s_headerString->draw(x, y + (height - textHeight) / 2, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255)), GameMakeColor(0, 0, 0, 255));
+}
+
+static void drawSidebarHeaders(GameWindow *window, WinInstanceData *)
+{
+	if (s_headerString == nullptr || listboxLobbyPlayers == nullptr || listboxLobbyChat == nullptr)
+	{
+		return;
+	}
+
+	Int x, y;
+	window->winGetScreenPosition(&x, &y);
+	const Int height = GameWindowManager::winScaleLayoutSize(HEADER_HEIGHT);
+	const Int pad = GameWindowManager::winScaleLayoutSize(8);
+	UnicodeString text;
+	text.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOHeaderInRoom", L"IN ROOM (%d)").str(), GadgetListBoxGetNumEntries(listboxLobbyPlayers));
+	drawSidebarHeader(x + pad, y, height, text);
+	Int chatX, chatY;
+	listboxLobbyChat->winGetScreenPosition(&chatX, &chatY);
+	drawSidebarHeader(x + pad, chatY - height - GameWindowManager::winScaleLayoutSize(2), height, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOHeaderChat", L"CHAT"));
+}
+
+// The header strip sits over the sidebar from the row above the players list down to the chat, it only draws text.
+// It is not enabled because the hit test returns the newest enabled child under the mouse and drops the click when that child takes no input.
+static void createSidebarHeaders(GameWindow *parent)
+{
+	if (parent == nullptr || listboxLobbyPlayers == nullptr || listboxLobbyChat == nullptr || s_headerString != nullptr)
+	{
+		return;
+	}
+
+	Int x, y, width, height, chatX, chatY, chatWidth, chatHeight;
+	listboxLobbyPlayers->winGetScreenPosition(&x, &y);
+	listboxLobbyPlayers->winGetSize(&width, &height);
+	listboxLobbyChat->winGetScreenPosition(&chatX, &chatY);
+	listboxLobbyChat->winGetSize(&chatWidth, &chatHeight);
+	y -= GameWindowManager::winScaleLayoutSize(HEADER_HEIGHT + 2);
+	s_headers = TheWindowManager->winCreate(parent, WIN_STATUS_NO_INPUT, x, y, width, chatY + chatHeight - y, nullptr, nullptr);
+	if (s_headers != nullptr)
+	{
+		s_headerString = TheDisplayStringManager->newDisplayString();
+		GameFont *font = TheHeaderTemplateManager->getFontFromTemplate("GOLabelSmall");
+		if (font != nullptr)
+		{
+			s_headerString->setFont(font);
+		}
+		s_headerString->setWordWrap(0);
+		s_headers->winSetDrawFunc(drawSidebarHeaders);
+	}
+}
+
+static void destroySidebarHeaders()
+{
+	if (s_headers != nullptr)
+	{
+		TheWindowManager->winDestroy(s_headers);
+		s_headers = nullptr;
+	}
+	if (s_headerString != nullptr)
+	{
+		TheDisplayStringManager->freeDisplayString(s_headerString);
+		s_headerString = nullptr;
+	}
+}
+
+// Game list cards -------------------------------------------------------------------------
+static GameWinDrawFunc s_gameListBaseDraw = nullptr;
+
+// The game list rows rest on cards, which share the field fill and line of the communicator. The list draws its text, selection and ping bars over them.
+static void drawGameListCards(GameWindow *window, WinInstanceData *instData)
+{
+	ListboxData *list = (ListboxData *)window->winGetUserData();
+	if (list != nullptr)
+	{
+		Int x, y, width, height;
+		window->winGetScreenPosition(&x, &y);
+		window->winGetSize(&width, &height);
+		if (list->slider != nullptr && !list->slider->winIsHidden())
+		{
+			Int sliderWidth, sliderHeight;
+			list->slider->winGetSize(&sliderWidth, &sliderHeight);
+			width -= sliderWidth;
+		}
+		const Int inset = GameWindowManager::winScaleLayoutSize(1);
+		const Int top = y + 4;
+		const Int bottom = y + height - 1;
+		const Color fill = GOUIColor(GOUICOLOR_FIELD_FILL, GameMakeColor(12, 16, 42, 255));
+		const Color line = GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 55, 168, 255));
+		Int rowY = top - list->displayPos;
+		for (Int i = 0; i < list->endPos; ++i)
+		{
+			const Int rowHeight = list->listData[i].height + 1;
+			const Int rowTop = rowY;
+			rowY += rowHeight;
+			if (rowTop < top || rowTop + rowHeight > bottom)
+			{
+				continue;
+			}
+			const Int left = x + 2 * inset;
+			const Int right = x + width - 2 * inset;
+			TheWindowManager->winFillRect(fill, 1.0f, left, rowTop + inset, right, rowTop + rowHeight - inset);
+			GadgetListBoxDrawKitFrame(line, left, rowTop + inset, right - left, rowHeight - 2 * inset);
+		}
+	}
+	if (s_gameListBaseDraw != nullptr)
+	{
+		s_gameListBaseDraw(window, instData);
+	}
 }
 
 // Tooltips -------------------------------------------------------------------------------
@@ -1428,9 +1550,6 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	buttonHostID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ButtonHost");
 	buttonHost = TheWindowManager->winGetWindowFromId(parent, buttonHostID);
 
-	buttonRefreshID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ButtonRefresh");
-	buttonRefresh = TheWindowManager->winGetWindowFromId(parent, buttonRefreshID);
-
 	buttonJoinID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ButtonJoin");
 	buttonJoin = TheWindowManager->winGetWindowFromId(parent, buttonJoinID);
 	buttonJoin->winEnable(FALSE);
@@ -1452,11 +1571,11 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	GadgetListBoxRemoveMultiSelect(listboxLobbyPlayers);
 	listboxLobbyPlayers->winSetTooltipFunc(playerTooltip);
 	SetListBoxRowAnimMode(listboxLobbyPlayers, LIST_ROW_ANIM_ID);
-	GenOnlineLobbyGameDetailsInit(parent);
 
 	listboxLobbyChatID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ListboxChat");
 	listboxLobbyChat = TheWindowManager->winGetWindowFromId(parent, listboxLobbyChatID);
 	SetListBoxRowAnimMode(listboxLobbyChat, LIST_ROW_ANIM_SLOT);
+	createSidebarHeaders(parent);
 
 	comboLobbyGroupRoomsID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ComboBoxGroupRooms");
 	comboLobbyGroupRooms = TheWindowManager->winGetWindowFromId(parent, comboLobbyGroupRoomsID);
@@ -1513,6 +1632,11 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	}
 
 	GrabWindowInfo();
+	if (GetGameListBox() != nullptr)
+	{
+		s_gameListBaseDraw = GetGameListBox()->winGetDrawFunc();
+		GetGameListBox()->winSetDrawFunc(drawGameListCards);
+	}
 
 	// animate controls
 //	TheShell->registerWithAnimateManager(parent, WIN_ANIMATION_SLIDE_TOP, TRUE);
@@ -1661,7 +1785,7 @@ void GenOnlineLobbyMenuShutdown( WindowLayout *layout, void *userData )
 
 	ReleaseWindowInfo();
 
-	GenOnlineLobbyGameDetailsShutdown();
+	destroySidebarHeaders();
 	listboxLobbyChat = nullptr;
 	listboxLobbyPlayers = nullptr;
 
@@ -2045,7 +2169,6 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 					{
 						RefreshGameInfoListBox(GetGameListBox(), GetGameInfoListBox());
 					}
-					GenOnlineLobbyGameDetailsUpdate();
 				}
 
 				break;
@@ -2068,12 +2191,6 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 				{
 					GenOnlineLobbyExitState();
 
-				}
-				else if ( controlID == buttonRefreshID )
-				{
-					// Added 2/17/03 added the game refresh button
-					GenOnlineRefreshGameList(TRUE);
-					GenOnlineRefreshPlayerList(TRUE);
 				}
 				else if ( controlID == buttonHostID )
 				{

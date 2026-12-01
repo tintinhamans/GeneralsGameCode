@@ -85,7 +85,7 @@
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
 #include "GameNetwork/GenOnline/GenOnlineLobbyInterface.h"
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
-#include "GameClient/GenOnlineLobbyGameDetails.h"
+#include "GameNetwork/GenOnline/GenOnlineDefines.h"
 #include "GameClient/GenOnlineUIKit.h"
 #endif
 
@@ -800,6 +800,31 @@ static void gameTooltip(GameWindow *window,
 	tmp.format(TheGameText->fetch("TOOLTIP:GameInfoMap"), mapName.str());
 	tooltip.concat(tmp);
 #if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 01/12/2026 The hover card carries the lobby settings the details panel showed.
+	{
+		std::wstring owner;
+		for (const LobbyMemberEntry &member : lobbyEntry.members)
+		{
+			if (member.user_id == lobbyEntry.owner)
+			{
+				owner = from_utf8(member.display_name);
+			}
+		}
+		const EAnticheatKind anticheat = ParseAnticheatKind(lobbyEntry.anticheat);
+		UnicodeString details;
+		details.format(L"\nHost: %s\nPlayers: %d / %d\nAnti-cheat: %s\nStarting cash: $%u\nSuperweapons: %s\nCamera height: %d\nStats: %s\nObservers: %s\nAccess: %s%s",
+			owner.c_str(), lobbyEntry.current_players, lobbyEntry.max_players,
+			anticheat == EAnticheatKind::Eac ? AnticheatKindText(anticheat).str() : L"Not required",
+			(unsigned)lobbyEntry.starting_cash, lobbyEntry.limit_superweapons ? L"Limited" : L"Unlimited",
+			lobbyEntry.max_cam_height == 0 ? GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM : (Int)lobbyEntry.max_cam_height,
+			lobbyEntry.track_stats ? L"Recorded" : L"Not recorded", lobbyEntry.allow_observers ? L"Allowed" : L"Not allowed",
+			lobbyEntry.friends_only ? L"Friends only" : L"Anyone", lobbyEntry.passworded ? L", password" : L"");
+		tooltip.concat(details);
+#if !RTS_GENERALS
+		details.format(L"\nArmies: %s", lobbyEntry.vanilla_teams ? L"Limited" : L"Unlimited");
+		tooltip.concat(details);
+#endif
+	}
 	tooltip.concat(L"\n");
 #endif
 
@@ -1792,12 +1817,6 @@ void RefreshGameListBox( GameWindow *win, Bool showMap )
 		},
 		[=](std::vector<LobbyEntry> vecLobbies)
 		{
-			// GenOnline @feature arcticdolphin 22/11/2026 The details panel follows the selection every way this refresh ends.
-			struct DetailsUpdateOnExit
-			{
-				~DetailsUpdateOnExit() { GenOnlineLobbyGameDetailsUpdate(); }
-			} detailsUpdateOnExit;
-
 			// empty listbox
 			GadgetListBoxReset(win);
 			s_lobbyRowIDs.clear();
