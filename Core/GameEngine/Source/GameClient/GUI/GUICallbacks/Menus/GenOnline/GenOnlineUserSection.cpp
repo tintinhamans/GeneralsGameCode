@@ -839,14 +839,14 @@ Bool isOwnLine(int64_t peer, uint32_t key)
 	return message != nullptr && message->author.id == auth->GetUserID();
 }
 
-// The own lines use the self colour, notes of the service are muted and other messages take the text colour after the name span of GetChatLineText.
+// Notes of the service are muted and messages take the text colour after the name span of GetChatLineText.
 Color lineColor(int64_t peer, uint32_t key)
 {
 	if (key == 0)
 	{
 		return GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255));
 	}
-	return isOwnLine(peer, key) ? GameSpyColor[GSCOLOR_CHAT_SELF] : GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255));
+	return GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255));
 }
 
 void refreshPeer(Conversation &conversation)

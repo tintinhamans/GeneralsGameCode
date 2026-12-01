@@ -2274,23 +2274,29 @@ void GenOnlineLobbyInterface::ShowLobbyChatLine(const GenOnlineRealtime::Channel
 		}
 	}
 
-	// The name takes the slot colour and the message the text colour, an action keeps the emote colour for both.
-	const Color nameColor = DetermineColorForChatMessage(EChatMessageType::CHAT_MESSAGE_TYPE_LOBBY, true, bAction, false, false, lobbySlot);
+	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+	const bool bIsLocal = pAuthInterface != nullptr && pAuthInterface->GetUserID() == message.author.id;
+	// An action keeps the slot emote colour for the name and the message.
+	Color color = GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255));
 	UnicodeString unicodeStr;
 	if (bAnnouncement)
 	{
 		unicodeStr = UnicodeString(from_utf8(message.content).c_str());
+		color = DetermineSystemNoticeColor(false, false);
 	}
 	else
 	{
-		const std::string authorName = GenOnlineRealtime::NameWithTag(GenOnlineRealtimeBridge::BadgeTag(message.author.badges), message.author.name);
-		const std::wstring rest = (bAction ? L" " : L": ") + from_utf8(FilterInboundText(message.content, message.author.id));
-		unicodeStr = GenOnlineChatSpans(UnicodeString::TheEmptyString, 0, UnicodeString(from_utf8(authorName).c_str()), nameColor, UnicodeString(rest.c_str()));
+		GenOnlineChatLineParts parts;
+		GenOnlineRealtimeBridge::FillChatAuthor(parts, message.author, bIsLocal);
+		parts.action = bAction;
+		parts.message = UnicodeString(from_utf8(FilterInboundText(message.content, message.author.id)).c_str());
+		if (bAction)
+		{
+			color = DetermineColorForChatMessage(EChatMessageType::CHAT_MESSAGE_TYPE_LOBBY, true, bAction, false, false, lobbySlot);
+			parts.nameColor = color;
+		}
+		unicodeStr = GenOnlineChatLine(parts);
 	}
-
-	Color color = bAnnouncement
-		? DetermineSystemNoticeColor(false, false)
-		: (bAction ? nameColor : GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255)));
 	// A mention of the local player colours the whole line. Only a live mention plays the sound.
 	const bool bMention = GenOnlineMentionsLocalUser(message);
 	if (bMention)
@@ -2301,8 +2307,6 @@ void GenOnlineLobbyInterface::ShowLobbyChatLine(const GenOnlineRealtime::Channel
 	// Only live chat goes to the stats exporter, so a replayed history line is not exported again.
 	if (line.live)
 	{
-		GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
-		const bool bIsLocal = pAuthInterface != nullptr && pAuthInterface->GetUserID() == message.author.id;
 		LocalApiLiveChatOnline(LOCAL_API_CHAT_GAME_LOBBY, message.author.id, message.author.name.c_str(), message.content.c_str(), bAction, bAnnouncement, bIsLocal);
 	}
 	if (m_OnChatMessageCallback != nullptr)

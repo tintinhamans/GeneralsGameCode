@@ -28,6 +28,7 @@
 #include <vector>
 
 class HTTPRequest;
+struct GenOnlineChatLineParts;
 
 namespace GenOnlineRealtimeBridge
 {
@@ -43,6 +44,9 @@ bool BadgeColor(const std::vector<std::string>& badges, int& color);
 
 // The tag of the first badge of a user that has one, or an empty string.
 std::string BadgeTag(const std::vector<std::string>& badges);
+
+// Sets the name, the role tag and the colours of a chat line from the author and its first badge.
+void FillChatAuthor(GenOnlineChatLineParts& parts, const GenOnlineRealtime::Member& author, bool bOwn);
 
 bool HasPermission(const char* szPermission);
 

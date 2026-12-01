@@ -8,93 +8,166 @@
 namespace
 {
 
-// The colours of the spans as the sentence builder reads them, with -1 for a reset, and the text between them.
-void ReadSpans(const UnicodeString &line, std::vector<int> &colors, std::wstring &text)
+// One run of text with the colour and style the sentence builder gives it, with -1 for the colour of the line.
+struct Span
 {
+	int color;
+	int style;
+	std::wstring text;
+};
+
+std::vector<Span> ReadSpans(const UnicodeString &line)
+{
+	std::vector<Span> spans;
+	int color = -1;
+	int style = 0;
 	const WideChar *p = line.str();
 	while (*p != 0)
 	{
 		const int length = Sentence_Span_Length(p);
 		if (length == 0)
 		{
-			text += *p++;
+			if (spans.empty() || spans.back().color != color || spans.back().style != style)
+			{
+				spans.push_back({ color, style, std::wstring() });
+			}
+			spans.back().text += *p++;
 			continue;
 		}
-		colors.push_back(length == 4 ? (((p[1] - SENTENCE_SPAN_CHANNEL) << 16) | ((p[2] - SENTENCE_SPAN_CHANNEL) << 8) | (p[3] - SENTENCE_SPAN_CHANNEL)) : -1);
+		if (length == 4)
+		{
+			color = ((p[1] - SENTENCE_SPAN_CHANNEL) << 16) | ((p[2] - SENTENCE_SPAN_CHANNEL) << 8) | (p[3] - SENTENCE_SPAN_CHANNEL);
+		}
+		else if (length == 2)
+		{
+			style = p[1] - SENTENCE_SPAN_CHANNEL;
+		}
+		else
+		{
+			color = -1;
+			style = 0;
+		}
 		p += length;
 	}
+	return spans;
 }
 
-}
-
-TEST(GenOnlineChatSpans, ColoursPrefixNameAndRest)
+std::wstring PlainText(const std::vector<Span> &spans)
 {
-	const UnicodeString line = GenOnlineChatSpans(UnicodeString(L"[12:30] "), GameMakeColor(1, 2, 3, 255), UnicodeString(L"Name"), GameMakeColor(200, 100, 0, 255), UnicodeString(L": hello"));
-	std::vector<int> colors;
 	std::wstring text;
-	ReadSpans(line, colors, text);
-	EXPECT_EQ(text, L"[12:30] Name: hello");
-	ASSERT_EQ(colors.size(), 3u);
-	EXPECT_EQ(colors[0], 0x010203);
-	EXPECT_EQ(colors[1], 0xC86400);
-	EXPECT_EQ(colors[2], -1);
+	for (const Span &span : spans)
+	{
+		text += span.text;
+	}
+	return text;
 }
 
-TEST(GenOnlineChatSpans, LeavesOutAnEmptyPrefix)
+GenOnlineChatLineParts StaffLine()
 {
-	const UnicodeString line = GenOnlineChatSpans(UnicodeString::TheEmptyString, 0, UnicodeString(L"Name"), GameMakeColor(255, 255, 255, 255), UnicodeString(L" waves"));
-	std::vector<int> colors;
-	std::wstring text;
-	ReadSpans(line, colors, text);
-	EXPECT_EQ(text, L"Name waves");
-	EXPECT_EQ(colors.size(), 2u);
+	GenOnlineChatLineParts parts;
+	parts.time = UnicodeString(L"13:35");
+	parts.role = UnicodeString(L"STAFF");
+	parts.roleColor = GameMakeColor(255, 194, 15, 255);
+	parts.name = UnicodeString(L"ArcticDolphin");
+	parts.nameColor = GameMakeColor(255, 194, 15, 255);
+	parts.dimColor = GameMakeColor(106, 109, 150, 255);
+	parts.message = UnicodeString(L"welcome back");
+	return parts;
 }
 
-TEST(GenOnlineChatSpans, StripsMarkersFromUserText)
+}
+
+TEST(GenOnlineChatLine, StylesTimeRoleNameAndColon)
+{
+	const std::vector<Span> spans = ReadSpans(GenOnlineChatLine(StaffLine()));
+	EXPECT_EQ(PlainText(spans), L"13:35  STAFF  ArcticDolphin: welcome back");
+	ASSERT_EQ(spans.size(), 7u);
+	EXPECT_EQ(spans[0].text, L"13:35");
+	EXPECT_EQ(spans[0].color, 0x6A6D96);
+	EXPECT_EQ(spans[0].style, SENTENCE_STYLE_SMALL);
+	EXPECT_EQ(spans[2].text, L" STAFF ");
+	EXPECT_EQ(spans[2].color, 0xFFC20F);
+	EXPECT_EQ(spans[2].style, SENTENCE_STYLE_SMALL | SENTENCE_STYLE_BOX);
+	EXPECT_EQ(spans[4].text, L"ArcticDolphin");
+	EXPECT_EQ(spans[4].style, SENTENCE_STYLE_BOLD);
+	EXPECT_EQ(spans[5].text, L":");
+	EXPECT_EQ(spans[5].color, 0x6A6D96);
+	EXPECT_EQ(spans[5].style, 0);
+	EXPECT_EQ(spans[6].text, L" welcome back");
+	EXPECT_EQ(spans[6].color, -1);
+}
+
+TEST(GenOnlineChatLine, LeavesOutEmptyPartsAndTheColonOfAnAction)
+{
+	GenOnlineChatLineParts parts;
+	parts.name = UnicodeString(L"Name");
+	parts.nameColor = GameMakeColor(178, 183, 255, 255);
+	parts.action = TRUE;
+	parts.message = UnicodeString(L"waves");
+	const std::vector<Span> spans = ReadSpans(GenOnlineChatLine(parts));
+	EXPECT_EQ(PlainText(spans), L"Name waves");
+	ASSERT_EQ(spans.size(), 2u);
+	EXPECT_EQ(spans[0].style, SENTENCE_STYLE_BOLD);
+	EXPECT_EQ(spans[0].color, 0xB2B7FF);
+}
+
+TEST(GenOnlineChatLine, DimsTheClanToHalfTheNameColour)
+{
+	GenOnlineChatLineParts parts = StaffLine();
+	parts.time = UnicodeString::TheEmptyString;
+	parts.role = UnicodeString::TheEmptyString;
+	parts.clan = UnicodeString(L"GO");
+	const std::vector<Span> spans = ReadSpans(GenOnlineChatLine(parts));
+	EXPECT_EQ(PlainText(spans), L"GO ArcticDolphin: welcome back");
+	EXPECT_EQ(spans[0].text, L"GO");
+	EXPECT_EQ(spans[0].color, 0x7F6107);
+	EXPECT_EQ(spans[0].style, 0);
+}
+
+TEST(GenOnlineChatLine, TagsTheInGameScopeBeforeTheName)
+{
+	GenOnlineChatLineParts parts;
+	parts.scope = UnicodeString(L"All");
+	parts.scopeColor = GameMakeColor(255, 194, 15, 255);
+	parts.name = UnicodeString(L"Name");
+	parts.nameColor = GameMakeColor(0, 0, 255, 255);
+	parts.message = UnicodeString(L"gg");
+	const std::vector<Span> spans = ReadSpans(GenOnlineChatLine(parts));
+	EXPECT_EQ(PlainText(spans), L"[All] Name: gg");
+	EXPECT_EQ(spans[0].color, 0xFFC20F);
+	EXPECT_EQ(spans[1].color, 0x0000FF);
+}
+
+TEST(GenOnlineChatLine, StripsMarkersFromUserText)
 {
 	std::wstring injected = L"a";
+	injected += (wchar_t)SENTENCE_SPAN_STYLE;
+	injected += (wchar_t)(SENTENCE_SPAN_CHANNEL + SENTENCE_STYLE_BOX);
 	injected += (wchar_t)SENTENCE_SPAN_COLOR;
 	injected += (wchar_t)(SENTENCE_SPAN_CHANNEL + 255);
 	injected += (wchar_t)(SENTENCE_SPAN_CHANNEL);
 	injected += (wchar_t)(SENTENCE_SPAN_CHANNEL);
 	injected += (wchar_t)SENTENCE_SPAN_RESET;
 	injected += L"b";
-	const UnicodeString line = GenOnlineChatSpans(UnicodeString::TheEmptyString, 0, UnicodeString(injected.c_str()), 0, UnicodeString(injected.c_str()));
-	std::vector<int> colors;
-	std::wstring text;
-	ReadSpans(line, colors, text);
-	EXPECT_EQ(colors.size(), 2u);
+	GenOnlineChatLineParts parts;
+	parts.name = UnicodeString(injected.c_str());
+	parts.message = UnicodeString(injected.c_str());
+	const std::vector<Span> spans = ReadSpans(GenOnlineChatLine(parts));
+	EXPECT_EQ(PlainText(spans), L"ab: ab");
+	for (const Span &span : spans)
+	{
+		EXPECT_EQ(span.style & SENTENCE_STYLE_BOX, 0);
+	}
 }
 
-TEST(GenOnlineChatSpans, SkipsAColourMarkerWithoutChannels)
+TEST(GenOnlineChatLine, SkipsAMarkerWithoutChannels)
 {
 	const WideChar cut[] = { SENTENCE_SPAN_COLOR, SENTENCE_SPAN_CHANNEL, L'x', 0 };
 	EXPECT_EQ(Sentence_Span_Length(cut), 1);
 	const WideChar end[] = { SENTENCE_SPAN_COLOR, 0 };
 	EXPECT_EQ(Sentence_Span_Length(end), 1);
+	const WideChar style[] = { SENTENCE_SPAN_STYLE, L'x', 0 };
+	EXPECT_EQ(Sentence_Span_Length(style), 1);
 	const WideChar plain[] = { L'x', 0 };
 	EXPECT_EQ(Sentence_Span_Length(plain), 0);
-}
-
-TEST(GenOnlineInGameChatLine, TagsTheScopeBeforeTheName)
-{
-	const UnicodeString line = GenOnlineInGameChatLine(UnicodeString(L"All"), GameMakeColor(255, 194, 15, 255), UnicodeString(L"Name"), GameMakeColor(0, 0, 255, 255), UnicodeString(L"gg"));
-	std::vector<int> colors;
-	std::wstring text;
-	ReadSpans(line, colors, text);
-	EXPECT_EQ(text, L"[All] [Name] gg");
-	ASSERT_EQ(colors.size(), 3u);
-	EXPECT_EQ(colors[0], 0xFFC20F);
-	EXPECT_EQ(colors[1], 0x0000FF);
-	EXPECT_EQ(colors[2], -1);
-}
-
-TEST(GenOnlineInGameChatLine, LeavesOutAnEmptyScope)
-{
-	const UnicodeString line = GenOnlineInGameChatLine(UnicodeString::TheEmptyString, 0, UnicodeString(L"Name"), GameMakeColor(0, 0, 255, 255), UnicodeString(L"push left"));
-	std::vector<int> colors;
-	std::wstring text;
-	ReadSpans(line, colors, text);
-	EXPECT_EQ(text, L"[Name] push left");
-	EXPECT_EQ(colors.size(), 2u);
 }

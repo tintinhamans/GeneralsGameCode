@@ -774,8 +774,11 @@ UnicodeString GenOnlineSocialInterface::GetChatLineText(const GenOnlineRealtime:
 	}
 	GenOnlineAuthInterface* pAuth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 	const bool bOwn = pAuth != nullptr && pAuth->GetUserID() == line.message.author.id;
-	const std::wstring rest = (line.message.type == "action" ? L" " : L": ") + from_utf8(FilterInboundText(line.message.content, line.message.author.id));
-	return GenOnlineChatSpans(UnicodeString::TheEmptyString, 0, UnicodeString(from_utf8(line.message.author.name).c_str()), GameSpyColor[bOwn ? GSCOLOR_CHAT_SELF : GSCOLOR_CHAT_PRIVATE], UnicodeString(rest.c_str()));
+	GenOnlineChatLineParts parts;
+	GenOnlineRealtimeBridge::FillChatAuthor(parts, line.message.author, bOwn);
+	parts.action = line.message.type == "action";
+	parts.message = UnicodeString(from_utf8(FilterInboundText(line.message.content, line.message.author.id)).c_str());
+	return GenOnlineChatLine(parts);
 }
 
 // Every connect sends the snapshot, so each conversation loads its history again when it is viewed.

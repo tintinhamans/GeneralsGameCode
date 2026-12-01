@@ -29,6 +29,8 @@
 #include "GameNetwork/GenOnline/GenOnlineRegionPing.h"
 #include "GameNetwork/GenOnline/HTTP/HTTPManager.h"
 #include "GameClient/GenOnlineMenus.h"
+#include "GameClient/GenOnlineChatWrap.h"
+#include "Common/GOUIColors.h"
 
 #include <chrono>
 #include <format>
@@ -77,6 +79,22 @@ bool BadgeColor(const std::vector<std::string>& badges, int& color)
 std::string BadgeTag(const std::vector<std::string>& badges)
 {
 	return FirstBadgeTag(s_badges, badges);
+}
+
+void FillChatAuthor(GenOnlineChatLineParts& parts, const GenOnlineRealtime::Member& author, bool bOwn)
+{
+	parts.name = UnicodeString(from_utf8(author.name).c_str());
+	parts.dimColor = GOUIColor(GOUICOLOR_CHAT_TIME, GameMakeColor(106, 109, 150, 255));
+	parts.nameColor = bOwn ? GOUIColor(GOUICOLOR_CHAT_NAME_SELF, GameMakeColor(125, 134, 255, 255)) : GOUIColor(GOUICOLOR_CHAT_NAME, GameMakeColor(178, 183, 255, 255));
+	const std::string role = RoleTagText(BadgeTag(author.badges));
+	if (role.empty())
+	{
+		return;
+	}
+	int color = 0;
+	parts.role = UnicodeString(from_utf8(role).c_str());
+	parts.roleColor = BadgeColor(author.badges, color) ? color : GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255));
+	parts.nameColor = parts.roleColor;
 }
 
 bool HasClientFeature(const char* szFeature)

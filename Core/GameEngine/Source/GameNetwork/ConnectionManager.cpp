@@ -1886,19 +1886,22 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 		const Bool isMention = playerID != m_localSlot && ChatTextMentionsName(msg->getText().str(), m_localUser->GetName().str());
 		// GenOnline @feature arcticdolphin 01/12/2026 The name keeps the player colour and a line to everyone or to observers starts with a tag, while an allies line has none.
 		rgb.setFromInt(isMention ? DetermineMentionColor() : GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255)));
-		UnicodeString scope;
-		Color scopeColor = 0;
+		GenOnlineChatLineParts parts;
 		if (fromObserver)
 		{
-			scope = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatObservers", L"Observers");
-			scopeColor = GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255));
+			parts.scope = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatObservers", L"Observers");
+			parts.scopeColor = GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255));
 		}
 		else if (!IsAlliesOnlyChat(player, msg->getPlayerMask()))
 		{
-			scope = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatAll", L"All");
-			scopeColor = GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255));
+			parts.scope = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatAll", L"All");
+			parts.scopeColor = GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255));
 		}
-		const UnicodeString line = GenOnlineInGameChatLine(scope, scopeColor, name, player->getPlayerColor(), filteredText);
+		parts.name = name;
+		parts.nameColor = player->getPlayerColor();
+		parts.dimColor = GOUIColor(GOUICOLOR_CHAT_TIME, GameMakeColor(106, 109, 150, 255));
+		parts.message = filteredText;
+		const UnicodeString line = GenOnlineChatLine(parts);
 		TheInGameUI->messageColor(true, &rgb, UnicodeString(L"%ls"), line.str());
 		LocalApiLiveChatInGame((Int)playerID, name, msg->getText(), msg->getPlayerMask(), playerID == m_localSlot);
 #else

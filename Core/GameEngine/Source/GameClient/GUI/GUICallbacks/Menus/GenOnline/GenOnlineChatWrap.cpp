@@ -23,6 +23,12 @@ void appendSpanColor(UnicodeString &line, Color color)
 	line.concat((WideChar)(SENTENCE_SPAN_CHANNEL + b));
 }
 
+void appendSpanStyle(UnicodeString &line, Int style)
+{
+	line.concat((WideChar)SENTENCE_SPAN_STYLE);
+	line.concat((WideChar)(SENTENCE_SPAN_CHANNEL + style));
+}
+
 Bool isBreakChar(WideChar c)
 {
 	return c == L' ' || c == L'\t' || c == L'\n' || c == L'\r';
@@ -111,7 +117,7 @@ UnicodeString GenOnlineStripSpans(const UnicodeString &text)
 	for (Int i = 0; i < text.getLength(); ++i)
 	{
 		const WideChar c = text.getCharAt(i);
-		if (c != SENTENCE_SPAN_COLOR && c != SENTENCE_SPAN_RESET)
+		if (c < SENTENCE_SPAN_COLOR || c > SENTENCE_SPAN_CHANNEL + 0xFF)
 		{
 			result.concat(c);
 		}
@@ -119,31 +125,56 @@ UnicodeString GenOnlineStripSpans(const UnicodeString &text)
 	return result;
 }
 
-UnicodeString GenOnlineChatSpans(const UnicodeString &prefix, Color prefixColor, const UnicodeString &name, Color nameColor, const UnicodeString &rest)
+UnicodeString GenOnlineChatLine(const GenOnlineChatLineParts &parts)
 {
 	UnicodeString line;
-	if (!prefix.isEmpty())
+	if (!parts.time.isEmpty())
 	{
-		appendSpanColor(line, prefixColor);
-		line.concat(GenOnlineStripSpans(prefix));
+		appendSpanStyle(line, SENTENCE_STYLE_SMALL);
+		appendSpanColor(line, parts.dimColor);
+		line.concat(GenOnlineStripSpans(parts.time));
+		line.concat((WideChar)SENTENCE_SPAN_RESET);
+		line.concat(L' ');
 	}
-	appendSpanColor(line, nameColor);
-	line.concat(GenOnlineStripSpans(name));
+	if (!parts.scope.isEmpty())
+	{
+		appendSpanColor(line, parts.scopeColor);
+		line.concat(L'[');
+		line.concat(GenOnlineStripSpans(parts.scope));
+		line.concat(L"] ");
+		line.concat((WideChar)SENTENCE_SPAN_RESET);
+	}
+	if (!parts.role.isEmpty())
+	{
+		// The spaces inside the box give its outline room around the label.
+		appendSpanStyle(line, SENTENCE_STYLE_SMALL | SENTENCE_STYLE_BOX);
+		appendSpanColor(line, parts.roleColor);
+		line.concat(L' ');
+		line.concat(GenOnlineStripSpans(parts.role));
+		line.concat(L' ');
+		line.concat((WideChar)SENTENCE_SPAN_RESET);
+		line.concat(L' ');
+	}
+	if (!parts.clan.isEmpty())
+	{
+		UnsignedByte r, g, b, a;
+		GameGetColorComponents(parts.nameColor, &r, &g, &b, &a);
+		appendSpanColor(line, GameMakeColor(r / 2, g / 2, b / 2, a));
+		line.concat(GenOnlineStripSpans(parts.clan));
+		line.concat((WideChar)SENTENCE_SPAN_RESET);
+		line.concat(L' ');
+	}
+	appendSpanStyle(line, SENTENCE_STYLE_BOLD);
+	appendSpanColor(line, parts.nameColor);
+	line.concat(GenOnlineStripSpans(parts.name));
 	line.concat((WideChar)SENTENCE_SPAN_RESET);
-	line.concat(GenOnlineStripSpans(rest));
-	return line;
-}
-
-UnicodeString GenOnlineInGameChatLine(const UnicodeString &scope, Color scopeColor, const UnicodeString &name, Color nameColor, const UnicodeString &message)
-{
-	UnicodeString prefix;
-	if (!scope.isEmpty())
+	if (!parts.action)
 	{
-		prefix.format(L"[%ls] ", scope.str());
+		appendSpanColor(line, parts.dimColor);
+		line.concat(L':');
+		line.concat((WideChar)SENTENCE_SPAN_RESET);
 	}
-	UnicodeString nameText;
-	nameText.format(L"[%ls]", name.str());
-	UnicodeString rest(L" ");
-	rest.concat(message);
-	return GenOnlineChatSpans(prefix, scopeColor, nameText, nameColor, rest);
+	line.concat(L' ');
+	line.concat(GenOnlineStripSpans(parts.message));
+	return line;
 }
