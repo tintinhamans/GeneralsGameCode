@@ -424,6 +424,10 @@ CONTROL_TEXT_KINDS = ("PUSHBUTTON", "CHECKBOX", "RADIOBUTTON", "COMBOBOX", "ENTR
 KIT_TEXT = (255, 255, 255)
 KIT_HOVER_TEXT = (186, 255, 12)
 CONTROL_TEXT = ((ENABLED_TEXT_RE, KIT_TEXT), (DISABLED_TEXT_RE, KIT_DISABLED_TEXT), (HILITE_TEXT_RE, KIT_HOVER_TEXT))
+# tabs, the windows that draw the RadioButton art in every layout: a closed tab is dim, the open tab and the tab under the
+# mouse are white (the engine draws an open tab in its hilite colour)
+TAB_ART = "IMAGE: RadioButton"
+TAB_TEXT = ((ENABLED_TEXT_RE, KIT_DISABLED_TEXT), (DISABLED_TEXT_RE, KIT_DISABLED_TEXT), (HILITE_TEXT_RE, KIT_TEXT))
 
 # map preview windows: their first enabled border colour is the frame colour W3DDrawMapPreview draws
 MAP_PREVIEW_CALLBACK = "W3DDrawMapPreview"
@@ -1628,10 +1632,9 @@ def _near_white(rgb):
 def kit_colors(text, name):
     """Give a menu layout the kit colours where retail left white frames, editor default slots, colour drawn buttons
     and dim disabled text, and its controls the control text colours. A menu shown in a match only takes the control
-    text colours; in-game layouts are returned unchanged."""
+    text colours, and an in-game layout only the tab text colours."""
     full_pass = _uses_go_templates(name)
-    if not full_pass and not (name or "").replace("\\", "/").lower().startswith("window/menus/"):
-        return text
+    menu = full_pass or (name or "").replace("\\", "/").lower().startswith("window/menus/")
     edits = []
 
     def paint(m, fill=None, line=None):
@@ -1642,8 +1645,11 @@ def kit_colors(text, name):
     for win in parse_windows(text).walk():
         if win.block is None:
             continue
-        if win.kind in CONTROL_TEXT_KINDS:
-            for pattern, colour in CONTROL_TEXT:
+        tab = TAB_ART in text[win.block[0]:_own_end(win)]
+        if not menu and not tab:
+            continue
+        if win.kind in CONTROL_TEXT_KINDS or tab:
+            for pattern, colour in TAB_TEXT if tab else CONTROL_TEXT:
                 # typed text keeps its colour under the mouse and with focus
                 if win.kind == "ENTRYFIELD" and pattern is HILITE_TEXT_RE:
                     colour = KIT_TEXT
@@ -2372,8 +2378,8 @@ GENERALS_OPTIONS_CUTS = (
     (r"\n\s*- \{component: row_check, name: CheckDoubleClickAttackMove,[^}]*\}", ""),
     (r"\n\s*- \{component: row_label, name: CheckHeatEffectsLabel,[^}]*\}", ""),
     (r"\n\s*- \{component: row_check, name: CheckHeatEffects,[^}]*\}", ""),
-    # the Retaliation row is the only row of its section, so the whole section goes
-    (r"(?s)\n\s*- column:\n\s*items:\n\s*- \{component: section_title, name: SectionGameplay1\}.*?name: Retaliation,[^\n]*", ""),
+    (r"\n\s*- \{component: row_label, name: RetaliationLabel,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_check, name: Retaliation,[^}]*\}", ""),
 )
 
 

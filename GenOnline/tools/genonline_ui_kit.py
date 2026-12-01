@@ -50,7 +50,7 @@ EXTRUDE = 1        # retail pixels of padding around each piece (SCALE texels)
 SUPERSAMPLE = 2    # samples per texel and axis
 # edge line width in layout pixels, three-piece bars carry it as Border, so the engine keeps it fixed at any bar height
 LINE_LAYOUT = 1.5
-# the weight of the accent lines, the line under the open tab: heavier than the edge at every
+# the weight of the lines of the open tab: heavier than the edge at every
 # screen size (4 px beside 3 px at 1080p, 3 px beside 2 px at 768p)
 ACCENT_LINE = 2.0
 # images whose INI entry gets a Border: the engine draws that many edge rows and columns at a fixed weight,
@@ -60,7 +60,7 @@ BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "Combo
                    "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
-# the open tab carries the accent line as its Border, so it rounds to the same weight at every screen size
+# the open tab carries that weight as its Border, so it rounds to the same weight at every screen size
 ACCENT_BORDER_PREFIXES = ("RadioButtonHilighted", "RadioButtonPushed")
 BOX_LINE = (1.25 * 1.2, 1.45 * 1.2)  # slider blocks: 11x13 art drawn as squares, so the line differs per axis; small, so a thinner line
 
@@ -100,7 +100,7 @@ TRANSPARENT = (0.0, 0.0, 0.0, 0.0)
 EDGE = rgba("#626DFA")            # the one line every control carries at rest
 EDGE_OFF = rgba("#4E5073")        # that line on a disabled control
 FRAME = rgba("#2F37A8")           # windows, lists, panels, tab strips and tracks
-ACCENT = rgba("#BAFF0C")          # live: the text and icon of a control under the mouse, the line of the open tab
+ACCENT = rgba("#BAFF0C")          # live: the text and icon of a control under the mouse
 FILL = rgba("#070A18", 0.82)      # every control at rest, buttons and text fields alike
 FILL_OFF = rgba("#070A18", 0.55)
 HOVER_FILL = rgba("#2B34B8", 0.92)
@@ -132,15 +132,15 @@ FIELD = {
 }
 # the image name part of each text button state
 BUTTON_STATES = {"": "Enabled", "HiLite-": "Hilite", "Pushed-": "Pushed", "Disabled-": "Disabled"}
-# tabs and option rows (radio buttons): text, never a box. state -> (fill, line, line weight). Only the open tab has a
-# line, the accent, so tabs that do not touch still read as one row. Hover is a kit only state, the layouts point their
-# hover slots at it (genonline_wnd_layouts.py HILITE_IMAGES)
+# tabs and option rows (radio buttons): boxes. state -> (line, top line, fill, closed at the bottom). A closed tab sits
+# dark in the frame colour, the open tab has the control edge, a light top line, a lighter fill and no bottom line.
+# Hover is a kit only state, the layouts point their hover slots at it (genonline_wnd_layouts.py HILITE_IMAGES)
 TABS = {
-    "Enabled": (TRANSPARENT, TRANSPARENT, LINE_LAYOUT),
-    "Hover": (HOVER_FILL, HOVER_FILL, LINE_LAYOUT),
-    "Hilighted": (TRANSPARENT, ACCENT, ACCENT_LINE),
-    "Pushed": (TRANSPARENT, ACCENT, ACCENT_LINE),
-    "Disabled": (TRANSPARENT, TRANSPARENT, LINE_LAYOUT),
+    "Enabled": (FRAME, FRAME, FILL, True),
+    "Hover": (EDGE, EDGE, HOVER_FILL, True),
+    "Hilighted": (EDGE, LIGHT, FOCUS_FILL, False),
+    "Pushed": (EDGE, LIGHT, FOCUS_FILL, False),
+    "Disabled": (EDGE_OFF, EDGE_OFF, FILL_OFF, True),
 }
 # horizontal slider blocks: (edge line, fill)
 SLIDER_ON = (EDGE, EDGE)
@@ -293,9 +293,18 @@ def arrow_piece(w, h, up, state):
     return paint(w, h, sample)
 
 
-def tab_piece(w, h, fill, line, weight):
-    """A tab: no box, a fill and the strip line along its bottom."""
-    return paint(w, h, lambda x, y: line if y >= h - weight else fill)
+def tab_piece(w, h, side, line, top, fill, closed, weight):
+    """A tab: a box with its top line in its own colour. An open tab has no bottom line, so it reads as part of its page."""
+    left, right = ends(side)
+
+    def sample(x, y):
+        if y < weight:
+            return top
+        if (closed and y >= h - weight) or (left and x < weight) or (right and x >= w - weight):
+            return line
+        return fill
+
+    return paint(w, h, sample)
 
 
 def check_glyph(w, h):
@@ -530,10 +539,10 @@ def pieces():
         line, fill, _ = CONTROL[state]
         for side, width in (("Left", 45), ("Middle", 10), ("Right", 45)):
             out.append((f"Buttons-{prefix}{side}", width, 40, button_piece(width, 40, side.lower(), line, fill, LINE_LAYOUT)))
-    for state, (fill, line, weight) in TABS.items():
-        # a tab has no end caps, so its three pieces are the same narrow strip
+    for state, (line, top, fill, closed) in TABS.items():
         for side in ("Left", "Middle", "Right"):
-            out.append((f"RadioButton{state}{side}", 10, 24, tab_piece(10, 24, fill, line, weight)))
+            name = f"RadioButton{state}{side}"
+            out.append((name, 10, 24, tab_piece(10, 24, side.lower(), line, top, fill, closed, border_of(name))))
     for state, (line, fill) in FIELD.items():
         out.append((f"TextEntry{state}LeftEnd", 10, 22, button_piece(10, 22, "left", line, fill, LINE_LAYOUT)))
         out.append((f"TextEntry{state}RightEnd", 10, 22, button_piece(10, 22, "right", line, fill, LINE_LAYOUT)))
@@ -1583,7 +1592,7 @@ def ini_text(items, placements, height, texture_name=TEXTURE_NAME, atlas_width=A
 
 
 def border_of(name):
-    """The Border of a bordered image in layout pixels: the accent weight for the open tab, else the kit line."""
+    """The Border of a bordered image in layout pixels: the heavier weight for the open tab, else the kit line."""
     return ACCENT_LINE if name.startswith(ACCENT_BORDER_PREFIXES) else LINE_LAYOUT
 
 

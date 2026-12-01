@@ -471,7 +471,7 @@ static void chatFilterInit()
 
 // The Options menu pages. A control is looked up by its window name and every lookup tolerates a missing window, because the layouts of the two games differ.
 
-static const char *const optionTabs[] = { "Display", "Graphics", "Audio", "Controls", "Gameplay", "Interface", "Network" };
+static const char *const optionTabs[] = { "Gameplay", "Display", "Graphics", "Audio", "Interface", "Network" };
 static const Int optionTabCount = static_cast<Int>(sizeof(optionTabs) / sizeof(optionTabs[0]));
 
 static GameWindow *optionControl(const std::string &name)
@@ -527,33 +527,31 @@ struct OptionText
 // The text of every control the layout leaves empty, fetched as GUI:GenOnline<window> with the English text as the fallback.
 static const OptionText optionTexts[] =
 {
+	{ "ButtonTabGameplay", L"GAMEPLAY", nullptr, nullptr },
 	{ "ButtonTabDisplay", L"DISPLAY", nullptr, nullptr },
 	{ "ButtonTabGraphics", L"GRAPHICS", nullptr, nullptr },
 	{ "ButtonTabAudio", L"AUDIO", nullptr, nullptr },
-	{ "ButtonTabControls", L"CONTROLS", nullptr, nullptr },
-	{ "ButtonTabGameplay", L"GAMEPLAY", nullptr, nullptr },
 	{ "ButtonTabInterface", L"INTERFACE", nullptr, nullptr },
 	{ "ButtonTabNetwork", L"NETWORK", nullptr, nullptr },
 
+	{ "SectionGameplay1", L"Commands", nullptr, nullptr },
+	{ "SectionGameplay2", L"Observing", nullptr, nullptr },
+	{ "SectionGameplay3", L"Replays", nullptr, nullptr },
+	{ "SectionGameplay4", L"Scrolling", nullptr, nullptr },
+	{ "SectionGameplay5", L"Camera", nullptr, nullptr },
 	{ "SectionDisplay1", L"Screen", nullptr, nullptr },
-	{ "SectionDisplay2", L"Frame rate", nullptr, nullptr },
-	{ "SectionDisplay3", L"Mouse cursor capture", nullptr, nullptr },
-	{ "SectionDisplay4", L"Screenshots", nullptr, nullptr },
+	{ "SectionDisplay2", L"Screenshots", nullptr, nullptr },
+	{ "SectionDisplay3", L"Keep cursor in window", nullptr, nullptr },
 	{ "SectionGraphics1", L"Quality", nullptr, nullptr },
 	{ "SectionGraphics2", L"Lighting", nullptr, nullptr },
 	{ "SectionGraphics3", L"Shadows", nullptr, nullptr },
 	{ "SectionGraphics4", L"Detail", nullptr, nullptr },
 	{ "SectionAudio1", L"Volume", nullptr, nullptr },
-	{ "SectionControls1", L"Mouse", nullptr, nullptr },
-	{ "SectionControls2", L"Scrolling", nullptr, nullptr },
-	{ "SectionControls3", L"Camera", nullptr, nullptr },
-	{ "SectionGameplay1", L"Units", nullptr, nullptr },
-	{ "SectionGameplay2", L"Observing", nullptr, nullptr },
-	{ "SectionGameplay3", L"Replays", nullptr, nullptr },
-	{ "SectionInterface1", L"Text size", nullptr, nullptr },
+	{ "SectionInterface1", L"Menus", nullptr, nullptr },
 	{ "SectionInterface2", L"Chat", nullptr, nullptr },
-	{ "SectionInterface3", L"Observer notifications", nullptr, nullptr },
-	{ "SectionInterface4", L"Friend notifications", nullptr, nullptr },
+	{ "SectionInterface3", L"Friend notifications", nullptr, nullptr },
+	{ "SectionInterface4", L"In game readouts", nullptr, nullptr },
+	{ "SectionInterface5", L"Observer notifications", nullptr, nullptr },
 	{ "SectionNetwork1", L"Generals Online", nullptr, nullptr },
 	{ "SectionNetwork2", L"LAN", nullptr, nullptr },
 
@@ -577,10 +575,10 @@ static const OptionText optionTexts[] =
 	{ "CheckMoneyPerMinuteLabel", L"Money per minute", "CheckMoneyPerMinute", L"Shows the income per minute next to the money." },
 	{ "CheckArchiveReplaysLabel", L"Archive replays", "CheckArchiveReplays", L"Moves the replays of earlier sessions into an archive folder." },
 	{ "ComboBoxTextScaleLabel", L"Text scale", "ComboBoxTextScale", L"Scales the text of the menus. Automatic follows the screen resolution." },
-	{ "ComboBoxFontFpsLabel", L"Frame rate readout", "ComboBoxFontFps", L"The size of the frame rate in game. Off hides it." },
-	{ "ComboBoxFontLatencyLabel", L"Latency readout", "ComboBoxFontLatency", L"The size of the network latency in game. Off hides it." },
-	{ "ComboBoxFontSystemTimeLabel", L"System time readout", "ComboBoxFontSystemTime", L"The size of the clock in game. Off hides it." },
-	{ "ComboBoxFontGameTimeLabel", L"Game time readout", "ComboBoxFontGameTime", L"The size of the game time in game. Off hides it." },
+	{ "ComboBoxFontFpsLabel", L"Frame rate", "ComboBoxFontFps", L"The size of the frame rate in game. Off hides it." },
+	{ "ComboBoxFontLatencyLabel", L"Latency", "ComboBoxFontLatency", L"The size of the network latency in game. Off hides it." },
+	{ "ComboBoxFontSystemTimeLabel", L"System time", "ComboBoxFontSystemTime", L"The size of the clock in game. Off hides it." },
+	{ "ComboBoxFontGameTimeLabel", L"Game time", "ComboBoxFontGameTime", L"The size of the game time in game. Off hides it." },
 	{ "ComboBoxFontPlayerListLabel", L"Player list", "ComboBoxFontPlayerList", L"The size of the player list in game. Off hides it." },
 	{ "ComboBoxFontObserverStatsLabel", L"Observer statistics", "ComboBoxFontObserverStats", L"The size of the player statistics while observing. Off hides them." },
 	{ "ComboBoxFontObserverNotesLabel", L"Observer notifications", "ComboBoxFontObserverNotes", L"The size of the notifications while observing. Off hides them." },

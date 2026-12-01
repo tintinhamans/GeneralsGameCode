@@ -88,8 +88,8 @@ static void drawRadioButtonText( GameWindow *window, WinInstanceData *instData )
 		dropColor = window->winGetDisabledTextBorderColor();
 	}
 #if defined(GENONLINE)
-	// GenOnline @tweak arcticdolphin 27/11/2026 A chosen radio button keeps its text colour under the mouse, like an open tab.
-	else if( BitIsSet( instData->getState(), WIN_STATE_HILITED ) && BitIsSet( instData->getState(), WIN_STATE_SELECTED ) == FALSE )
+	// GenOnline @tweak arcticdolphin 01/12/2026 A chosen radio button draws its text in the hilite colour, so it stands out like an open tab.
+	else if( BitIsSet( instData->getState(), WIN_STATE_HILITED ) || BitIsSet( instData->getState(), WIN_STATE_SELECTED ) )
 #else
 	else if( BitIsSet( instData->getState(), WIN_STATE_HILITED ) )
 #endif
