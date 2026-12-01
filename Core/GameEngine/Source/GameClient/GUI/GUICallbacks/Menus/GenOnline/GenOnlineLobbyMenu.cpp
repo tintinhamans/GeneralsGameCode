@@ -646,6 +646,11 @@ static void drawGameListCards(GameWindow *window, WinInstanceData *instData)
 			{
 				continue;
 			}
+			// A message row such as "No lobbies were found" carries the row data -1 and draws as plain text without a card.
+			if ((intptr_t)GadgetListBoxGetItemData(window, i, 0) == -1)
+			{
+				continue;
+			}
 			const Int left = x + 2 * inset;
 			const Int right = x + width - 2 * inset;
 			TheWindowManager->winFillRect(fill, 1.0f, left, rowTop + inset, right, rowTop + rowHeight - inset);

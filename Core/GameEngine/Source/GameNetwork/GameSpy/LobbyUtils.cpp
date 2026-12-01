@@ -1826,7 +1826,7 @@ void RefreshGameListBox( GameWindow *win, Bool showMap )
 
 			if (numResults == 0)
 			{
-				GadgetListBoxAddEntryText(win, UnicodeString(L"No lobbies were found"), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
+				GadgetListBoxSetItemData(win, (void *)(intptr_t)-1, GadgetListBoxAddEntryText(win, UnicodeString(L"No lobbies were found"), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1));
 				GadgetListBoxSetSelected(win, -1);
 
 			}
@@ -1859,7 +1859,7 @@ void RefreshGameListBox( GameWindow *win, Bool showMap )
 					vecLobbies = filtered;
 					if (vecLobbies.empty())
 					{
-						GadgetListBoxAddEntryText(win, UnicodeString(L"No lobbies currently match this filter"), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
+						GadgetListBoxSetItemData(win, (void *)(intptr_t)-1, GadgetListBoxAddEntryText(win, UnicodeString(L"No lobbies currently match this filter"), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1));
 						GadgetListBoxSetSelected(win, -1);
 						clearBuddyGames();
 						return;
@@ -1879,7 +1879,7 @@ void RefreshGameListBox( GameWindow *win, Bool showMap )
 					vecLobbies = matching;
 					if (vecLobbies.empty())
 					{
-						GadgetListBoxAddEntryText(win, UnicodeString(L"No lobbies match your search"), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
+						GadgetListBoxSetItemData(win, (void *)(intptr_t)-1, GadgetListBoxAddEntryText(win, UnicodeString(L"No lobbies match your search"), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1));
 						GadgetListBoxSetSelected(win, -1);
 						clearBuddyGames();
 						return;
