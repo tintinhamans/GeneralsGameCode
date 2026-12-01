@@ -43,6 +43,7 @@
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameNetwork/GenOnline/GenOnlineMatchUploads.h"
+#include "GameClient/GenOnlineCameraMenu.h"
 #include <steam/isteamnetworkingsockets.h>
 
 static bool g_bTearDownGenOnlineRequested = false;
@@ -269,6 +270,8 @@ void GenOnlineGameHooks::onEngineUpdate()
 	ServiceConnection::PumpMainThreadTasks();
 
 	GenOnlinePluginHost::Tick();
+
+	GenOnlineCameraMenuUpdate();
 
 	if (GenOnlineServicesManager::GetInstance() != nullptr)
 	{

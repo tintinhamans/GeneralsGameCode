@@ -154,6 +154,7 @@ CORE_LAYOUTS = {
     "GenOnlineRCNonBuddiesMenu.wnd",
     "GenOnlineRCNoProfileMenu.wnd",
     "GenOnlineBuddyOverlay.wnd",
+    "GenOnlineCameraMenu.wnd",
     "GOShellQuitMessageBox.wnd",
 }
 # The GenOnline layouts the Generals build makes from the Generals retail layouts, because their retail layouts differ.

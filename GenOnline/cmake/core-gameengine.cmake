@@ -24,6 +24,7 @@ list(APPEND GAMEENGINE_SRC
     Include/Common/LocalApiReaders.h
     Include/Common/LocalApiQuery.h
     Include/Common/StatsUploader.h
+    Include/GameClient/GenOnlineCameraMenu.h
     Include/GameClient/GenOnlineChatWrap.h
     Include/GameClient/GenOnlineContextMenu.h
     Include/GameClient/GenOnlineUIKit.h
@@ -72,6 +73,7 @@ list(APPEND GAMEENGINE_SRC
     Source/GameClient/GUI/ChatCompletionSets.cpp
     Source/GameClient/GUI/ChatMentions.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineBuddyOverlay.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineCameraMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineChatWrap.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineCommunicator.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineGameSetupMenu.cpp

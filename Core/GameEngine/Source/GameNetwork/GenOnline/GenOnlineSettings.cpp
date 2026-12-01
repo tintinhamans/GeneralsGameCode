@@ -137,6 +137,9 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_CAMERA "." SETTINGS_KEY_CAMERA_ZOOM_FACTOR, ValueType::Number },
 		{ SETTINGS_KEY_DISPLAY, ValueType::Object },
 		{ SETTINGS_KEY_DISPLAY "." SETTINGS_KEY_DISPLAY_WINDOWED, ValueType::Boolean },
+		{ SETTINGS_KEY_CAMERA "." GENONLINE_CAMERA_DEFAULT_HEIGHT_KEY, ValueType::Number },
+		{ SETTINGS_KEY_CAMERA "." GENONLINE_CAMERA_DEFAULT_PITCH_KEY, ValueType::Number },
+		{ SETTINGS_KEY_CAMERA "." GENONLINE_CAMERA_DEFAULT_ANGLE_KEY, ValueType::Number },
 		{ SETTINGS_KEY_MEDIA, ValueType::Object },
 		{ SETTINGS_KEY_MEDIA "." SETTINGS_KEY_MEDIA_LEGACY, ValueType::Boolean },
 		{ SETTINGS_KEY_OBSERVER, ValueType::Object },
@@ -288,6 +291,8 @@ void GenOnlineSettings::Load(void)
 				{
 					m_Camera_ZoomFactor = GenOnlineClientOptions::ClampCameraFactor(cameraSettings[SETTINGS_KEY_CAMERA_ZOOM_FACTOR].get<double>());
 				}
+
+				m_Camera_DefaultView = GenOnlineClientOptions::ReadCameraDefaultView(cameraSettings);
 			}
 
 			if (jsonSettings.contains(SETTINGS_KEY_MEDIA))
@@ -674,6 +679,17 @@ void GenOnlineSettings::Social_SetPresenceStatus(const std::string& status)
 	Save();
 }
 
+void GenOnlineSettings::Camera_SetDefaultView(float height, float pitchDegrees, float angleDegrees)
+{
+	const nlohmann::json camera = {
+		{GENONLINE_CAMERA_DEFAULT_HEIGHT_KEY, height},
+		{GENONLINE_CAMERA_DEFAULT_PITCH_KEY, pitchDegrees},
+		{GENONLINE_CAMERA_DEFAULT_ANGLE_KEY, angleDegrees},
+	};
+	m_Camera_DefaultView = GenOnlineClientOptions::ReadCameraDefaultView(camera);
+	Save();
+}
+
 void GenOnlineSettings::Observer_SetStatsFontSize(int fontSize)
 {
 	const int clamped = GenOnlineClientOptions::ClampObserverFontSize(fontSize);
@@ -866,6 +882,12 @@ bool GenOnlineSettings::Save()
 	if (m_Display_HasWindowed)
 	{
 		root[SETTINGS_KEY_DISPLAY] = { {SETTINGS_KEY_DISPLAY_WINDOWED, m_Display_Windowed} };
+	}
+	if (m_Camera_DefaultView.saved)
+	{
+		root[SETTINGS_KEY_CAMERA][GENONLINE_CAMERA_DEFAULT_HEIGHT_KEY] = m_Camera_DefaultView.height;
+		root[SETTINGS_KEY_CAMERA][GENONLINE_CAMERA_DEFAULT_PITCH_KEY] = m_Camera_DefaultView.pitch;
+		root[SETTINGS_KEY_CAMERA][GENONLINE_CAMERA_DEFAULT_ANGLE_KEY] = m_Camera_DefaultView.angle;
 	}
 	GenOnlineClientFile::RemoveOverlayKeys(root, nlohmann::json::parse(m_OverlayKeysJSON));
 	

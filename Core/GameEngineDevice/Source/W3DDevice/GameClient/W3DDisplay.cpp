@@ -46,6 +46,7 @@ static void drawFramerateBar();
 #include "Common/FramePacer.h"
 #if defined(GENONLINE)
 #include "Common/AdaptiveQuality.h"
+#include "GameClient/GenOnlineCameraMenu.h"
 #endif
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
@@ -2281,6 +2282,10 @@ AGAIN:
 				drawViews();
 
 				// draw the user interface
+#if defined(GENONLINE)
+				// GenOnline @feature arcticdolphin 01/12/2026 The camera menu can hide the whole interface for clean screenshots and recordings.
+				if (!GenOnlineCameraMenuIsInterfaceHidden())
+#endif
 				TheInGameUI->DRAW();
 
 				TheGameClient->DRAW();

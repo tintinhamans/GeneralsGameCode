@@ -18,6 +18,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/GameNetwork/GenOnline/GenOnlineClientFileOverlayTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineTestProfile.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlinePresenceTest.cpp
+    GameEngine/GameNetwork/GenOnline/GenOnlineCameraDefaultViewTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineModerationKickTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineChatMuteTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineMatchReportTest.cpp

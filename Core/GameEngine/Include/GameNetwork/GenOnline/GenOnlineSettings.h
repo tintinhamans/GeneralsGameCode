@@ -52,6 +52,9 @@ public:
 	void Display_SetWindowed(bool windowed) { m_Display_HasWindowed = true; m_Display_Windowed = windowed; }
 	// TRUE when -win or -fullscreen is on the command line, which wins over display.windowed.
 	static bool Display_CommandLineChoosesMode();
+	// The view a match starts with, saved by the camera menu.
+	const GenOnlineClientOptions::CameraDefaultView& Camera_GetDefaultView() const { return m_Camera_DefaultView; }
+	void Camera_SetDefaultView(float height, float pitchDegrees, float angleDegrees);
 
 	// TRUE for Miles audio with Bink movies instead of OpenAL with FFmpeg movies, in builds that have both.
 	bool Media_UseLegacy() const { return m_Media_Legacy; }
@@ -162,6 +165,7 @@ private:
 	int m_Camera_RotateFactor = GenOnlineClientOptions::CameraFactorDefault;
 	int m_Camera_PitchFactor = GenOnlineClientOptions::CameraFactorDefault;
 	int m_Camera_ZoomFactor = GenOnlineClientOptions::CameraFactorDefault;
+	GenOnlineClientOptions::CameraDefaultView m_Camera_DefaultView;
 
 	bool m_Media_Legacy = GenOnlineClientOptions::LegacyMediaDefault;
 
