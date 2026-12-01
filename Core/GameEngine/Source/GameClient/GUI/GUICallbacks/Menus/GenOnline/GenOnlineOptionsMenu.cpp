@@ -22,28 +22,41 @@
 
 #include "GameClient/GenOnlineMenus.h"
 
+#include "Common/FramePacer.h"
+#include "Common/FrameRateLimit.h"
+#include "Common/GameAudio.h"
+#include "Common/AudioSettings.h"
+#include "Common/GameLOD.h"
+#include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
+#include "Common/OptionPreferences.h"
+#include "GameClient/Display.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetCheckBox.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GadgetComboBox.h"
 #include "GameClient/GadgetPushButton.h"
+#include "GameClient/GadgetSlider.h"
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/InGameUI.h"
+#include "GameClient/LookAtXlat.h"
 #include "GameClient/MessageBox.h"
 #include "GameClient/Mouse.h"
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
+#include "GameNetwork/GenOnline/GenOnlineOptionValues.h"
 #include "GameNetwork/GenOnline/ServiceConnectionPolicy.h"
 #include "GameNetwork/GenOnline/ProxyLogin.h"
+#include <algorithm>
+#include <cmath>
+#include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 struct NetworkControls
 {
-	GameWindow *tabOnline = nullptr;
-	GameWindow *tabLan = nullptr;
-	GameWindow *panelOnline = nullptr;
-	GameWindow *panelLan = nullptr;
 	GameWindow *proxyModeLabel = nullptr;
 	GameWindow *proxyMode = nullptr;
 	GameWindow *proxyAddressLabel = nullptr;
@@ -63,10 +76,6 @@ static GameWindow *networkControl(const char *name)
 static NetworkControls getNetworkControls()
 {
 	NetworkControls c;
-	c.tabOnline = networkControl("OptionsMenu.wnd:ButtonTabOnline");
-	c.tabLan = networkControl("OptionsMenu.wnd:ButtonTabLan");
-	c.panelOnline = networkControl("OptionsMenu.wnd:PanelOnline");
-	c.panelLan = networkControl("OptionsMenu.wnd:PanelLan");
 	c.proxyModeLabel = networkControl("OptionsMenu.wnd:StaticTextProxyMode");
 	c.proxyMode = networkControl("OptionsMenu.wnd:ComboBoxProxyMode");
 	c.proxyAddressLabel = networkControl("OptionsMenu.wnd:StaticTextProxyAddress");
@@ -120,7 +129,7 @@ static void networkSetTooltip(GameWindow *window, const wchar_t *text)
 	}
 }
 
-static void networkFillCombo(GameWindow *combo, std::initializer_list<const wchar_t *> entries, Int selected)
+static void networkFillCombo(GameWindow *combo, const std::vector<std::wstring> &entries, Int selected)
 {
 	if (combo == nullptr)
 	{
@@ -128,32 +137,16 @@ static void networkFillCombo(GameWindow *combo, std::initializer_list<const wcha
 	}
 	const Color white = GameMakeColor(255, 255, 255, 255);
 	GadgetComboBoxReset(combo);
-	for (const wchar_t *entry : entries)
+	for (const std::wstring &entry : entries)
 	{
-		GadgetComboBoxAddEntry(combo, UnicodeString(entry), white);
+		GadgetComboBoxAddEntry(combo, UnicodeString(entry.c_str()), white);
 	}
 	GadgetComboBoxSetSelectedPos(combo, selected);
 }
 
-static void networkShowTab(bool online)
+static void networkFillCombo(GameWindow *combo, std::initializer_list<const wchar_t *> entries, Int selected)
 {
-	const NetworkControls c = getNetworkControls();
-	if (c.panelOnline != nullptr)
-	{
-		c.panelOnline->winHide(!online);
-	}
-	if (c.panelLan != nullptr)
-	{
-		c.panelLan->winHide(online);
-	}
-	if (c.tabOnline != nullptr)
-	{
-		GadgetCheckLikeButtonSetVisualCheck(c.tabOnline, online);
-	}
-	if (c.tabLan != nullptr)
-	{
-		GadgetCheckLikeButtonSetVisualCheck(c.tabLan, !online);
-	}
+	networkFillCombo(combo, std::vector<std::wstring>(entries.begin(), entries.end()), selected);
 }
 
 // The address entries show what the choice resolves to while they cannot be edited, what was typed for Custom is kept meanwhile.
@@ -281,16 +274,6 @@ static void networkInit()
 	networkTestPassed = false;
 	networkDiscard = false;
 	const NetworkControls c = getNetworkControls();
-	if (c.tabOnline != nullptr)
-	{
-		GadgetButtonSetText(c.tabOnline, UnicodeString(L"Online"));
-		c.tabOnline->winSetTooltip(UnicodeString(L"Settings for playing on Generals Online."));
-	}
-	if (c.tabLan != nullptr)
-	{
-		GadgetButtonSetText(c.tabLan, UnicodeString(L"LAN"));
-		c.tabLan->winSetTooltip(UnicodeString(L"Settings for LAN games."));
-	}
 	networkSetText(c.proxyModeLabel, L"Proxy");
 	networkSetText(c.proxyAddressLabel, L"Proxy address");
 	networkSetText(c.serverLabel, L"Server");
@@ -304,7 +287,6 @@ static void networkInit()
 	networkStartSystemLookup();
 	networkPollLater();
 	networkShow(GenOnlineServicesManager::Settings.Network_GetConnectionSettings());
-	networkShowTab(true);
 }
 
 // The connection settings cannot change while a session is open or in a game
@@ -487,14 +469,682 @@ static void chatFilterInit()
 		L"Hides words in text other players write. Extreme only hides slurs, Standard adds sexual words and insults, Strict adds all swearing. Your own text is never filtered."));
 }
 
-void GenOnlineOptionsMenuInit( Bool locked )
+// The Options menu pages. A control is looked up by its window name and every lookup tolerates a missing window, because the layouts of the two games differ.
+
+static const char *const optionTabs[] = { "Display", "Graphics", "Audio", "Controls", "Gameplay", "Interface", "Network" };
+static const Int optionTabCount = static_cast<Int>(sizeof(optionTabs) / sizeof(optionTabs[0]));
+
+static GameWindow *optionControl(const std::string &name)
 {
+	return networkControl(("OptionsMenu.wnd:" + name).c_str());
+}
+
+// Setting a control from code sends the same message as a click, so the changes made by the menu itself are not taken for a player choice.
+static Bool optionUpdating = FALSE;
+
+struct OptionUpdateScope
+{
+	OptionUpdateScope() : previous(optionUpdating) { optionUpdating = TRUE; }
+	~OptionUpdateScope() { optionUpdating = previous; }
+	Bool previous;
+};
+
+static void optionShowTab(Int shown)
+{
+	for (Int i = 0; i < optionTabCount; ++i)
+	{
+		if (GameWindow *page = optionControl(std::string("Page") + optionTabs[i]))
+		{
+			page->winHide(i != shown);
+		}
+		if (GameWindow *tab = optionControl(std::string("ButtonTab") + optionTabs[i]))
+		{
+			GadgetCheckLikeButtonSetVisualCheck(tab, i == shown);
+		}
+	}
+}
+
+static Int optionTabOf(GameWindow *control)
+{
+	for (Int i = 0; i < optionTabCount; ++i)
+	{
+		if (isNetworkControl(control, (std::string("OptionsMenu.wnd:ButtonTab") + optionTabs[i]).c_str()))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+struct OptionText
+{
+	const char *window;
+	const wchar_t *text;
+	const char *tooltipTarget;
+	const wchar_t *tooltip;
+};
+
+// The text of every control the layout leaves empty, fetched as GUI:GenOnline<window> with the English text as the fallback.
+static const OptionText optionTexts[] =
+{
+	{ "ButtonTabDisplay", L"DISPLAY", nullptr, nullptr },
+	{ "ButtonTabGraphics", L"GRAPHICS", nullptr, nullptr },
+	{ "ButtonTabAudio", L"AUDIO", nullptr, nullptr },
+	{ "ButtonTabControls", L"CONTROLS", nullptr, nullptr },
+	{ "ButtonTabGameplay", L"GAMEPLAY", nullptr, nullptr },
+	{ "ButtonTabInterface", L"INTERFACE", nullptr, nullptr },
+	{ "ButtonTabNetwork", L"NETWORK", nullptr, nullptr },
+
+	{ "SectionDisplay1", L"Screen", nullptr, nullptr },
+	{ "SectionDisplay2", L"Frame rate", nullptr, nullptr },
+	{ "SectionDisplay3", L"Mouse cursor capture", nullptr, nullptr },
+	{ "SectionDisplay4", L"Screenshots", nullptr, nullptr },
+	{ "SectionGraphics1", L"Quality", nullptr, nullptr },
+	{ "SectionGraphics2", L"Lighting", nullptr, nullptr },
+	{ "SectionGraphics3", L"Shadows", nullptr, nullptr },
+	{ "SectionGraphics4", L"Detail", nullptr, nullptr },
+	{ "SectionAudio1", L"Volume", nullptr, nullptr },
+	{ "SectionControls1", L"Mouse", nullptr, nullptr },
+	{ "SectionControls2", L"Scrolling", nullptr, nullptr },
+	{ "SectionControls3", L"Camera", nullptr, nullptr },
+	{ "SectionGameplay1", L"Units", nullptr, nullptr },
+	{ "SectionGameplay2", L"Observing", nullptr, nullptr },
+	{ "SectionGameplay3", L"Replays", nullptr, nullptr },
+	{ "SectionInterface1", L"Text size", nullptr, nullptr },
+	{ "SectionInterface2", L"Chat", nullptr, nullptr },
+	{ "SectionInterface3", L"Observer notifications", nullptr, nullptr },
+	{ "SectionInterface4", L"Friend notifications", nullptr, nullptr },
+	{ "SectionNetwork1", L"Generals Online", nullptr, nullptr },
+	{ "SectionNetwork2", L"LAN", nullptr, nullptr },
+
+	{ "ComboBoxDisplayModeLabel", L"Display mode", "ComboBoxDisplayMode", L"Fullscreen or windowed. Applies at the next start. -win or -fullscreen on the command line wins." },
+	{ "SliderTransitionSpeedLabel", L"Menu animation speed", "SliderTransitionSpeed", L"How fast menu windows slide in and out." },
+	{ "ComboBoxFpsLimitLabel", L"Frame rate limit", "ComboBoxFpsLimit", L"The most frames the game draws per second." },
+	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
+	{ "CheckCursorFullscreenGameLabel", L"Fullscreen, in game", "CheckCursorFullscreenGame", L"Keeps the mouse cursor inside the game window." },
+	{ "CheckCursorFullscreenMenuLabel", L"Fullscreen, in menus", "CheckCursorFullscreenMenu", L"Keeps the mouse cursor inside the game window." },
+	{ "CheckCursorWindowedGameLabel", L"Windowed, in game", "CheckCursorWindowedGame", L"Keeps the mouse cursor inside the game window." },
+	{ "CheckCursorWindowedMenuLabel", L"Windowed, in menus", "CheckCursorWindowedMenu", L"Keeps the mouse cursor inside the game window." },
+	{ "ComboBoxJpegQualityLabel", L"JPEG quality", "ComboBoxJpegQuality", L"The quality of screenshots saved as JPEG." },
+	{ "SliderMoneyVolumeLabel", L"Money volume", "SliderMoneyVolume", L"The volume of the sound that plays while money is spent or earned." },
+	{ "CheckRightMouseScrollLabel", L"Right mouse scrolling", "CheckRightMouseScroll", L"Scrolls the view with the right mouse button when the alternate mouse mode is on." },
+	{ "CheckEdgeScrollFullscreenLabel", L"Edge scrolling, fullscreen", "CheckEdgeScrollFullscreen", L"Scrolls the view when the cursor touches the screen edge." },
+	{ "CheckEdgeScrollWindowedLabel", L"Edge scrolling, windowed", "CheckEdgeScrollWindowed", L"Scrolls the view when the cursor touches the window edge." },
+	{ "SliderCameraRotateLabel", L"Camera rotation speed", "SliderCameraRotate", L"How fast the keyboard rotates the camera." },
+	{ "SliderCameraPitchLabel", L"Camera pitch speed", "SliderCameraPitch", L"How fast the keyboard tilts the camera." },
+	{ "SliderCameraZoomLabel", L"Camera zoom speed", "SliderCameraZoom", L"How fast the keyboard and the mouse wheel zoom the camera." },
+	{ "CheckPlayerObserverLabel", L"Player observer", "CheckPlayerObserver", L"Lets a player switch to observing the other players during a game." },
+	{ "CheckMoneyPerMinuteLabel", L"Money per minute", "CheckMoneyPerMinute", L"Shows the income per minute next to the money." },
+	{ "CheckArchiveReplaysLabel", L"Archive replays", "CheckArchiveReplays", L"Moves the replays of earlier sessions into an archive folder." },
+	{ "ComboBoxTextScaleLabel", L"Text scale", "ComboBoxTextScale", L"Scales the text of the menus. Automatic follows the screen resolution." },
+	{ "ComboBoxFontFpsLabel", L"Frame rate readout", "ComboBoxFontFps", L"The size of the frame rate in game. Off hides it." },
+	{ "ComboBoxFontLatencyLabel", L"Latency readout", "ComboBoxFontLatency", L"The size of the network latency in game. Off hides it." },
+	{ "ComboBoxFontSystemTimeLabel", L"System time readout", "ComboBoxFontSystemTime", L"The size of the clock in game. Off hides it." },
+	{ "ComboBoxFontGameTimeLabel", L"Game time readout", "ComboBoxFontGameTime", L"The size of the game time in game. Off hides it." },
+	{ "ComboBoxFontPlayerListLabel", L"Player list", "ComboBoxFontPlayerList", L"The size of the player list in game. Off hides it." },
+	{ "ComboBoxFontObserverStatsLabel", L"Observer statistics", "ComboBoxFontObserverStats", L"The size of the player statistics while observing. Off hides them." },
+	{ "ComboBoxFontObserverNotesLabel", L"Observer notifications", "ComboBoxFontObserverNotes", L"The size of the notifications while observing. Off hides them." },
+	{ "ComboBoxChatFadeLabel", L"Chat fade time", "ComboBoxChatFade", L"How long a chat line stays on the screen in game before it fades out." },
+	{ "CheckObserverPowerUsedLabel", L"Special power used", "CheckObserverPowerUsed", L"Notifies when a player uses a special power." },
+	{ "CheckObserverPowerBoughtLabel", L"Special power bought", "CheckObserverPowerBought", L"Notifies when a player buys a special power." },
+	{ "CheckObserverMilestoneLabel", L"Milestones", "CheckObserverMilestone", L"Notifies when a player reaches a milestone." },
+	{ "FriendMenusHead", L"In menus", nullptr, nullptr },
+	{ "FriendGameHead", L"In game", nullptr, nullptr },
+	{ "FriendOnlineLabel", L"Friend comes online", nullptr, nullptr },
+	{ "FriendOfflineLabel", L"Friend goes offline", nullptr, nullptr },
+	{ "RequestAcceptedLabel", L"Request accepted", nullptr, nullptr },
+	{ "RequestReceivedLabel", L"Request received", nullptr, nullptr },
+};
+
+static void optionTextsInit()
+{
+	for (const OptionText &entry : optionTexts)
+	{
+		GameWindow *window = optionControl(entry.window);
+		if (window == nullptr)
+		{
+			continue;
+		}
+		const std::string key = std::string("GUI:GenOnline") + entry.window;
+		const UnicodeString text = TheGameText->FETCH_OR_SUBSTITUTE(key.c_str(), entry.text);
+		if (std::string(entry.window).compare(0, 9, "ButtonTab") == 0)
+		{
+			GadgetButtonSetText(window, text);
+		}
+		else
+		{
+			GadgetStaticTextSetText(window, text);
+		}
+		if (entry.tooltip != nullptr)
+		{
+			if (GameWindow *target = optionControl(entry.tooltipTarget))
+			{
+				target->winSetTooltip(TheGameText->FETCH_OR_SUBSTITUTE((key + "Tooltip").c_str(), entry.tooltip));
+			}
+		}
+	}
+}
+
+// The combo boxes that list numbers keep their list, so a position maps back to the value.
+static std::map<std::string, std::vector<int>> optionLists;
+
+static std::wstring optionNumber(int value)
+{
+	return std::to_wstring(value);
+}
+
+static std::wstring optionSize(int value)
+{
+	return value <= 0 ? std::wstring(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineOff", L"Off").str()) : optionNumber(value);
+}
+
+static std::wstring optionPercent(int value)
+{
+	return value == GenOnlineOptionValues::TextScaleAutomatic ? std::wstring(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineAutomatic", L"Automatic").str()) : optionNumber(value) + L"%";
+}
+
+static std::wstring optionSeconds(int value)
+{
+	return optionNumber(value) + L" s";
+}
+
+static std::wstring optionFps(int value)
+{
+	return value >= static_cast<int>(RenderFpsPreset::UncappedFpsValue) ? std::wstring(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineUnlimited", L"Unlimited").str()) : optionNumber(value) + L" FPS";
+}
+
+static std::vector<int> optionFpsValues()
+{
+	std::vector<int> values;
+	UnsignedInt fps = RenderFpsPreset::getPrevFpsValue(0);
+	values.push_back(static_cast<int>(fps));
+	while (fps != RenderFpsPreset::UncappedFpsValue)
+	{
+		fps = RenderFpsPreset::getNextFpsValue(fps);
+		values.push_back(static_cast<int>(fps));
+	}
+	return values;
+}
+
+static void optionFillValues(const char *name, const std::vector<int> &base, int saved, std::wstring (*format)(int))
+{
+	GameWindow *combo = optionControl(name);
+	if (combo == nullptr)
+	{
+		return;
+	}
+	const std::vector<int> values = GenOnlineOptionValues::WithSaved(base, saved);
+	std::vector<std::wstring> entries;
+	for (int value : values)
+	{
+		entries.push_back(format(value));
+	}
+	networkFillCombo(combo, entries, GenOnlineOptionValues::IndexOf(values, saved));
+	optionLists[name] = values;
+}
+
+static int optionComboValue(const char *name, int fallback)
+{
+	const auto list = optionLists.find(name);
+	GameWindow *combo = optionControl(name);
+	if (combo == nullptr || list == optionLists.end())
+	{
+		return fallback;
+	}
+	Int selected = -1;
+	GadgetComboBoxGetSelectedPos(combo, &selected);
+	return GenOnlineOptionValues::ValueAt(list->second, selected, fallback);
+}
+
+static void optionSelectValue(const char *name, int value)
+{
+	const auto list = optionLists.find(name);
+	GameWindow *combo = optionControl(name);
+	if (combo != nullptr && list != optionLists.end())
+	{
+		GadgetComboBoxSetSelectedPos(combo, GenOnlineOptionValues::IndexOf(list->second, value));
+	}
+}
+
+static void optionCheck(const std::string &name, Bool checked)
+{
+	if (GameWindow *check = optionControl(name))
+	{
+		GadgetCheckBoxSetChecked(check, checked);
+	}
+}
+
+static Bool optionChecked(const std::string &name, Bool fallback)
+{
+	GameWindow *check = optionControl(name);
+	return check != nullptr ? GadgetCheckBoxIsChecked(check) : fallback;
+}
+
+// A slider shows a value clamped to its range. The value from the file is kept unless the player moves the slider.
+struct OptionSlider
+{
+	const char *window;
+	Int shownPosition;
+	Int savedValue;
+};
+
+static OptionSlider optionSliders[] =
+{
+	{ "SliderTransitionSpeed", 0, 0 },
+	{ "SliderMoneyVolume", 0, 0 },
+	{ "SliderCameraRotate", 0, 0 },
+	{ "SliderCameraPitch", 0, 0 },
+	{ "SliderCameraZoom", 0, 0 },
+};
+
+static OptionSlider &optionSlider(const char *name)
+{
+	for (OptionSlider &slider : optionSliders)
+	{
+		if (std::string(slider.window) == name)
+		{
+			return slider;
+		}
+	}
+	return optionSliders[0];
+}
+
+static void optionSliderShow(const char *name, Int value, Int minimum, Int maximum)
+{
+	GameWindow *slider = optionControl(name);
+	if (slider == nullptr)
+	{
+		return;
+	}
+	OptionSlider &memo = optionSlider(name);
+	TheWindowManager->winSendSystemMsg(slider, GSM_SET_MIN_MAX, minimum, maximum);
+	memo.shownPosition = std::clamp<Int>(value, minimum, maximum);
+	memo.savedValue = value;
+	GadgetSliderSetPosition(slider, memo.shownPosition);
+}
+
+static Int optionSliderValue(const char *name, Int fallback)
+{
+	GameWindow *slider = optionControl(name);
+	if (slider == nullptr)
+	{
+		return fallback;
+	}
+	const OptionSlider &memo = optionSlider(name);
+	const Int position = GadgetSliderGetPosition(slider);
+	return position == memo.shownPosition ? memo.savedValue : position;
+}
+
+static const Int optionSpeedMinimum = 10;
+static const Int optionSpeedMaximum = 50;
+static const Real optionDefaultTransitionSpeed = 2.5f;
+static const Int optionDefaultFontSize = 8;
+
+// The Options.ini check boxes. The getter gives the saved value and the default is what the getter falls back to.
+struct OptionPrefCheck
+{
+	const char *window;
+	const char *key;
+	Bool (OptionPreferences::*read)() const;
+	Bool defaultValue;
+};
+
+static const OptionPrefCheck optionPrefChecks[] =
+{
+	{ "CheckCursorFullscreenGame", "CursorCaptureEnabledInFullscreenGame", &OptionPreferences::getCursorCaptureEnabledInFullscreenGame, (CursorCaptureMode_Default & CursorCaptureMode_EnabledInFullscreenGame) != 0 },
+	{ "CheckCursorFullscreenMenu", "CursorCaptureEnabledInFullscreenMenu", &OptionPreferences::getCursorCaptureEnabledInFullscreenMenu, (CursorCaptureMode_Default & CursorCaptureMode_EnabledInFullscreenMenu) != 0 },
+	{ "CheckCursorWindowedGame", "CursorCaptureEnabledInWindowedGame", &OptionPreferences::getCursorCaptureEnabledInWindowedGame, (CursorCaptureMode_Default & CursorCaptureMode_EnabledInWindowedGame) != 0 },
+	{ "CheckCursorWindowedMenu", "CursorCaptureEnabledInWindowedMenu", &OptionPreferences::getCursorCaptureEnabledInWindowedMenu, (CursorCaptureMode_Default & CursorCaptureMode_EnabledInWindowedMenu) != 0 },
+	{ "CheckEdgeScrollFullscreen", "ScreenEdgeScrollEnabledInFullscreenApp", &OptionPreferences::getScreenEdgeScrollEnabledInFullscreenApp, (ScreenEdgeScrollMode_Default & ScreenEdgeScrollMode_EnabledInFullscreenApp) != 0 },
+	{ "CheckEdgeScrollWindowed", "ScreenEdgeScrollEnabledInWindowedApp", &OptionPreferences::getScreenEdgeScrollEnabledInWindowedApp, (ScreenEdgeScrollMode_Default & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 },
+	{ "CheckRightMouseScroll", "UseRightMouseScrollWithAlternateMouse", &OptionPreferences::getRightMouseScrollWithAlternateMouseEnabled, FALSE },
+	{ "CheckPlayerObserver", "PlayerObserverEnabled", &OptionPreferences::getPlayerObserverEnabled, TRUE },
+	{ "CheckMoneyPerMinute", "ShowMoneyPerMinute", &OptionPreferences::getShowMoneyPerMinute, FALSE },
+	{ "CheckArchiveReplays", "ArchiveReplays", &OptionPreferences::getArchiveReplaysEnabled, FALSE },
+};
+
+// The Options.ini font size keys of the readouts in game, with the combo box of each.
+struct OptionFontSize
+{
+	const char *window;
+	const char *key;
+	Int (OptionPreferences::*read)();
+};
+
+static const OptionFontSize optionFontSizes[] =
+{
+	{ "ComboBoxFontFps", "RenderFpsFontSize", &OptionPreferences::getRenderFpsFontSize },
+	{ "ComboBoxFontLatency", "NetworkLatencyFontSize", &OptionPreferences::getNetworkLatencyFontSize },
+	{ "ComboBoxFontSystemTime", "SystemTimeFontSize", &OptionPreferences::getSystemTimeFontSize },
+	{ "ComboBoxFontGameTime", "GameTimeFontSize", &OptionPreferences::getGameTimeFontSize },
+	{ "ComboBoxFontPlayerList", "PlayerInfoListFontSize", &OptionPreferences::getPlayerInfoListFontSize },
+};
+
+// The friend notification rows, the check boxes are Check<row>Menus and Check<row>Game.
+static const char *const optionFriendRows[] = { "FriendOnline", "FriendOffline", "RequestAccepted", "RequestReceived" };
+
+static Bool optionFriendValue(Int row, Bool menus)
+{
+	GenOnlineSettings &settings = GenOnlineServicesManager::Settings;
+	switch (row)
+	{
+	case 0: return menus ? settings.Social_Notifications_FriendComesOnline_Menus() : settings.Social_Notifications_FriendComesOnline_Gameplay();
+	case 1: return menus ? settings.Social_Notifications_FriendGoesOffline_Menus() : settings.Social_Notifications_FriendGoesOffline_Gameplay();
+	case 2: return menus ? settings.Social_Notifications_PlayerAcceptsRequest_Menus() : settings.Social_Notifications_PlayerAcceptsRequest_Gameplay();
+	default: return menus ? settings.Social_Notifications_PlayerSendsRequest_Menus() : settings.Social_Notifications_PlayerSendsRequest_Gameplay();
+	}
+}
+
+static Bool optionFriendDefault(Int, Bool)
+{
+	return TRUE;
+}
+
+static std::string optionFriendCheck(Int row, Bool menus)
+{
+	return std::string("Check") + optionFriendRows[row] + (menus ? "Menus" : "Game");
+}
+
+static void optionFriendsShow(Bool (*value)(Int, Bool))
+{
+	for (Int row = 0; row < 4; ++row)
+	{
+		optionCheck(optionFriendCheck(row, TRUE), value(row, TRUE));
+		optionCheck(optionFriendCheck(row, FALSE), value(row, FALSE));
+	}
+}
+
+static Int optionCameraFactor(Real real)
+{
+	return GenOnlineClientOptions::ClampCameraFactor(real * 100.0);
+}
+
+static Int optionMoneyVolumeValue(OptionPreferences &pref)
+{
+	return static_cast<Int>(std::lround(pref.getMoneyTransactionVolume()));
+}
+
+static Int optionTransitionSpeedPosition(Real speed)
+{
+	return static_cast<Int>(std::lround(speed * 10.0f));
+}
+
+static Bool optionDisplayModeShownWindowed = FALSE;
+
+static void optionValuesInit(OptionPreferences &pref)
+{
+	GenOnlineSettings &settings = GenOnlineServicesManager::Settings;
+
+	optionDisplayModeShownWindowed = settings.Display_HasWindowed() ? settings.Display_Windowed() : TheGlobalData->m_windowed;
+	networkFillCombo(optionControl("ComboBoxDisplayMode"), {
+		TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineFullscreen", L"Fullscreen").str(),
+		TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineWindowed", L"Windowed").str() },
+		optionDisplayModeShownWindowed ? 1 : 0);
+	optionSliderShow("SliderTransitionSpeed", optionTransitionSpeedPosition(pref.getGameWindowTransitionSpeedMultiplier()), optionSpeedMinimum, optionSpeedMaximum);
+	optionFillValues("ComboBoxFpsLimit", optionFpsValues(), settings.Graphics_GetFPSLimit(), optionFps);
+	optionCheck("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality());
+	optionFillValues("ComboBoxJpegQuality", GenOnlineOptionValues::JpegQualities(), pref.getJpegQuality(), optionNumber);
+
+	for (const OptionPrefCheck &check : optionPrefChecks)
+	{
+		optionCheck(check.window, (pref.*check.read)());
+	}
+	optionSliderShow("SliderMoneyVolume", optionMoneyVolumeValue(pref), 0, 100);
+	optionSliderShow("SliderCameraRotate", optionCameraFactor(settings.Camera_GetRotateFactor()), 0, 100);
+	optionSliderShow("SliderCameraPitch", optionCameraFactor(settings.Camera_GetPitchFactor()), 0, 100);
+	optionSliderShow("SliderCameraZoom", optionCameraFactor(settings.Camera_GetZoomFactor()), 0, 100);
+
+	const Real scale = pref.getResolutionFontAdjustment();
+	optionFillValues("ComboBoxTextScale", GenOnlineOptionValues::TextScalePercents(), scale < 0.0f ? GenOnlineOptionValues::TextScaleAutomatic : static_cast<int>(std::lround(scale * 100.0f)), optionPercent);
+	for (const OptionFontSize &font : optionFontSizes)
+	{
+		optionFillValues(font.window, GenOnlineOptionValues::HudFontSizes(), (pref.*font.read)(), optionSize);
+	}
+	optionFillValues("ComboBoxFontObserverStats", GenOnlineOptionValues::ObserverFontSizes(), settings.Observer_GetStatsFontSize(), optionSize);
+	optionFillValues("ComboBoxFontObserverNotes", GenOnlineOptionValues::ObserverFontSizes(), settings.Observer_GetNotificationFontSize(), optionSize);
+	optionFillValues("ComboBoxChatFade", GenOnlineOptionValues::ChatFadeSeconds(), settings.GetChatLifeSeconds(), optionSeconds);
+	optionCheck("CheckObserverPowerUsed", settings.Observer_NotificationSpecialPowerUsage());
+	optionCheck("CheckObserverPowerBought", settings.Observer_NotificationSpecialPowerPurchase());
+	optionCheck("CheckObserverMilestone", settings.Observer_NotificationMilestone());
+	optionFriendsShow(optionFriendValue);
+}
+
+// A preset shows its values in the toggles and sliders of the graphics page, changing one of them makes the detail level Custom.
+static const char *const optionGraphicsChecks[] =
+{
+	"Check3DShadows", "Check2DShadows", "CheckCloudShadows", "CheckGroundLighting", "CheckSmoothWater", "CheckBehindBuilding",
+	"CheckShowProps", "CheckExtraAnimations", "CheckNoDynamicLOD", "CheckHeatEffects",
+};
+
+static const char *const optionGraphicsSliders[] = { "LowResSlider", "ParticleCapSlider" };
+
+static void optionGraphicsInit(Bool locked)
+{
+	if (GameWindow *advanced = optionControl("WinAdvancedDisplayOptions"))
+	{
+		advanced->winHide(FALSE);
+	}
+	if (!locked)
+	{
+		return;
+	}
+	for (const char *name : optionGraphicsChecks)
+	{
+		if (GameWindow *check = optionControl(name))
+		{
+			check->winEnable(FALSE);
+		}
+	}
+	for (const char *name : optionGraphicsSliders)
+	{
+		if (GameWindow *slider = optionControl(name))
+		{
+			slider->winEnable(FALSE);
+		}
+	}
+}
+
+static void optionShowPreset(Int level)
+{
+	if (level < STATIC_GAME_LOD_FIRST || level > STATIC_GAME_LOD_LAST)
+	{
+		return;
+	}
+	OptionUpdateScope scope;
+	const StaticGameLODInfo &info = TheGameLODManager->m_staticGameLODInfo[level];
+	optionCheck("Check3DShadows", info.m_useShadowVolumes);
+	optionCheck("Check2DShadows", info.m_useShadowDecals);
+	optionCheck("CheckCloudShadows", info.m_useCloudMap);
+	optionCheck("CheckGroundLighting", info.m_useLightMap);
+	optionCheck("CheckSmoothWater", info.m_showSoftWaterEdge);
+	optionCheck("CheckShowProps", info.m_useTrees);
+	optionCheck("CheckExtraAnimations", info.m_useBuildupScaffolds);
+	optionCheck("CheckNoDynamicLOD", !info.m_enableDynamicLOD);
+#if RTS_ZEROHOUR
+	optionCheck("CheckHeatEffects", info.m_useHeatEffects);
+#endif
+	if (GameWindow *texture = optionControl("LowResSlider"))
+	{
+		GadgetSliderSetPosition(texture, 2 - TheGameLODManager->getLevelTextureReduction(static_cast<StaticGameLODLevel>(level)));
+	}
+	if (GameWindow *particles = optionControl("ParticleCapSlider"))
+	{
+		GadgetSliderSetPosition(particles, info.m_maxParticleCount);
+	}
+}
+
+static void optionSetDetailCustom()
+{
+	GameWindow *detail = optionControl("ComboBoxDetail");
+	if (detail == nullptr || !detail->winGetEnabled())
+	{
+		return;
+	}
+	OptionUpdateScope scope;
+	GadgetComboBoxSetSelectedPos(detail, STATIC_GAME_LOD_CUSTOM);
+}
+
+static Bool optionIsOneOf(GameWindow *control, const char *const *names, size_t count)
+{
+	for (size_t i = 0; i < count; ++i)
+	{
+		if (isNetworkControl(control, (std::string("OptionsMenu.wnd:") + names[i]).c_str()))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+static void optionDefaults()
+{
+	OptionUpdateScope scope;
+	optionSliderShow("SliderTransitionSpeed", optionTransitionSpeedPosition(optionDefaultTransitionSpeed), optionSpeedMinimum, optionSpeedMaximum);
+	optionSelectValue("ComboBoxFpsLimit", 60);
+	optionCheck("CheckAdaptiveQuality", TRUE);
+	optionSelectValue("ComboBoxJpegQuality", DEFAULT_JPEG_QUALITY);
+	for (const OptionPrefCheck &check : optionPrefChecks)
+	{
+		optionCheck(check.window, check.defaultValue);
+	}
+	optionSliderShow("SliderMoneyVolume", static_cast<Int>(std::lround(TheAudio->getAudioSettings()->m_defaultMoneyTransactionVolume * 100.0f)), 0, 100);
+	optionSliderShow("SliderCameraRotate", GenOnlineClientOptions::CameraFactorDefault, 0, 100);
+	optionSliderShow("SliderCameraPitch", GenOnlineClientOptions::CameraFactorDefault, 0, 100);
+	optionSliderShow("SliderCameraZoom", GenOnlineClientOptions::CameraFactorDefault, 0, 100);
+	optionSelectValue("ComboBoxTextScale", GenOnlineOptionValues::TextScaleAutomatic);
+	for (const OptionFontSize &font : optionFontSizes)
+	{
+		optionSelectValue(font.window, optionDefaultFontSize);
+	}
+	optionSelectValue("ComboBoxFontObserverStats", GenOnlineClientOptions::ObserverStatsFontSizeDefault);
+	optionSelectValue("ComboBoxFontObserverNotes", GenOnlineClientOptions::ObserverNotificationFontSizeDefault);
+	optionSelectValue("ComboBoxChatFade", 30);
+	optionCheck("CheckObserverPowerUsed", GenOnlineClientOptions::ObserverNotificationDefault);
+	optionCheck("CheckObserverPowerBought", GenOnlineClientOptions::ObserverNotificationDefault);
+	optionCheck("CheckObserverMilestone", GenOnlineClientOptions::ObserverNotificationDefault);
+	optionFriendsShow(optionFriendDefault);
+}
+
+static void optionSetKey(OptionPreferences &pref, const char *key, const std::string &value)
+{
+	pref[key] = value.c_str();
+}
+
+static void optionFrameRateApply(int fps)
+{
+	GenOnlineSettings &settings = GenOnlineServicesManager::Settings;
+	if (fps == settings.Graphics_GetFPSLimit())
+	{
+		return;
+	}
+	TheFramePacer->setFramesPerSecondLimit(fps);
+	TheWritableGlobalData->m_useFpsLimit = (fps != static_cast<int>(RenderFpsPreset::UncappedFpsValue));
+	TheFramePacer->keepPlayerFramesPerSecondLimit();
+	settings.Graphics_SetFPS(fps, TheWritableGlobalData->m_useFpsLimit);
+}
+
+// The Options.ini values are written to the preferences, saveOptions of the menu applies them and the file is written after it.
+static void optionPrefsAccept(OptionPreferences &pref)
+{
+	if (optionControl("SliderTransitionSpeed") != nullptr)
+	{
+		const Int position = optionSliderValue("SliderTransitionSpeed", optionTransitionSpeedPosition(pref.getGameWindowTransitionSpeedMultiplier()));
+		optionSetKey(pref, "GameWindowTransitionSpeedMultiplier", std::to_string(position / 10.0));
+	}
+	if (optionControl("ComboBoxJpegQuality") != nullptr)
+	{
+		optionSetKey(pref, "JpegQuality", std::to_string(optionComboValue("ComboBoxJpegQuality", pref.getJpegQuality())));
+	}
+	for (const OptionPrefCheck &check : optionPrefChecks)
+	{
+		if (optionControl(check.window) != nullptr)
+		{
+			pref[check.key] = optionChecked(check.window, (pref.*check.read)()) ? "yes" : "no";
+		}
+	}
+	if (optionControl("SliderMoneyVolume") != nullptr)
+	{
+		optionSetKey(pref, "MoneyTransactionVolume", std::to_string(optionSliderValue("SliderMoneyVolume", optionMoneyVolumeValue(pref))));
+	}
+	if (optionControl("ComboBoxTextScale") != nullptr)
+	{
+		const int scale = optionComboValue("ComboBoxTextScale", GenOnlineOptionValues::TextScaleAutomatic);
+		optionSetKey(pref, "ResolutionFontAdjustment", std::to_string(scale == GenOnlineOptionValues::TextScaleAutomatic ? -100 : scale));
+	}
+	for (const OptionFontSize &font : optionFontSizes)
+	{
+		if (optionControl(font.window) != nullptr)
+		{
+			optionSetKey(pref, font.key, std::to_string(optionComboValue(font.window, (pref.*font.read)())));
+		}
+	}
+}
+
+// The settings.client.json values are assigned together and saved once.
+static void optionSettingsAccept()
+{
+	GenOnlineSettings &settings = GenOnlineServicesManager::Settings;
+	const int statsFontSize = settings.Observer_GetStatsFontSize();
+	const int notificationFontSize = settings.Observer_GetNotificationFontSize();
+
+	if (GameWindow *mode = optionControl("ComboBoxDisplayMode"))
+	{
+		Int selected = 0;
+		GadgetComboBoxGetSelectedPos(mode, &selected);
+		if ((selected == 1) != optionDisplayModeShownWindowed)
+		{
+			settings.Display_SetWindowed(selected == 1);
+		}
+	}
+	if (optionControl("ComboBoxFpsLimit") != nullptr)
+	{
+		optionFrameRateApply(optionComboValue("ComboBoxFpsLimit", settings.Graphics_GetFPSLimit()));
+	}
+	settings.Graphics_SetAdaptiveQuality(optionChecked("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality()));
+	settings.Camera_SetFactors(
+		optionSliderValue("SliderCameraRotate", optionCameraFactor(settings.Camera_GetRotateFactor())),
+		optionSliderValue("SliderCameraPitch", optionCameraFactor(settings.Camera_GetPitchFactor())),
+		optionSliderValue("SliderCameraZoom", optionCameraFactor(settings.Camera_GetZoomFactor())));
+	settings.Chat_SetLifeSeconds(optionComboValue("ComboBoxChatFade", settings.GetChatLifeSeconds()));
+	settings.Observer_SetStatsFontSize(optionComboValue("ComboBoxFontObserverStats", statsFontSize));
+	settings.Observer_SetNotificationFontSize(optionComboValue("ComboBoxFontObserverNotes", notificationFontSize));
+	settings.Observer_SetNotifications(
+		optionChecked("CheckObserverPowerUsed", settings.Observer_NotificationSpecialPowerUsage()),
+		optionChecked("CheckObserverPowerBought", settings.Observer_NotificationSpecialPowerPurchase()),
+		optionChecked("CheckObserverMilestone", settings.Observer_NotificationMilestone()));
+	settings.Social_SetFriendComesOnline(optionChecked(optionFriendCheck(0, TRUE), optionFriendValue(0, TRUE)), optionChecked(optionFriendCheck(0, FALSE), optionFriendValue(0, FALSE)));
+	settings.Social_SetFriendGoesOffline(optionChecked(optionFriendCheck(1, TRUE), optionFriendValue(1, TRUE)), optionChecked(optionFriendCheck(1, FALSE), optionFriendValue(1, FALSE)));
+	settings.Social_SetPlayerAcceptsRequest(optionChecked(optionFriendCheck(2, TRUE), optionFriendValue(2, TRUE)), optionChecked(optionFriendCheck(2, FALSE), optionFriendValue(2, FALSE)));
+	settings.Social_SetPlayerSendsRequest(optionChecked(optionFriendCheck(3, TRUE), optionFriendValue(3, TRUE)), optionChecked(optionFriendCheck(3, FALSE), optionFriendValue(3, FALSE)));
+	settings.SaveAll();
+
+	TheWritableGlobalData->applyGenOnlineClientSettings();
+	if (TheInGameUI != nullptr)
+	{
+		if (settings.Observer_GetStatsFontSize() != statsFontSize)
+		{
+			TheInGameUI->initObserverOverlay();
+		}
+		if (settings.Observer_GetNotificationFontSize() != notificationFontSize)
+		{
+			TheInGameUI->refreshObserverNotificationResources();
+		}
+	}
+}
+
+void GenOnlineOptionsMenuInit( Bool locked, OptionPreferences &pref )
+{
+	OptionUpdateScope scope;
+	optionTextsInit();
 	chatFilterInit();
 	networkInit();
+	optionValuesInit(pref);
+	optionGraphicsInit(locked);
 	if (locked)
 	{
 		networkLock();
 	}
+	optionShowTab(0);
 }
 
 Bool GenOnlineOptionsMenuComboSelected( GameWindow *control )
@@ -504,25 +1154,43 @@ Bool GenOnlineOptionsMenuComboSelected( GameWindow *control )
 		networkRefresh();
 		return TRUE;
 	}
+	if (!optionUpdating && isNetworkControl(control, "OptionsMenu.wnd:ComboBoxDetail"))
+	{
+		Int level = -1;
+		GadgetComboBoxGetSelectedPos(control, &level);
+		optionShowPreset(level);
+	}
 	return FALSE;
+}
+
+void GenOnlineOptionsMenuSliderMoved( GameWindow *control )
+{
+	if (!optionUpdating && optionIsOneOf(control, optionGraphicsSliders, sizeof(optionGraphicsSliders) / sizeof(optionGraphicsSliders[0])))
+	{
+		optionSetDetailCustom();
+	}
 }
 
 Bool GenOnlineOptionsMenuButtonSelected( GameWindow *control )
 {
-	if (isNetworkControl(control, "OptionsMenu.wnd:ButtonTabOnline"))
+	const Int tab = optionTabOf(control);
+	if (tab >= 0)
 	{
-		networkShowTab(true);
+		optionShowTab(tab);
 		return TRUE;
 	}
-	if (isNetworkControl(control, "OptionsMenu.wnd:ButtonTabLan"))
+	if (optionIsOneOf(control, optionGraphicsChecks, sizeof(optionGraphicsChecks) / sizeof(optionGraphicsChecks[0])))
 	{
-		networkShowTab(false);
+		if (!optionUpdating)
+		{
+			optionSetDetailCustom();
+		}
 		return TRUE;
 	}
 	return FALSE;
 }
 
-Bool GenOnlineOptionsMenuAccept()
+Bool GenOnlineOptionsMenuAccept( OptionPreferences &pref )
 {
 	if (!networkAccept())
 	{
@@ -537,6 +1205,8 @@ Bool GenOnlineOptionsMenuAccept()
 			GenOnlineServicesManager::Settings.Chat_SetFilterLevel(static_cast<GenOnlineChatFilterList::Level>(selected));
 		}
 	}
+	optionPrefsAccept(pref);
+	optionSettingsAccept();
 	return TRUE;
 }
 
@@ -544,4 +1214,5 @@ void GenOnlineOptionsMenuDefaults()
 {
 	chatFilterSelect(GenOnlineChatFilterList::Level::Standard);
 	networkDefaults();
+	optionDefaults();
 }

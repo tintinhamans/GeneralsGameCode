@@ -6,6 +6,8 @@
 #include "../GenOnlineLobbyInterface.h"
 #include "../GenOnlineInit.h"
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include "GameNetwork/GenOnline/CredentialStore.h"
 #include "GameNetwork/GenOnline/AntiCheat/GenOnlineAntiCheat.h"
@@ -18,6 +20,9 @@
 #define SETTINGS_KEY_CAMERA_ROTATE_FACTOR "rotate_factor"
 #define SETTINGS_KEY_CAMERA_PITCH_FACTOR "pitch_factor"
 #define SETTINGS_KEY_CAMERA_ZOOM_FACTOR "zoom_factor"
+
+#define SETTINGS_KEY_DISPLAY "display"
+#define SETTINGS_KEY_DISPLAY_WINDOWED "windowed"
 
 #define SETTINGS_KEY_MEDIA "media"
 #define SETTINGS_KEY_MEDIA_LEGACY "legacy"
@@ -130,6 +135,8 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_CAMERA "." SETTINGS_KEY_CAMERA_ROTATE_FACTOR, ValueType::Number },
 		{ SETTINGS_KEY_CAMERA "." SETTINGS_KEY_CAMERA_PITCH_FACTOR, ValueType::Number },
 		{ SETTINGS_KEY_CAMERA "." SETTINGS_KEY_CAMERA_ZOOM_FACTOR, ValueType::Number },
+		{ SETTINGS_KEY_DISPLAY, ValueType::Object },
+		{ SETTINGS_KEY_DISPLAY "." SETTINGS_KEY_DISPLAY_WINDOWED, ValueType::Boolean },
 		{ SETTINGS_KEY_MEDIA, ValueType::Object },
 		{ SETTINGS_KEY_MEDIA "." SETTINGS_KEY_MEDIA_LEGACY, ValueType::Boolean },
 		{ SETTINGS_KEY_OBSERVER, ValueType::Object },
@@ -320,6 +327,17 @@ void GenOnlineSettings::Load(void)
 				if (observerSettings.contains(SETTINGS_KEY_OBSERVER_NOTIFICATION_MILESTONE))
 				{
 					m_Observer_NotificationMilestone = observerSettings[SETTINGS_KEY_OBSERVER_NOTIFICATION_MILESTONE].get<bool>();
+				}
+			}
+
+			if (jsonSettings.contains(SETTINGS_KEY_DISPLAY))
+			{
+				const auto displaySettings = jsonSettings[SETTINGS_KEY_DISPLAY];
+
+				if (displaySettings.contains(SETTINGS_KEY_DISPLAY_WINDOWED))
+				{
+					m_Display_Windowed = displaySettings[SETTINGS_KEY_DISPLAY_WINDOWED].get<bool>();
+					m_Display_HasWindowed = true;
 				}
 			}
 
@@ -634,6 +652,18 @@ void GenOnlineSettings::Load(void)
 	Save();
 }
 
+bool GenOnlineSettings::Display_CommandLineChoosesMode()
+{
+	for (int arg = 1; arg < __argc; ++arg)
+	{
+		if (stricmp(__argv[arg], "-win") == 0 || stricmp(__argv[arg], "-fullscreen") == 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void GenOnlineSettings::Social_SetPresenceStatus(const std::string& status)
 {
 	if (!IsPresenceStatus(status) || status == m_Social_PresenceStatus)
@@ -833,6 +863,10 @@ bool GenOnlineSettings::Save()
                 }
         }
     };
+	if (m_Display_HasWindowed)
+	{
+		root[SETTINGS_KEY_DISPLAY] = { {SETTINGS_KEY_DISPLAY_WINDOWED, m_Display_Windowed} };
+	}
 	GenOnlineClientFile::RemoveOverlayKeys(root, nlohmann::json::parse(m_OverlayKeysJSON));
 	
 	// The launcher and other game instances also write settings.client.json, so the save reads the file again and only writes the

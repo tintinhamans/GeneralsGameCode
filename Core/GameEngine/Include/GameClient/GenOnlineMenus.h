@@ -28,6 +28,7 @@
 namespace GenOnlineRealtime { struct StaffMenu; }
 
 class WindowLayout;
+class OptionPreferences;
 class PSPlayerStats;
 class Image;
 struct StatsLobbyScreen;
@@ -131,10 +132,11 @@ extern void GOSignInDialogBeginSignIn( void );
 extern void GOSignInDialogUpdate( void );
 extern void GOSignInDialogDestroy( void );
 
-extern void GenOnlineOptionsMenuInit( Bool locked );
+extern void GenOnlineOptionsMenuInit( Bool locked, OptionPreferences &pref );
 extern Bool GenOnlineOptionsMenuComboSelected( GameWindow *control );
+extern void GenOnlineOptionsMenuSliderMoved( GameWindow *control );
 extern Bool GenOnlineOptionsMenuButtonSelected( GameWindow *control );
-extern Bool GenOnlineOptionsMenuAccept();
+extern Bool GenOnlineOptionsMenuAccept( OptionPreferences &pref );
 extern void GenOnlineOptionsMenuDefaults();
 
 extern void GenOnlineMapSelectMenuApplyMap( const AsciiString& map );

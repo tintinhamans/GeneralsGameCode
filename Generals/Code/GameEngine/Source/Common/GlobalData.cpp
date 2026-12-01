@@ -1347,6 +1347,9 @@ void GlobalData::applyGenOnlineClientSettings()
 	m_observerNotificationSpecialPowerUsage = genOnlineSettings.Observer_NotificationSpecialPowerUsage();
 	m_observerNotificationSpecialPowerPurchase = genOnlineSettings.Observer_NotificationSpecialPowerPurchase();
 	m_observerNotificationMilestone = genOnlineSettings.Observer_NotificationMilestone();
+	// GenOnline @feature arcticdolphin 01/12/2026 The display mode of the Options menu applies before the display exists, a command line choice wins.
+	if (TheDisplay == nullptr && genOnlineSettings.Display_HasWindowed() && !GenOnlineSettings::Display_CommandLineChoosesMode())
+		m_windowed = genOnlineSettings.Display_Windowed();
 }
 #endif
 #if defined(GENONLINE)
