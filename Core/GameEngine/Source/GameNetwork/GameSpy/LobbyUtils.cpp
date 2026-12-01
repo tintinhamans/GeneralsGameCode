@@ -366,7 +366,6 @@ static void showSortIcons()
 	showHeaderArrow();
 }
 
-LobbyGameModeFilter theLobbyFilter = LOBBY_FILTER_ALL;
 // GenOnline @feature arcticdolphin 22/11/2026 The lobby menu search text filters the list by lobby and map name.
 extern UnicodeString theLobbySearchText;
 
@@ -407,49 +406,14 @@ static Bool lobbyMatchesSearch(const LobbyEntry& lobby, const std::wstring& lowe
 		|| toLowerWide(lobbyMapDisplayName(lobby).str()).find(lowerSearch) != std::wstring::npos;
 }
 
-static LobbyGameModeFilter detectGameMode(const std::string& name)
-{
-	std::string modeName = name;
-	std::transform(modeName.begin(), modeName.end(), modeName.begin(), tolower);
-
-	// remove spaces
-	modeName.erase(std::remove(modeName.begin(), modeName.end(), ' '), modeName.end());
-
-	// handle common variations
-	for (size_t i = 0; i < modeName.size(); ++i)
-	{
-		if (modeName.compare(i, 2, "vs") == 0)
 #else
 		if (windowSortBuddies)
-#endif
 		{
-#if defined(GENONLINE)
-			modeName.erase(i + 1, 1);
-			continue;
-#else
 			windowSortBuddies->winHide(TRUE);
-#endif
 		}
-#if defined(GENONLINE)
-
-		if (modeName[i] == 'x')
-			modeName[i] = 'v';
-#endif
 	}
-#if defined(GENONLINE)
-
-	if (modeName.find("aod") != -1)
-		return LOBBY_FILTER_AOD;
-	if (modeName.find("ffa") != -1 || modeName.find("1v1v1") != -1)
-		return LOBBY_FILTER_FFA;
-	if (modeName.find("1v1") != -1)
-		return LOBBY_FILTER_1V1;
-	if (modeName.find("2v2") != -1 || modeName.find("3v3") != -1 || modeName.find("4v4") != -1)
-		return LOBBY_FILTER_TEAM;
-
-	return LOBBY_FILTER_ALL;
-#endif
 }
+#endif
 #if !defined(GENONLINE)
 void setSortMode( GameSortType sortType ) { theGameSortType = sortType; showSortIcons(); RefreshGameListBoxes(); }
 void sortByBuddies( Bool doSort ) { sortBuddies = doSort; showSortIcons(); RefreshGameListBoxes(); }
@@ -1835,36 +1799,6 @@ void RefreshGameListBox( GameWindow *win, Bool showMap )
 				win->winEnable(true);
 
 				populateBuddyGames(vecLobbies);
-
-				// filter lobbies by game mode
-				if (theLobbyFilter != LOBBY_FILTER_ALL)
-				{
-					const EAnticheatKind localAnticheat = LocalAnticheatKind();
-					std::vector<LobbyEntry> filtered;
-					filtered.reserve(vecLobbies.size());
-					for (Int i = 0; i < (Int)vecLobbies.size(); ++i)
-					{
-						const LobbyEntry &entry = vecLobbies[i];
-						Bool matchesFilter = FALSE;
-						if (theLobbyFilter == LOBBY_FILTER_BUDDIES)
-							matchesFilter = lobbyHasBuddy(entry.lobbyID);
-						else if (theLobbyFilter == LOBBY_FILTER_JOINABLE)
-							matchesFilter = entry.exe_crc == TheGlobalData->m_exeCRC && entry.ini_crc == TheGlobalData->m_iniCRC && (ParseAnticheatKind(entry.anticheat) != EAnticheatKind::Eac || localAnticheat == EAnticheatKind::Eac);
-						else
-							matchesFilter = detectGameMode(entry.name) == theLobbyFilter;
-
-						if (matchesFilter)
-							filtered.push_back(vecLobbies[i]);
-					}
-					vecLobbies = filtered;
-					if (vecLobbies.empty())
-					{
-						GadgetListBoxSetItemData(win, (void *)(intptr_t)-1, GadgetListBoxAddEntryText(win, UnicodeString(L"No lobbies currently match this filter"), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1));
-						GadgetListBoxSetSelected(win, -1);
-						clearBuddyGames();
-						return;
-					}
-				}
 
 				if (!theLobbySearchText.isEmpty())
 				{

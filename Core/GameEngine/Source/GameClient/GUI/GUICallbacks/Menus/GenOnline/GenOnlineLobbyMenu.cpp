@@ -150,9 +150,6 @@ UnicodeString theLobbySearchText;
 static GameWindow *listboxLobbyPlayers = nullptr;
 static GameWindow *listboxLobbyChat = nullptr;
 static GameWindow *comboLobbyGroupRooms = nullptr;
-// GenOnline @tweak arcticdolphin 22/11/2026 The game list filter has its own combo box next to the search field.
-static NameKeyType comboLobbyFilterID = NAMEKEY_INVALID;
-static GameWindow *comboLobbyFilter = nullptr;
 static GameWindow *parent = nullptr;
 
 static ChatTabCycler s_lobbyChatCycler;
@@ -799,44 +796,6 @@ static void PopulateLobbyFilterComboBox(GameWindow* comboBox)
 	s_populatingLobbyCombo = FALSE;
 }
 
-// GenOnline @tweak arcticdolphin 22/11/2026 The game list filter combo, one entry per filter with the active one selected.
-static void PopulateGameFilterComboBox(GameWindow* comboBox)
-{
-	if (comboBox == nullptr)
-		return;
-
-	extern LobbyGameModeFilter theLobbyFilter;
-	static const struct
-	{
-		const char* key;
-		const wchar_t* label;
-		LobbyGameModeFilter filter;
-	} filterEntries[] =
-	{
-		{ "GUI:GOFilterAll",		L"All games",		LOBBY_FILTER_ALL },
-		{ "GUI:GOFilterJoinable",	L"Joinable",		LOBBY_FILTER_JOINABLE },
-		{ "GUI:GOFilter1v1",		L"1v1",				LOBBY_FILTER_1V1 },
-		{ "GUI:GOFilterTeam",		L"Team games",		LOBBY_FILTER_TEAM },
-		{ "GUI:GOFilterFFA",		L"FFA",				LOBBY_FILTER_FFA },
-		{ "GUI:GOFilterAOD",		L"AOD",				LOBBY_FILTER_AOD },
-		{ "GUI:GOFilterFriends",	L"Friends' games",	LOBBY_FILTER_BUDDIES },
-	};
-
-	s_populatingLobbyCombo = TRUE;
-	GadgetComboBoxReset(comboBox);
-	Int selected = 0;
-	for (const auto& filterEntry : filterEntries)
-	{
-		const UnicodeString label = TheGameText->FETCH_OR_SUBSTITUTE(filterEntry.key, filterEntry.label);
-		const Int idx = GadgetComboBoxAddEntry(comboBox, label, GameSpyColor[GSCOLOR_DEFAULT]);
-		GadgetComboBoxSetItemData(comboBox, idx, (void*)(intptr_t)filterEntry.filter);
-		if (filterEntry.filter == theLobbyFilter)
-			selected = idx;
-	}
-	GadgetComboBoxSetSelectedPos(comboBox, selected);
-	s_populatingLobbyCombo = FALSE;
-}
-
 static void RememberRoomChatAuthor(uint32_t key)
 {
 	GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
@@ -908,7 +867,6 @@ static void HandleNetworkRoomChanged(int roomIndex, bool effectiveRoomChanged)
 
 	GenOnlineRefreshGameList(TRUE);
 	PopulateLobbyFilterComboBox(comboLobbyGroupRooms);
-	PopulateGameFilterComboBox(comboLobbyFilter);
 }
 
 static const char *const rankNames[] = {
@@ -1584,8 +1542,6 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 
 	comboLobbyGroupRoomsID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ComboBoxGroupRooms");
 	comboLobbyGroupRooms = TheWindowManager->winGetWindowFromId(parent, comboLobbyGroupRoomsID);
-	comboLobbyFilterID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ComboBoxLobbyFilter");
-	comboLobbyFilter = TheWindowManager->winGetWindowFromId(parent, comboLobbyFilterID);
 
 	//GadgetListBoxAddEntryText(listboxLobbyChat, UnicodeString(L"Welcome to Generals Online for Zero Hour!"), GameMakeColor(255, 194, 15, 255), -1, -1);
 
@@ -1596,9 +1552,6 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	s_lobbyChatCycler.Reset();
 
 	PopulateLobbyFilterComboBox(comboLobbyGroupRooms);
-	extern LobbyGameModeFilter theLobbyFilter;
-	theLobbyFilter = LOBBY_FILTER_ALL;
-	PopulateGameFilterComboBox(comboLobbyFilter);
 
 	// Show Menu
 	layout->hide( FALSE );
@@ -2281,7 +2234,6 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 
 				GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
 
-				extern LobbyGameModeFilter theLobbyFilter;
 				GameWindow *control = (GameWindow *)mData1;
 				Int controlID = control->winGetWindowId();
 				if( controlID == comboLobbyGroupRoomsID )
@@ -2300,23 +2252,11 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 								if (roomIndex >= 0 && roomIndex < (Int)rooms.size()
 									&& roomIndex != pRoomsInterface->GetCurrentRoomIndex())
 								{
-									theLobbyFilter = LOBBY_FILTER_ALL;
 									pRoomsInterface->JoinRoom(roomIndex);
-									PopulateGameFilterComboBox(comboLobbyFilter);
 								}
 							}
 							PopulateLobbyFilterComboBox(comboLobbyGroupRooms);
 						}
-					}
-				}
-				else if( controlID == comboLobbyFilterID )
-				{
-					Int pos = -1;
-					GadgetComboBoxGetSelectedPos(comboLobbyFilter, &pos);
-					if (pos >= 0)
-					{
-						theLobbyFilter = (LobbyGameModeFilter)(Int)(intptr_t)GadgetComboBoxGetItemData(comboLobbyFilter, pos);
-						GenOnlineRefreshGameList(TRUE);
 					}
 				}
 			}

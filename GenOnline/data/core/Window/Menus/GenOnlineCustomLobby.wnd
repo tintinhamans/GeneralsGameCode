@@ -1635,8 +1635,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 47 47,
-                   BOTTOMRIGHT: 71 71,
+      SCREENRECT = UPPERLEFT: 47 49,
+                   BOTTOMRIGHT: 67 69,
                    CREATIONRESOLUTION: 800 600;
       NAME = "WOLCustomLobby.wnd:ButtonRefresh";
       STATUS = ENABLED+HIDDEN+IMAGE;
@@ -1682,11 +1682,11 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 355 49,
-                   BOTTOMRIGHT: 491 69,
+      SCREENRECT = UPPERLEFT: 537 49,
+                   BOTTOMRIGHT: 753 69,
                    CREATIONRESOLUTION: 800 600;
       NAME = "WOLCustomLobby.wnd:ComboBoxLobbyFilter";
-      STATUS = ENABLED+IMAGE;
+      STATUS = ENABLED+HIDDEN+IMAGE;
       STYLE = MOUSETRACK+COMBOBOX;
       SYSTEMCALLBACK = "[None]";
       INPUTCALLBACK = "[None]";
@@ -1924,7 +1924,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = ENTRYFIELD;
       SCREENRECT = UPPERLEFT: 47 49,
-                   BOTTOMRIGHT: 351 69,
+                   BOTTOMRIGHT: 491 69,
                    CREATIONRESOLUTION: 800 600;
       NAME = "WOLCustomLobby.wnd:TextEntrySearch";
       STATUS = ENABLED+IMAGE;

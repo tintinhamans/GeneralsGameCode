@@ -137,8 +137,7 @@ FIXES = {
         "WOLCustomLobby.wnd:ListboxChat": (497, 270, 753, 480),
         "WOLCustomLobby.wnd:TextEntryChat": (497, 486, 717, 511),
         "WOLCustomLobby.wnd:ButtonEmote": (723, 486, 753, 511),
-        "WOLCustomLobby.wnd:TextEntrySearch": (47, 49, 351, 69),
-        "WOLCustomLobby.wnd:ComboBoxLobbyFilter": (355, 49, 491, 69),
+        "WOLCustomLobby.wnd:TextEntrySearch": (47, 49, 491, 69),
     },
 }
 
@@ -167,7 +166,9 @@ HIDDEN_WINDOWS = {
     "Window/Menus/ScoreScreen.wnd": ("ScoreScreen.wnd:ButtonBuddy",),
     # the lobby list follows the service in real time, so the lobby has no refresh button
     # the game list hover cards show the game details, so the details panel never shows
-    "Window/Menus/WOLCustomLobby.wnd": ("WOLCustomLobby.wnd:ButtonRefresh", "WOLCustomLobby.wnd:ParentGameDetails"),
+    # the search field takes the whole width above the list, so the filter drop-down never shows
+    "Window/Menus/WOLCustomLobby.wnd": ("WOLCustomLobby.wnd:ButtonRefresh", "WOLCustomLobby.wnd:ParentGameDetails",
+                                        "WOLCustomLobby.wnd:ComboBoxLobbyFilter"),
 }
 
 # column headings of the game setup screens, left aligned over their player list column or map preview
