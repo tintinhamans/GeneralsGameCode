@@ -54,7 +54,6 @@ LINE_LAYOUT = 1.0
 # a control edge is two lines of LINE_LAYOUT, so the Border of its images covers both. Every line is a whole layout unit, so it
 # stays a whole number of texels at any texture reduction, and a line thinner than a texel would blend into the fill
 DOUBLE_LINE = 2.0 * LINE_LAYOUT
-TRIPLE_LINE = 3.0 * LINE_LAYOUT
 # the weight of the line under the open tab: heavier than the edge at every screen size (4 px beside 1 px at 1080p,
 # 3 px beside 1 px at 768p)
 ACCENT_LINE = 2.0
@@ -65,8 +64,8 @@ BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "Combo
                    "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
 # the bordered images that carry the two line edge, their Border is DOUBLE_LINE
 DOUBLE_BORDER_PREFIXES = ("TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton")
-# images with the retail button edge of three lines, blue, cyan and blue
-TRIPLE_BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh",
+# images with the button edge of two lines, blue outside and cyan inside
+BUTTON_BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh",
                           "Active-", "Disabled-")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
@@ -313,9 +312,10 @@ def ease(t):
 
 
 def glow_fill(w, h, side, fill, glow, inset=DOUBLE_LINE):
-    """The fill of a button under the mouse: glow in the middle, fading to fill at the edge lines. The ramp runs along the
-    end cap of a left or right piece and is full on a middle piece, so the three pieces join without a seam."""
-    rise_y, rise_x = 0.3 * h - inset, 0.45 * w - inset
+    """The fill of a button under the mouse: a wide band of glow that rises quickly from the top and bottom lines and fades
+    slowly toward the ends, as the retail hover art does. The ramp runs along the whole end cap of a left or right piece and
+    is full on a middle piece, so the three pieces join without a seam."""
+    rise_y, rise_x = 0.12 * h, 0.9 * w - inset
 
     def at(x, y):
         v = ease((min(y, h - y) - inset) / rise_y)
@@ -345,20 +345,17 @@ def double_piece(w, h, side, lines, fill):
 
 
 def text_button_piece(w, h, side, state):
-    """A text button piece: the retail three lines over the half transparent fill, which glows under the mouse and pushed.
-    The glow starts two line weights inside the edge, as in the retail art."""
-    outer, inner = BUTTON_LINES[state]
+    """A text button piece: the two button lines over the half transparent fill, which glows under the mouse and pushed.
+    The glow starts one line weight inside the edge."""
     glow = BUTTON_GLOW.get(state)
     fill = BUTTON_FILL if state != "Disabled" else FILL_OFF
-    lines = (outer, inner, outer)
-    return double_piece(w, h, side, lines, glow_fill(w, h, side, fill, glow, TRIPLE_LINE + 2.0 * LINE_LAYOUT) if glow else fill)
+    return double_piece(w, h, side, BUTTON_LINES[state], glow_fill(w, h, side, fill, glow, DOUBLE_LINE + LINE_LAYOUT) if glow else fill)
 
 
 def symbol_piece(w, h, state, glyph_hit):
-    """An icon button or check box: the control box with the retail three button lines and its glyph in the content colour."""
+    """An icon button or check box: the control box with the two button lines and its glyph in the content colour."""
     _, fill, glyph = CONTROL[state]
-    outer, inner = BUTTON_LINES[state]
-    lines = (outer, inner, outer)
+    lines = BUTTON_LINES[state]
 
     def sample(x, y):
         ring = int(edge(x, y, w, h, True, True) / LINE_LAYOUT)
@@ -1681,8 +1678,8 @@ def border_of(name):
     edge, else the kit line."""
     if name.startswith(ACCENT_BORDER_PREFIXES):
         return ACCENT_LINE
-    if name.startswith(TRIPLE_BORDER_PREFIXES):
-        return TRIPLE_LINE
+    if name.startswith(BUTTON_BORDER_PREFIXES):
+        return DOUBLE_LINE
     return DOUBLE_LINE if name.startswith(DOUBLE_BORDER_PREFIXES) else LINE_LAYOUT
 
 
