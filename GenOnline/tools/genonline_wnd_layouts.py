@@ -2083,6 +2083,9 @@ def build(retail, game="zerohour"):
             results.append((name, text, out, info))
             continue
         if game == "generals":
+            # the other online layouts come from data/core, which the Generals pack holds too
+            if shipped_name(name).rsplit("/", 1)[-1] not in GENERALS_LAYOUTS:
+                continue
             try:
                 out, info = align(add_setup_windows(remap_colors(text), name), name)
                 out = finish(out, name)
