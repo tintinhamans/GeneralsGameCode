@@ -5,7 +5,7 @@ params:
   border: "47 55 168 255"
   disabled_fill: "64 64 64 255"
   disabled_border: "254 254 254 255"
-  hilite_fill: "0 227 255 255"
+  hilite_fill: "98 109 250 255"
   hilite_border: "254 254 254 255"
   spare: "255 255 255 255"
 callbacks: {system: PassMessagesToParentSystem}

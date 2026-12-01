@@ -391,7 +391,7 @@ SETUP_ADDED_WINDOWS = {
 }
 
 # kit colours of the menu colour fixes (kit_colors), the colours of the kit art (GenOnline/tools/genonline_ui_kit.py BUTTON_STATES)
-KIT_HILITE = (0, 227, 255)           # the control edge, the retail cyan
+KIT_HILITE = (98, 109, 250)          # the control edge
 KIT_DISABLED_LINE = (78, 80, 115)
 KIT_BUTTON_FILL = (7, 10, 24)
 KIT_HILITE_FILL = (43, 52, 184)
@@ -401,7 +401,7 @@ KIT_DISABLED_TEXT = (133, 137, 197)  # #8589C5, the disabled content of the kit 
 DIM_DISABLED_TEXT = {(62, 64, 92), (122, 48, 1)}  # retail disabled button and combo text, 2.0:1 and 2.2:1 on it
 WHITE_MIN = 240            # a border whose channels are all at least this is a retail white frame
 RARE_DISABLED_FILLS = {(64, 64, 64)}  # the editor default disabled fill of panels and static text
-RARE_HILITE_FILLS = {(0, 128, 0), (0, 0, 255), (47, 55, 168), (98, 109, 250), (0, 227, 255), (255, 255, 255)}  # their hover fills
+RARE_HILITE_FILLS = {(0, 128, 0), (0, 0, 255), (47, 55, 168), (98, 109, 250), (255, 255, 255)}  # their hover fills
 # state -> (fill, line) of the normal and the selected slot of a colour drawn push button, hover selected is pushed
 KIT_BUTTON_SLOTS = {
     "ENABLED": ((KIT_BUTTON_FILL, KIT_HILITE), (KIT_PUSHED_FILL, KIT_HILITE)),
@@ -1941,16 +1941,13 @@ def blank_layout(text, name):
 
 
 def hide_windows(text, name):
-    """The layout with the windows of HIDDEN_WINDOWS marked HIDDEN, for every game, a window the game layout lacks is skipped."""
+    """The layout with the windows of HIDDEN_WINDOWS marked HIDDEN, for every game."""
     names = HIDDEN_WINDOWS.get(name) if name else None
     if not names:
         return text
-    windows = {}
-    for win in parse_windows(text).walk():
-        windows.setdefault(win.name, win)
-    by_name = {n: windows[n] for n in names if n in windows}
+    by_name = _named(parse_windows(text), dict.fromkeys(names))
     edits = []
-    for window_name in by_name:
+    for window_name in names:
         win = by_name[window_name]
         if "HIDDEN" in win.status:
             continue
