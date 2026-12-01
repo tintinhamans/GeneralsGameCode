@@ -50,7 +50,7 @@ EXTRUDE = 1        # retail pixels of padding around each piece (SCALE texels)
 SUPERSAMPLE = 2    # samples per texel and axis
 # edge line width in layout pixels, three-piece bars carry it as Border, so the engine keeps it fixed at any bar height.
 # The engine draws ceil(Border * H / 600 - 0.01) px, so 0.55 is one pixel up to 1090p and two pixels beyond it
-LINE_LAYOUT = 0.55
+LINE_LAYOUT = 1.0
 # the weight of the line under the open tab: heavier than the edge at every screen size (4 px beside 1 px at 1080p,
 # 3 px beside 1 px at 768p)
 ACCENT_LINE = 2.0
@@ -102,6 +102,7 @@ TRANSPARENT = (0.0, 0.0, 0.0, 0.0)
 # the kit's own: flat, one line weight, no stripes, bevels or glows.
 EDGE = rgba("#00E3FF")            # the one line every control carries at rest, the retail cyan
 EDGE_OFF = rgba("#4E5073")        # that line on a disabled control
+BAR = rgba("#626DFA")             # the filled part of a slider and the scroll thumb, a quieter blue than the edge
 FRAME = rgba("#2F37A8")           # windows, lists, panels, tab strips and tracks
 ACCENT = rgba("#BAFF0C")          # live: the text and icon of a control under the mouse
 FILL = rgba("#070A18", 0.82)      # every control at rest, buttons and text fields alike
@@ -147,12 +148,12 @@ TABS = {
     "Disabled": (TRANSPARENT, TRANSPARENT, LINE_LAYOUT),
 }
 # horizontal slider blocks: (edge line, fill)
-SLIDER_ON = (EDGE, EDGE)
+SLIDER_ON = (BAR, BAR)
 SLIDER_OFF = (FRAME, FILL)
 SLIDER_HOVER = rgba("#2B34B8", 0.25)
 # track slider (drawn only by the GO track slider draw): plain flat bars with square ends, no outline
 SLIDER_TRACK = FRAME
-SLIDER_FILL = EDGE
+SLIDER_FILL = BAR
 # the thumb is a plain bar at the value, 4 units wide and 1.75 track heights tall (W3DHorizontalSlider)
 SLIDER_MARKER = {
     "": GLYPH,
@@ -192,7 +193,7 @@ PLAYER_STARTS = {
 }
 # scroll bar thumb: a slim plain bar in the middle of the thumb rect, lighter under the mouse or dragged
 SCROLL_THUMBS = {
-    "Enabled": EDGE,
+    "Enabled": BAR,
     "Hilite": LIGHT,
     "HiliteSelected": LIGHT,
     "Disabled": EDGE_OFF,
