@@ -54,6 +54,7 @@ LINE_LAYOUT = 1.0
 # a control edge is two lines of LINE_LAYOUT, so the Border of its images covers both. Every line is a whole layout unit, so it
 # stays a whole number of texels at any texture reduction, and a line thinner than a texel would blend into the fill
 DOUBLE_LINE = 2.0 * LINE_LAYOUT
+TRIPLE_LINE = 3.0 * LINE_LAYOUT
 # the weight of the line under the open tab: heavier than the edge at every screen size (4 px beside 1 px at 1080p,
 # 3 px beside 1 px at 768p)
 ACCENT_LINE = 2.0
@@ -63,8 +64,10 @@ ACCENT_LINE = 2.0
 BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton",
                    "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
 # the bordered images that carry the two line edge, their Border is DOUBLE_LINE
-DOUBLE_BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton",
-                          "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-")
+DOUBLE_BORDER_PREFIXES = ("TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton")
+# images with the retail button edge of three lines, blue, cyan and blue
+TRIPLE_BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh",
+                          "Active-", "Disabled-")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
 # the open tab carries the accent line as its Border, so the line rounds to the same weight at every screen size
@@ -120,6 +123,7 @@ FILL_OFF = rgba("#070A18", 0.55)
 HOVER_FILL = rgba("#2B34B8", 0.92)
 PRESSED_FILL = rgba("#4049CD", 0.92)
 GLOW = rgba("#343EC8", 0.92)      # the middle of a button under the mouse
+BUTTON_FILL = rgba("#000000", 0.5)  # the retail button fill, half transparent black
 ROW_FILL = rgba("#5B66FF", 0.6)   # a chosen row, the retail row blue
 FIELD_LIT = rgba("#FEFEFE")       # inner line of a text field under the mouse or in use, white (own hex so the Generals theme can recolour it)
 FOCUS_FILL = rgba("#2B34B8", 0.45)  # a text field in use
@@ -141,9 +145,9 @@ CONTROL = {
 # state -> (outer line, inner line) of a button and of the icon boxes drawn like one
 BUTTON_LINES = {
     "Enabled": (BUTTON_EDGE, EDGE),
-    "Hilite": (BUTTON_EDGE, EDGE),
-    "HiliteSelected": (BUTTON_EDGE, EDGE),
-    "Pushed": (BUTTON_EDGE, EDGE),
+    "Hilite": (BAR, EDGE),
+    "HiliteSelected": (BAR, EDGE),
+    "Pushed": (BAR, EDGE),
     "Disabled": (EDGE_OFF, EDGE_OFF),
 }
 # the glow a text button shows under the mouse and pushed: state -> the colour of its middle, the fill fades to it
@@ -308,10 +312,9 @@ def ease(t):
     return t * t * (3.0 - 2.0 * t)
 
 
-def glow_fill(w, h, side, fill, glow):
+def glow_fill(w, h, side, fill, glow, inset=DOUBLE_LINE):
     """The fill of a button under the mouse: glow in the middle, fading to fill at the edge lines. The ramp runs along the
     end cap of a left or right piece and is full on a middle piece, so the three pieces join without a seam."""
-    inset = DOUBLE_LINE
     rise_y, rise_x = 0.3 * h - inset, 0.45 * w - inset
 
     def at(x, y):
@@ -327,39 +330,40 @@ def glow_fill(w, h, side, fill, glow):
 
 
 def double_piece(w, h, side, lines, fill):
-    """A piece with the two line edge: the outer line, then the inner line, then the fill (a colour or a function of x, y)."""
+    """A piece with an edge of one line weight per colour in lines, from the outside in, then the fill (a colour or a function
+    of x, y)."""
     left, right = ends(side)
-    outer, inner = lines
 
     def sample(x, y):
         d = edge(x, y, w, h, left, right)
-        if d < LINE_LAYOUT:
-            return outer
-        if d < DOUBLE_LINE:
-            return inner
+        ring = int(d / LINE_LAYOUT)
+        if ring < len(lines):
+            return lines[ring]
         return fill(x, y) if callable(fill) else fill
 
     return paint(w, h, sample)
 
 
 def text_button_piece(w, h, side, state):
-    """A text button piece: the two button lines over the fill of the state, which glows under the mouse and pushed."""
-    _, fill, _ = CONTROL[state]
+    """A text button piece: the retail three lines over the half transparent fill, which glows under the mouse and pushed.
+    The glow starts two line weights inside the edge, as in the retail art."""
+    outer, inner = BUTTON_LINES[state]
     glow = BUTTON_GLOW.get(state)
-    return double_piece(w, h, side, BUTTON_LINES[state], glow_fill(w, h, side, FILL, glow) if glow else fill)
+    fill = BUTTON_FILL if state != "Disabled" else FILL_OFF
+    lines = (outer, inner, outer)
+    return double_piece(w, h, side, lines, glow_fill(w, h, side, fill, glow, TRIPLE_LINE + 2.0 * LINE_LAYOUT) if glow else fill)
 
 
 def symbol_piece(w, h, state, glyph_hit):
-    """An icon button or check box: the control box with the two button lines and its glyph in the content colour."""
+    """An icon button or check box: the control box with the retail three button lines and its glyph in the content colour."""
     _, fill, glyph = CONTROL[state]
     outer, inner = BUTTON_LINES[state]
+    lines = (outer, inner, outer)
 
     def sample(x, y):
-        d = edge(x, y, w, h, True, True)
-        if d < LINE_LAYOUT:
-            return outer
-        if d < DOUBLE_LINE:
-            return inner
+        ring = int(edge(x, y, w, h, True, True) / LINE_LAYOUT)
+        if ring < len(lines):
+            return lines[ring]
         return glyph if glyph_hit(x, y) else fill
 
     return paint(w, h, sample)
@@ -1677,6 +1681,8 @@ def border_of(name):
     edge, else the kit line."""
     if name.startswith(ACCENT_BORDER_PREFIXES):
         return ACCENT_LINE
+    if name.startswith(TRIPLE_BORDER_PREFIXES):
+        return TRIPLE_LINE
     return DOUBLE_LINE if name.startswith(DOUBLE_BORDER_PREFIXES) else LINE_LAYOUT
 
 
