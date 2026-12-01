@@ -119,8 +119,8 @@ static void drawButtonText( GameWindow *window, WinInstanceData *instData )
 		dropColor = window->winGetDisabledTextBorderColor();
 	}
 #if defined(GENONLINE)
-	// GenOnline @tweak arcticdolphin 01/12/2026 A chosen check like button that draws the open tab art draws its text in the hilite colour, so it stands out from the closed tabs.
-	else if( BitIsSet( instData->getState(), WIN_STATE_HILITED ) || isOpenKitTab( window, instData ) )
+	// GenOnline @tweak arcticdolphin 28/11/2026 A chosen check like button that draws the open tab art keeps its text colour under the mouse, like an open tab.
+	else if( BitIsSet( instData->getState(), WIN_STATE_HILITED ) && isOpenKitTab( window, instData ) == FALSE )
 #else
 	else if( BitIsSet( instData->getState(), WIN_STATE_HILITED ) )
 #endif

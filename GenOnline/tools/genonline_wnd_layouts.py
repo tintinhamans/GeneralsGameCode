@@ -424,10 +424,8 @@ CONTROL_TEXT_KINDS = ("PUSHBUTTON", "CHECKBOX", "RADIOBUTTON", "COMBOBOX", "ENTR
 KIT_TEXT = (255, 255, 255)
 KIT_HOVER_TEXT = (186, 255, 12)
 CONTROL_TEXT = ((ENABLED_TEXT_RE, KIT_TEXT), (DISABLED_TEXT_RE, KIT_DISABLED_TEXT), (HILITE_TEXT_RE, KIT_HOVER_TEXT))
-# tabs, the windows that draw the RadioButton art in every layout: a closed tab is dim, the open tab and the tab under the
-# mouse are white (the engine draws an open tab in its hilite colour)
+# tabs, the windows that draw the RadioButton art, take the control text colours in every layout, in-game ones too
 TAB_ART = "IMAGE: RadioButton"
-TAB_TEXT = ((ENABLED_TEXT_RE, KIT_DISABLED_TEXT), (DISABLED_TEXT_RE, KIT_DISABLED_TEXT), (HILITE_TEXT_RE, KIT_TEXT))
 
 # map preview windows: their first enabled border colour is the frame colour W3DDrawMapPreview draws
 MAP_PREVIEW_CALLBACK = "W3DDrawMapPreview"
@@ -1632,7 +1630,7 @@ def _near_white(rgb):
 def kit_colors(text, name):
     """Give a menu layout the kit colours where retail left white frames, editor default slots, colour drawn buttons
     and dim disabled text, and its controls the control text colours. A menu shown in a match only takes the control
-    text colours, and an in-game layout only the tab text colours."""
+    text colours, and an in-game layout only its tabs."""
     full_pass = _uses_go_templates(name)
     menu = full_pass or (name or "").replace("\\", "/").lower().startswith("window/menus/")
     edits = []
@@ -1649,7 +1647,7 @@ def kit_colors(text, name):
         if not menu and not tab:
             continue
         if win.kind in CONTROL_TEXT_KINDS or tab:
-            for pattern, colour in TAB_TEXT if tab else CONTROL_TEXT:
+            for pattern, colour in CONTROL_TEXT:
                 # typed text keeps its colour under the mouse and with focus
                 if win.kind == "ENTRYFIELD" and pattern is HILITE_TEXT_RE:
                     colour = KIT_TEXT
