@@ -937,7 +937,7 @@ void GenOnlineSocialInterface::OnRealtimeLobbyInvite(const GenOnlineRealtime::Lo
 		return;
 	}
 	std::wstring text = from_utf8(event.from_name) + L" invited you to " + from_utf8(FilterInboundText(event.lobby_name, event.from_user_id));
-	const std::wstring details = from_utf8(event.map_name) + L" · " + std::to_wstring(event.players) + L"/" + std::to_wstring(event.max_players);
+	const std::wstring details = from_utf8(event.map_name) + L" \x00B7 " + std::to_wstring(event.players) + L"/" + std::to_wstring(event.max_players);
 	if (!event.from_name.empty() && !m_mapConversationNames.contains(event.from_user_id))
 	{
 		m_mapConversationNames[event.from_user_id] = event.from_name;

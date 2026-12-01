@@ -314,7 +314,7 @@ Int drawCardAt(Int left, Int top, Bool paint)
 		GenOnlineGetPersona(stats, &rankImage, &generalImage, &rankName);
 		if (!s_info.activity.isEmpty() && !relationText.isEmpty())
 		{
-			rankName.concat(L" · ");
+			rankName.concat(L" \x00B7 ");
 			rankName.concat(relationText);
 		}
 		drawText(s_textSmall, rankName, textLeft, lineTop, lineTop + row, right - pad, muted());

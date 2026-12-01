@@ -953,16 +953,16 @@ void GenOnlinePopulatePlayerInfoWindows( AsciiString parentWindowName )
 			win = findWindow(parentWindow, parentWindowName, "StaticTextRank");
 			if (win)
 			{
-				// The persona shows its user ID to its own player and to staff who may inspect players.
+				// The persona popup shows its user ID to its own player and to staff who may inspect players. The welcome and quick match screens leave it out.
 				GenOnlineAuthInterface *selfAuth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
-				if (GenOnlineRealtime::ShowsUserIDOnPersona(lookAtPlayerID, selfAuth != nullptr ? selfAuth->GetUserID() : -1,
+				if (parentWindowName == "PopupPlayerInfo.wnd" && GenOnlineRealtime::ShowsUserIDOnPersona(lookAtPlayerID, selfAuth != nullptr ? selfAuth->GetUserID() : -1,
 					GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_INSPECT_PLAYERS)))
 				{
 					UnicodeString id;
 					id.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUserIDShort", L"ID %lld"), static_cast<long long>(lookAtPlayerID));
 					if (!rankStr.isEmpty())
 					{
-						rankStr.concat(L" · ");
+						rankStr.concat(L" \x00B7 ");
 					}
 					rankStr.concat(id);
 				}
