@@ -8,7 +8,7 @@ layout_block: {init: OptionsMenuInit, update: OptionsMenuUpdate, shutdown: Optio
 tokens:
   frame_inset: 12     # frame edge to its content
   frame_header: 32    # band above the tab row holding the screen title
-  body_top: 11        # frame line to the first page: a frame inset below the tab row, less the 1 unit line
+  body_top: 12        # tab row to the first page: a frame inset
   section_gap: 10     # between sections and above the button row
   column_gap: 16      # between the left and right column of a page
   button_gap: 4       # between the buttons
@@ -29,7 +29,8 @@ tokens:
   button_h: 32
   tab_w: 81           # six tabs and their gaps fill the content width
   tab_gap: 2
-  tab_h: 24           # the full tab row, so the accent line of the open tab sits on the line under the row
+  tab_h: 24           # the full tab row, the bottom line of a closed tab is the line under the row
+  tab_line_top: 23    # the 1 unit line at the bottom of the tab row
 
 components:
   # one row of a page: the label takes what the control column leaves, the controls are centred on the row
@@ -80,14 +81,21 @@ windows:
                       - {component: title, id: options_title, text: "GUI:Options", left: text_inset, w: 264}
                 - row:
                     h: tab_h
-                    pad: [0, frame_inset, 0, frame_inset]
-                    gap: tab_gap
                     items:
-                      # the options code fills in the tab texts and shows one page at a time
-                      - repeat:
-                          each: [{n: Gameplay}, {n: Display}, {n: Graphics}, {n: Audio}, {n: Interface}, {n: Network}]
-                          item: {component: tab_button, name: "ButtonTab{n}"}
-                - {component: line, name: Line}
+                      # the line under the tab row runs beside the tabs and under the closed tabs, so the open tab opens into its page
+                      - {component: line, id: TabLineLeft, w: frame_inset, top: tab_line_top}
+                      - {component: tab_button, name: ButtonTabGameplay}
+                      - {component: line, id: TabLineGameplay, w: tab_gap, top: tab_line_top}
+                      - {component: tab_button, name: ButtonTabDisplay}
+                      - {component: line, id: TabLineDisplay, w: tab_gap, top: tab_line_top}
+                      - {component: tab_button, name: ButtonTabGraphics}
+                      - {component: line, id: TabLineGraphics, w: tab_gap, top: tab_line_top}
+                      - {component: tab_button, name: ButtonTabAudio}
+                      - {component: line, id: TabLineAudio, w: tab_gap, top: tab_line_top}
+                      - {component: tab_button, name: ButtonTabInterface}
+                      - {component: line, id: TabLineInterface, w: tab_gap, top: tab_line_top}
+                      - {component: tab_button, name: ButtonTabNetwork}
+                      - {component: line, id: TabLineRight, top: tab_line_top}
                 - column:
                     pad: [body_top, frame_inset, frame_inset, frame_inset]
                     gap: section_gap

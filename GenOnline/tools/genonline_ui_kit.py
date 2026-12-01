@@ -62,6 +62,8 @@ BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "Combo
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
 # the open tab carries that weight as its Border, so it rounds to the same weight at every screen size
 ACCENT_BORDER_PREFIXES = ("RadioButtonHilighted", "RadioButtonPushed")
+# a closed tab has the weight of the 1 unit divider lines, so its bottom line continues the line beside the tabs
+TAB_LINE = 1.0
 BOX_LINE = (1.25 * 1.2, 1.45 * 1.2)  # slider blocks: 11x13 art drawn as squares, so the line differs per axis; small, so a thinner line
 
 
@@ -1592,8 +1594,10 @@ def ini_text(items, placements, height, texture_name=TEXTURE_NAME, atlas_width=A
 
 
 def border_of(name):
-    """The Border of a bordered image in layout pixels: the heavier weight for the open tab, else the kit line."""
-    return ACCENT_LINE if name.startswith(ACCENT_BORDER_PREFIXES) else LINE_LAYOUT
+    """The Border of a bordered image in layout pixels: the heavier weight for the open tab, the divider weight for a closed tab, else the kit line."""
+    if name.startswith(ACCENT_BORDER_PREFIXES):
+        return ACCENT_LINE
+    return TAB_LINE if name.startswith("RadioButton") else LINE_LAYOUT
 
 
 # the atlases that take the colours of a theme, they go into the folder of the theme
