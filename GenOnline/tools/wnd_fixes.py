@@ -65,39 +65,45 @@ _GENERALS_ADDED = {"CheckBoxUseStats", "CheckboxLimitSuperweapons", "CheckBoxLim
                    "MaxCameraHeightLabel", "ComboBoxMaxCameraHeight"}
 
 
+# the side totals of the welcome screen under the rank card: the heading, the panel and one row per side, in both games
+WELCOME_COMMUNITY = {
+    "StaticTextCommunity": (47, 257, 211, 279),
+    "CommunityInfoParent": (47, 283, 211, 415),
+    "PercentUSA": (53, 289, 205, 325),
+    "PercentChina": (53, 331, 205, 367),
+    "PercentGLA": (53, 373, 205, 409),
+}
+# the Zero Hour general check boxes, which the welcome menu code hides because it shows one total per side
+WELCOME_GENERALS = ("AmericaSuperWeaponGeneral", "AmericaLaserGeneral", "AmericaAirForceGeneral", "ChinaTankGeneral", "ChinaInfantryGeneral",
+                    "ChinaNukeGeneral", "GLAToxinGeneral", "GLADemolitionGeneral", "GLAStealthGeneral")
+
+
 def _welcome_rects(zero_hour):
-    """Layout of the welcome screen: the message box left of the four buttons, the rank card and the army stats grid in a row under
-    both, Main Menu at the Back button position. The Generals stats boxes are not in its retail layout, the generator places them."""
+    """Layout of the welcome screen: the player column with the rank card over the side totals at the left, the message box in
+    the middle down to the Main Menu button, the four buttons over Main Menu at the right. The Generals side boxes are not in its
+    retail layout, the generator places them at WELCOME_COMMUNITY."""
     p = "WOLWelcomeMenu.wnd:"
     rects = {
-        p + "InfoListbox": (47, 89, 575, 349),
+        p + "InfoListbox": (217, 89, 575, 553),
         p + "ButtonQuickMatch": (581, 89, 753, 124),
         p + "ButtonCustomMatch": (581, 132, 753, 167),
         p + "ButtonMyInfo": (581, 175, 753, 210),
         p + "ButtonOptions": (581, 218, 753, 253),
         p + "ButtonBuddies": (581, 261, 753, 296),
         p + "ButtonBack": (581, 517, 753, 553),
-        p + "PlayerInfoParent": (47, 355, 753, 511),
-        p + "StaticTextRank": (47, 355, 175, 379),
-        p + "RankBorder": (47, 383, 175, 511),
-        p + "RankLine": (47, 509, 175, 510),
-        p + "ProgressBarRank": (47, 487, 175, 511),
-        p + "WinRank": (47, 383, 175, 511),
+        p + "PlayerInfoParent": (47, 89, 211, 553),
+        p + "StaticTextRank": (47, 89, 211, 111),
+        p + "RankBorder": (65, 117, 193, 245),
+        p + "RankLine": (65, 243, 193, 244),
+        p + "ProgressBarRank": (65, 221, 193, 245),
+        p + "WinRank": (65, 117, 193, 245),
     }
     if not zero_hour:
         return rects
-    rects.update({
-        p + "FactionImage": (127, 463, 175, 511),
-        p + "StaticTextCommunity": (181, 355, 753, 379),
-        p + "CommunityInfoParent": (181, 383, 753, 511),
-    })
-    armies = (("USA", "AmericaSuperWeaponGeneral", "AmericaLaserGeneral", "AmericaAirForceGeneral"),
-              ("China", "ChinaTankGeneral", "ChinaInfantryGeneral", "ChinaNukeGeneral"),
-              ("GLA", "GLAToxinGeneral", "GLADemolitionGeneral", "GLAStealthGeneral"))
-    for row, names in enumerate(armies):
-        for column, name in enumerate(names):
-            left, top = 187 + 140 * column, 387 + 42 * row
-            rects[p + "Percent" + name] = (left, top, left + 140, top + 36)
+    rects[p + "FactionImage"] = (145, 197, 193, 245)
+    rects.update({p + name: rect for name, rect in WELCOME_COMMUNITY.items()})
+    for name in WELCOME_GENERALS:
+        rects[p + "Percent" + name] = WELCOME_COMMUNITY["PercentUSA"]
     return rects
 
 

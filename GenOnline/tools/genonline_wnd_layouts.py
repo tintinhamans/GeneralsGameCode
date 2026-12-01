@@ -130,7 +130,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wnd_fixes import BLANK_LAYOUTS, FIXES, GENERALS_FIXES, HEADINGS, HIDDEN_WINDOWS, LIST_HEADERS, _GENERALS_ADDED, _setup_rects  # noqa: E402
+from wnd_fixes import BLANK_LAYOUTS, FIXES, GENERALS_FIXES, HEADINGS, HIDDEN_WINDOWS, LIST_HEADERS, WELCOME_COMMUNITY, _GENERALS_ADDED, _setup_rects  # noqa: E402
 import wnd_yaml  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -2250,9 +2250,7 @@ def write_review(results, path=REVIEW):
 # into the Percent<Side> check boxes from the global stats. The Generals retail layout only has inert winner texts there, so the build
 # takes the check boxes and the heading from the Zero Hour GenOnline layout and swaps the Zero Hour faction images for the Generals logos.
 COMMUNITY_LOGOS = {"USA_Logo": "SAFactionLogo96_US", "China_Logo": "SNFactionLogo96_China", "GLA_Logo": "SUFactionLogo96_GLA"}
-COMMUNITY_BOX_LEFT = {"PercentUSA": 187, "PercentChina": 373, "PercentGLA": 559}  # one row of three boxes centred in the panel
-COMMUNITY_BOX_TOP, COMMUNITY_BOX_SIZE = 429, (186, 36)
-COMMUNITY_HEADING_RECT, COMMUNITY_PANEL_RECT = (181, 355, 753, 379), (181, 383, 753, 511)  # as the Zero Hour layout of wnd_fixes.py
+COMMUNITY_BOXES = ("PercentUSA", "PercentChina", "PercentGLA")  # placed at their WELCOME_COMMUNITY rects of wnd_fixes.py
 COMMUNITY_INERT_RE = re.compile(r"StaticText(USA|China|GLA|Winners)(Today|LastWeek)")
 SCREENRECT_RE = re.compile(r"(SCREENRECT[ 	]*=[ 	]*UPPERLEFT:[ 	]*)-?\d+([ 	]+)-?\d+([ 	]*,\s*BOTTOMRIGHT:[ 	]*)-?\d+([ 	]+)-?\d+")
 
@@ -2298,19 +2296,19 @@ def generals_community_panel(text):
 
     child_line = text[child_line_start(inert[0]):inert[0].block[0]]
     boxes = []
-    for name, left in COMMUNITY_BOX_LEFT.items():
+    for name in COMMUNITY_BOXES:
         block = zero_hour[zero_windows[name].block[0]:zero_windows[name].block[1]]
         for zero_hour_image, logo in COMMUNITY_LOGOS.items():
             block = block.replace(f"IMAGE: {zero_hour_image},", f"IMAGE: {logo},")
         block = re.sub(r"IMAGE: \w+General_slvr,", "IMAGE: NoImage,", block)
-        boxes.append(child_line + with_rect(block, (left, COMMUNITY_BOX_TOP, left + COMMUNITY_BOX_SIZE[0], COMMUNITY_BOX_TOP + COMMUNITY_BOX_SIZE[1])))
+        boxes.append(child_line + with_rect(block, WELCOME_COMMUNITY[name]))
     title = zero_hour[zero_windows["StaticTextCommunity"].block[0]:zero_windows["StaticTextCommunity"].block[1]]
     edits = [(child_line_start(w), w.block[1], "") for w in inert]
     edits[0] = (edits[0][0], inert[0].block[1], "".join(boxes))
-    edits.append((heading.block[0], heading.block[1], with_rect(title, COMMUNITY_HEADING_RECT)))
+    edits.append((heading.block[0], heading.block[1], with_rect(title, WELCOME_COMMUNITY["StaticTextCommunity"])))
     panel = inert[0].parent
     panel_rect = SCREENRECT_RE.search(text, panel.block[0])
-    edits.append((panel_rect.start(), panel_rect.end(), with_rect(panel_rect.group(0), COMMUNITY_PANEL_RECT)))
+    edits.append((panel_rect.start(), panel_rect.end(), with_rect(panel_rect.group(0), WELCOME_COMMUNITY["CommunityInfoParent"])))
     for start, end, replacement in sorted(edits, reverse=True):
         text = text[:start] + replacement + text[end:]
     return text
