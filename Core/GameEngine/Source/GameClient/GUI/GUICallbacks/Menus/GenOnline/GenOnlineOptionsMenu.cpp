@@ -36,6 +36,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GadgetComboBox.h"
 #include "GameClient/GadgetPushButton.h"
+#include "GameClient/GenOnlineUIKit.h"
 #include "GameClient/GadgetSlider.h"
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetTextEntry.h"
@@ -500,6 +501,7 @@ static void optionShowTab(Int shown)
 		if (GameWindow *tab = optionControl(std::string("ButtonTab") + optionTabs[i]))
 		{
 			GadgetCheckLikeButtonSetVisualCheck(tab, i == shown);
+			GenOnlineSetKitTabEnds(tab, i > 0, i == shown - 1);
 		}
 	}
 }
@@ -537,8 +539,8 @@ static const OptionText optionTexts[] =
 	{ "SectionGameplay1", L"Commands", nullptr, nullptr },
 	{ "SectionGameplay2", L"Observing", nullptr, nullptr },
 	{ "SectionGameplay3", L"Replays", nullptr, nullptr },
-	{ "SectionGameplay4", L"Scrolling", nullptr, nullptr },
-	{ "SectionGameplay5", L"Camera", nullptr, nullptr },
+	{ "SectionGameplay4", L"Camera", nullptr, nullptr },
+	{ "SectionGameplay5", L"Mouse scrolling", nullptr, nullptr },
 	{ "SectionDisplay1", L"Screen", nullptr, nullptr },
 	{ "SectionDisplay2", L"Screenshots", nullptr, nullptr },
 	{ "SectionDisplay3", L"Keep cursor in window", nullptr, nullptr },
@@ -555,7 +557,7 @@ static const OptionText optionTexts[] =
 	{ "SectionNetwork1", L"Generals Online", nullptr, nullptr },
 	{ "SectionNetwork2", L"LAN", nullptr, nullptr },
 
-	{ "ComboBoxDisplayModeLabel", L"Display mode", "ComboBoxDisplayMode", L"Fullscreen or windowed. Applies at the next start. -win or -fullscreen on the command line wins." },
+	{ "ComboBoxDisplayModeLabel", L"Display mode", "ComboBoxDisplayMode", L"Fullscreen or windowed. Applies after a restart. -win or -fullscreen on the command line wins." },
 	{ "SliderTransitionSpeedLabel", L"Menu animation speed", "SliderTransitionSpeed", L"How fast menu windows slide in and out." },
 	{ "ComboBoxFpsLimitLabel", L"Frame rate limit", "ComboBoxFpsLimit", L"The most frames the game draws per second." },
 	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
@@ -566,11 +568,11 @@ static const OptionText optionTexts[] =
 	{ "ComboBoxJpegQualityLabel", L"JPEG quality", "ComboBoxJpegQuality", L"The quality of screenshots saved as JPEG." },
 	{ "SliderMoneyVolumeLabel", L"Money volume", "SliderMoneyVolume", L"The volume of the sound that plays while money is spent or earned." },
 	{ "CheckRightMouseScrollLabel", L"Right mouse scrolling", "CheckRightMouseScroll", L"Scrolls the view with the right mouse button when the alternate mouse mode is on." },
-	{ "CheckEdgeScrollFullscreenLabel", L"Edge scrolling, fullscreen", "CheckEdgeScrollFullscreen", L"Scrolls the view when the cursor touches the screen edge." },
-	{ "CheckEdgeScrollWindowedLabel", L"Edge scrolling, windowed", "CheckEdgeScrollWindowed", L"Scrolls the view when the cursor touches the window edge." },
-	{ "SliderCameraRotateLabel", L"Camera rotation speed", "SliderCameraRotate", L"How fast the keyboard rotates the camera." },
-	{ "SliderCameraPitchLabel", L"Camera pitch speed", "SliderCameraPitch", L"How fast the keyboard tilts the camera." },
-	{ "SliderCameraZoomLabel", L"Camera zoom speed", "SliderCameraZoom", L"How fast the keyboard and the mouse wheel zoom the camera." },
+	{ "CheckEdgeScrollFullscreenLabel", L"Edge scrolling, fullscreen", "CheckEdgeScrollFullscreen", L"Scrolls the view when the cursor touches the screen edge. Needs the cursor kept in the window in game, on the Display page." },
+	{ "CheckEdgeScrollWindowedLabel", L"Edge scrolling, windowed", "CheckEdgeScrollWindowed", L"Scrolls the view when the cursor touches the window edge. Needs the cursor kept in the window in game, on the Display page." },
+	{ "SliderCameraRotateLabel", L"Rotation speed", "SliderCameraRotate", L"How fast the keyboard rotates the camera." },
+	{ "SliderCameraPitchLabel", L"Pitch speed", "SliderCameraPitch", L"How fast the keyboard tilts the camera." },
+	{ "SliderCameraZoomLabel", L"Zoom speed", "SliderCameraZoom", L"How fast the keyboard and the mouse wheel zoom the camera." },
 	{ "CheckPlayerObserverLabel", L"Player observer", "CheckPlayerObserver", L"Lets a player switch to observing the other players during a game." },
 	{ "CheckMoneyPerMinuteLabel", L"Money per minute", "CheckMoneyPerMinute", L"Shows the income per minute next to the money." },
 	{ "CheckArchiveReplaysLabel", L"Archive replays", "CheckArchiveReplays", L"Moves the replays of earlier sessions into an archive folder." },
@@ -593,6 +595,68 @@ static const OptionText optionTexts[] =
 	{ "RequestAcceptedLabel", L"Request accepted", nullptr, nullptr },
 	{ "RequestReceivedLabel", L"Request received", nullptr, nullptr },
 };
+
+struct OptionLater
+{
+	const char *label;
+	bool restart;
+};
+
+// The settings the running game cannot take, so their label says when they apply.
+static const OptionLater optionsLater[] =
+{
+	{ "ComboBoxDisplayModeLabel", true },
+	{ "CheckPlayerObserverLabel", false },
+	{ "CheckShowPropsLabel", false },
+	{ "CheckExtraAnimationsLabel", false },
+};
+
+static void optionLaterInit()
+{
+	const UnicodeString restart = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineAppliesAfterRestart", L"(after restart)");
+	const UnicodeString nextMatch = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineAppliesNextMatch", L"(next match)");
+	for (const OptionLater &entry : optionsLater)
+	{
+		GameWindow *window = optionControl(entry.label);
+		if (window == nullptr)
+		{
+			continue;
+		}
+		const UnicodeString &note = entry.restart ? restart : nextMatch;
+		UnicodeString text = GadgetStaticTextGetText(window);
+		const std::wstring current(text.str());
+		const std::wstring suffix(note.str());
+		if (current.size() >= suffix.size() && current.compare(current.size() - suffix.size(), suffix.size(), suffix) == 0)
+		{
+			continue;
+		}
+		text.concat(L" ");
+		text.concat(note);
+		GadgetStaticTextSetText(window, text);
+	}
+}
+
+// A drop-down shows its tooltip over its arrow button and its field too, which are child windows of their own.
+static void optionComboTooltips(GameWindow *window)
+{
+	for (; window != nullptr; window = window->winGetNext())
+	{
+		WinInstanceData *data = window->winGetInstanceData();
+		if (BitIsSet(window->winGetStyle(), GWS_COMBO_BOX) && data->getTooltipTextLength() > 0)
+		{
+			const UnicodeString tip = data->getTooltipText();
+			if (GameWindow *button = GadgetComboBoxGetDropDownButton(window))
+			{
+				button->winSetTooltip(tip);
+			}
+			if (GameWindow *field = GadgetComboBoxGetEditBox(window))
+			{
+				field->winSetTooltip(tip);
+			}
+		}
+		optionComboTooltips(window->winGetChild());
+	}
+}
 
 static void optionTextsInit()
 {
@@ -1134,6 +1198,15 @@ void GenOnlineOptionsMenuInit( Bool locked, OptionPreferences &pref )
 {
 	OptionUpdateScope scope;
 	optionTextsInit();
+	optionLaterInit();
+	if (GameWindow *root = optionControl("ButtonTabGameplay"))
+	{
+		while (root->winGetParent() != nullptr)
+		{
+			root = root->winGetParent();
+		}
+		optionComboTooltips(root->winGetChild());
+	}
 	chatFilterInit();
 	networkInit();
 	optionValuesInit(pref);
@@ -1204,6 +1277,12 @@ Bool GenOnlineOptionsMenuAccept( OptionPreferences &pref )
 		}
 	}
 	optionPrefsAccept(pref);
+	// The readouts rebuild from the global sizes when the options are saved, which the game otherwise only reads at startup.
+	TheWritableGlobalData->m_renderFpsFontSize = pref.getRenderFpsFontSize();
+	TheWritableGlobalData->m_networkLatencyFontSize = pref.getNetworkLatencyFontSize();
+	TheWritableGlobalData->m_systemTimeFontSize = pref.getSystemTimeFontSize();
+	TheWritableGlobalData->m_gameTimeFontSize = pref.getGameTimeFontSize();
+	TheWritableGlobalData->m_playerInfoListFontSize = pref.getPlayerInfoListFontSize();
 	optionSettingsAccept();
 	return TRUE;
 }

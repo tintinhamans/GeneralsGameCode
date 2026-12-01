@@ -779,6 +779,10 @@ static void saveOptions()
 
 	//-------------------------------------------------------------------------------------------------
 	// Set User Font Scaling Percentage
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 01/12/2026 Remembers the text scale so a change rebuilds the screens at the end.
+	const Real oldFontAdjustment = TheGlobalLanguageData->m_userResolutionFontSizeAdjustment;
+#endif
 	val = pref->getResolutionFontAdjustment() * 100.0f; // TheSuperHackers @todo replace with options input when applicable
 	if (val >= 0 || val == -100)
 	{
@@ -866,6 +870,18 @@ static void saveOptions()
 		}
 	}
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 01/12/2026 A new text scale rebuilds the screens like a resolution change, so it applies while running.
+	if (TheGlobalLanguageData->m_userResolutionFontSizeAdjustment != oldFontAdjustment)
+	{
+		TheShell->recreateWindowLayouts();
+
+		TheInGameUI->recreateControlBar();
+		TheInGameUI->refreshCustomUiResources();
+		TheInGameUI->calcUnitInfoScaleFactor();
+	}
+
+#endif
 	// MUST NEVER ADD ANOTHER OPTION HERE AT THE END !
 }
 

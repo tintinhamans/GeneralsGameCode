@@ -21,14 +21,14 @@ tokens:
   slider_h: 12
   row_h: 28           # one label and its control
   control_w: 100      # the control column of a row, a check box sits at its right end
-  check_left: 76      # control_w less the 24 unit check box
+  check_size: 18      # the check box size of the game setup screens, so every menu shows one size
+  check_left: 82      # control_w less the check box
   friend_w: 52        # one check box column of the friend notifications
-  friend_left: 14     # friend_w less the 24 unit check box, halved
+  friend_left: 17     # friend_w less the check box, halved
   page_h: 377         # the tallest page, the Interface page
   button_w: 122
   button_h: 32
-  tab_w: 81           # six tabs and their gaps fill the content width
-  tab_gap: 2
+  tab_w: 83           # six tabs fill the content width, edge to edge
   tab_h: 24           # the full tab row, the bottom line of a closed tab is the line under the row
   tab_line_top: 23    # the 1 unit line at the bottom of the tab row
 
@@ -48,10 +48,10 @@ components:
     place: {left: 0, right: 0, h: slider_h, valign: middle}
   row_check:
     extends: checkbox
-    place: {left: check_left, right: 0, h: control_h, valign: middle}
+    place: {left: check_left, right: 0, h: check_size, valign: middle}
   friend_check:
     extends: checkbox
-    place: {left: friend_left, right: friend_left, h: control_h, valign: middle}
+    place: {left: friend_left, right: friend_left, h: check_size, valign: middle}
   friend_head:
     extends: label
     params: {centered: 1}
@@ -85,15 +85,10 @@ windows:
                       # the line under the tab row runs beside the tabs and under the closed tabs, so the open tab opens into its page
                       - {component: line, id: TabLineLeft, w: frame_inset, top: tab_line_top}
                       - {component: tab_button, name: ButtonTabGameplay}
-                      - {component: line, id: TabLineGameplay, w: tab_gap, top: tab_line_top}
                       - {component: tab_button, name: ButtonTabDisplay}
-                      - {component: line, id: TabLineDisplay, w: tab_gap, top: tab_line_top}
                       - {component: tab_button, name: ButtonTabGraphics}
-                      - {component: line, id: TabLineGraphics, w: tab_gap, top: tab_line_top}
                       - {component: tab_button, name: ButtonTabAudio}
-                      - {component: line, id: TabLineAudio, w: tab_gap, top: tab_line_top}
                       - {component: tab_button, name: ButtonTabInterface}
-                      - {component: line, id: TabLineInterface, w: tab_gap, top: tab_line_top}
                       - {component: tab_button, name: ButtonTabNetwork}
                       - {component: line, id: TabLineRight, top: tab_line_top}
                 - column:
@@ -160,17 +155,13 @@ windows:
                                                       columns: [fill, control_w]
                                                       items:
                                                         - {component: row_label, name: ScrollSpeedLabel, text: "GUI:ScrollSpeed"}
-                                                        - {component: row_slider, name: SliderScrollSpeed, tooltip: "ToolTip:ScrollSpeed", params: {min: 10, max: 1000}}
-                                                        - {component: row_label, name: CheckRightMouseScrollLabel}
-                                                        - {component: row_check, name: CheckRightMouseScroll}
-                                                        - {component: row_label, name: CheckEdgeScrollFullscreenLabel}
-                                                        - {component: row_check, name: CheckEdgeScrollFullscreen}
-                                                        - {component: row_label, name: CheckEdgeScrollWindowedLabel}
-                                                        - {component: row_check, name: CheckEdgeScrollWindowed}
-                                                        - {component: row_label, name: CheckBoxDrawAnchorLabel, text: "GUI:DrawScrollAnchor"}
-                                                        - {component: row_check, name: CheckBoxDrawAnchor}
-                                                        - {component: row_label, name: CheckBoxMoveAnchorLabel, text: "GUI:MoveScrollAnchor"}
-                                                        - {component: row_check, name: CheckBoxMoveAnchor}
+                                                        - {component: row_slider, name: SliderScrollSpeed, tooltip: "ToolTip:ScrollSpeed", params: {min: 10, max: 145}}
+                                                        - {component: row_label, name: SliderCameraRotateLabel}
+                                                        - {component: row_slider, name: SliderCameraRotate}
+                                                        - {component: row_label, name: SliderCameraPitchLabel}
+                                                        - {component: row_slider, name: SliderCameraPitch}
+                                                        - {component: row_label, name: SliderCameraZoomLabel}
+                                                        - {component: row_slider, name: SliderCameraZoom}
                                             - column:
                                                 items:
                                                   - {component: section_title, name: SectionGameplay5}
@@ -178,12 +169,16 @@ windows:
                                                   - grid:
                                                       columns: [fill, control_w]
                                                       items:
-                                                        - {component: row_label, name: SliderCameraRotateLabel}
-                                                        - {component: row_slider, name: SliderCameraRotate}
-                                                        - {component: row_label, name: SliderCameraPitchLabel}
-                                                        - {component: row_slider, name: SliderCameraPitch}
-                                                        - {component: row_label, name: SliderCameraZoomLabel}
-                                                        - {component: row_slider, name: SliderCameraZoom}
+                                                        - {component: row_label, name: CheckRightMouseScrollLabel}
+                                                        - {component: row_check, name: CheckRightMouseScroll}
+                                                        - {component: row_label, name: CheckBoxDrawAnchorLabel, text: "GUI:DrawScrollAnchor"}
+                                                        - {component: row_check, name: CheckBoxDrawAnchor}
+                                                        - {component: row_label, name: CheckBoxMoveAnchorLabel, text: "GUI:MoveScrollAnchor"}
+                                                        - {component: row_check, name: CheckBoxMoveAnchor}
+                                                        - {component: row_label, name: CheckEdgeScrollFullscreenLabel}
+                                                        - {component: row_check, name: CheckEdgeScrollFullscreen}
+                                                        - {component: row_label, name: CheckEdgeScrollWindowedLabel}
+                                                        - {component: row_check, name: CheckEdgeScrollWindowed}
                               - component: group
                                 name: PageDisplay
                                 grid:
