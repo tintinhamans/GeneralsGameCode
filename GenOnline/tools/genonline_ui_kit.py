@@ -50,19 +50,18 @@ EXTRUDE = 1        # retail pixels of padding around each piece (SCALE texels)
 SUPERSAMPLE = 2    # samples per texel and axis
 # edge line width in layout pixels, three-piece bars carry it as Border, so the engine keeps it fixed at any bar height
 LINE_LAYOUT = 1.5
-# the weight of the accent lines, the line under the open tab and the bar of a lit row: heavier than the edge at every
+# the weight of the accent lines, the line under the open tab: heavier than the edge at every
 # screen size (4 px beside 3 px at 1080p, 3 px beside 2 px at 768p)
 ACCENT_LINE = 2.0
 # images whose INI entry gets a Border: the engine draws that many edge rows and columns at a fixed weight,
 # ceil(Border * H / 600) px, whatever size they are drawn at (three-piece bars, single images as a nine-slice).
-# The row art has no edge, its Border keeps the end caps and with them the accent bar at one width on every row height
+# The row art has no edge, its Border keeps the end caps at one width on every row height
 BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton",
                    "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
-# the open tab carries the accent line as its Border,
-# and the row art carries the accent bar, so both lines round to the same weight at every screen size
-ACCENT_BORDER_PREFIXES = ("RadioButtonHilighted", "RadioButtonPushed", "ListBoxHilite")
+# the open tab carries the accent line as its Border, so it rounds to the same weight at every screen size
+ACCENT_BORDER_PREFIXES = ("RadioButtonHilighted", "RadioButtonPushed")
 BOX_LINE = (1.25 * 1.2, 1.45 * 1.2)  # slider blocks: 11x13 art drawn as squares, so the line differs per axis; small, so a thinner line
 
 
@@ -80,6 +79,7 @@ THEMES = {
         "#4049CD": "#96540D",  # pressed fill
         "#545FFF": "#D9841A",  # chosen row
         "#B2B7FF": "#FFE6BF",  # thumb under the mouse
+        "#FEFEFE": "#FFE6BF",  # edge of a text field with the typing focus
         "#8589C5": "#A08A6E",  # disabled content
     },
 }
@@ -100,13 +100,15 @@ TRANSPARENT = (0.0, 0.0, 0.0, 0.0)
 EDGE = rgba("#626DFA")            # the one line every control carries at rest
 EDGE_OFF = rgba("#4E5073")        # that line on a disabled control
 FRAME = rgba("#2F37A8")           # windows, lists, panels, tab strips and tracks
-ACCENT = rgba("#BAFF0C")          # live: the text and icon of a control under the mouse, the line of the open tab, the bar of a lit row
+ACCENT = rgba("#BAFF0C")          # live: the text and icon of a control under the mouse, the line of the open tab
 FILL = rgba("#070A18", 0.82)      # every control at rest, buttons and text fields alike
 FILL_OFF = rgba("#070A18", 0.55)
 HOVER_FILL = rgba("#2B34B8", 0.92)
 PRESSED_FILL = rgba("#4049CD", 0.92)
 ROW_FILL = rgba("#545FFF", 0.26)  # a chosen row while the mouse is elsewhere
-LIGHT = rgba("#B2B7FF")           # a thumb under the mouse
+LIGHT = rgba("#B2B7FF")           # a thumb under the mouse, the edge of a text field under the mouse
+FOCUS_EDGE = rgba("#FEFEFE")      # the edge of a text field being typed in
+FOCUS_FILL = rgba("#2B34B8", 0.45)
 GLYPH = rgba("#FFFFFF")           # icons and marks at rest, the colour of the text beside them
 GLYPH_ACTIVE = GLYPH
 GLYPH_HOVER = ACCENT
@@ -121,10 +123,11 @@ CONTROL = {
     "Pushed": (EDGE, PRESSED_FILL, GLYPH_HOVER),
     "Disabled": (EDGE_OFF, FILL_OFF, GLYPH_DISABLED),
 }
-# a text field is typed in: the same edge and fill as a button, and under the mouse or with focus it keeps the control edge
+# a text field is typed in: the fill of a button at rest, a light edge under the mouse, a white edge and tinted fill while typing
 FIELD = {
     "Enabled": (EDGE, FILL),
-    "Hilite": (EDGE, FILL),
+    "Hilite": (LIGHT, FILL),
+    "Focus": (FOCUS_EDGE, FOCUS_FILL),
     "Disabled": (EDGE_OFF, FILL_OFF),
 }
 # the image name part of each text button state
@@ -211,14 +214,12 @@ SCROLL_CHEVRON_ART = (12, 8)
 # flat track and thumb pieces with square ends: any size draws the same plain bar
 SCROLL_PILL_ART = (4, 2)
 SCROLL_LINE = FRAME  # kit list frames, cell lines and the column separator the engine draws, Border = LINE_LAYOUT
-# a lit list row: faint while the mouse is elsewhere, the hover fill under it. The left end carries the accent bar,
-# so every list, drop-down and row the menus draw themselves shows the same lit row
+# a lit list row: faint while the mouse is elsewhere, the hover fill under it, so every list, drop-down and row the
+# menus draw themselves shows the same lit row
 LIST_SELECTION = {
     "ListBoxHiliteItem": ROW_FILL,
     "ListBoxHiliteSelectedItem": HOVER_FILL,
 }
-ROW_ACCENT = ACCENT
-ROW_ACCENT_WIDTH = ACCENT_LINE
 
 
 def paint(w, h, sample):
@@ -314,11 +315,6 @@ def box_piece(w, h, line, fill):
         return line if min(x, w - x) < lx or min(y, h - y) < ly else fill
 
     return paint(w, h, sample)
-
-
-def row_piece(w, h, side, color):
-    """A lit list row: a flat fill, with the accent bar down the left edge of the left end."""
-    return paint(w, h, lambda x, y: ROW_ACCENT if side == "left" and x < ROW_ACCENT_WIDTH else color)
 
 
 def flat_piece(w, h, color):
@@ -549,7 +545,7 @@ def pieces():
     out.append(("ComboFieldHiliteRepeatingCenter", 20, 22, button_piece(20, 22, "middle", line, fill, LINE_LAYOUT)))
     out.append(("ComboFieldHiliteSmallRepeatingCenter", 10, 22, button_piece(10, 22, "middle", line, fill, LINE_LAYOUT)))
     for prefix, color in LIST_SELECTION.items():
-        out.append((f"{prefix}LeftEnd", 10, 20, row_piece(10, 20, "left", color)))
+        out.append((f"{prefix}LeftEnd", 10, 20, flat_piece(10, 20, color)))
         out.append((f"{prefix}RightEnd", 10, 20, flat_piece(10, 20, color)))
         out.append((f"{prefix}RepeatingCenter", 10, 20, flat_piece(10, 20, color)))
         out.append((f"{prefix}SmallRepeatingCenter", 5, 20, flat_piece(5, 20, color)))
