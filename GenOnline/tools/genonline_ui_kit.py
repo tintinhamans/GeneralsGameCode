@@ -49,9 +49,9 @@ SCALE = 4          # texels per retail pixel
 EXTRUDE = 1        # retail pixels of padding around each piece (SCALE texels)
 SUPERSAMPLE = 2    # samples per texel and axis
 # edge line width in layout pixels, three-piece bars carry it as Border, so the engine keeps it fixed at any bar height
-LINE_LAYOUT = 1.0
+LINE_LAYOUT = 1.5
 # the weight of the accent lines, the line under the open tab and the bar of a lit row: heavier than the edge at every
-# screen size (4 px beside 2 px at 1080p, 3 px beside 2 px at 768p)
+# screen size (4 px beside 3 px at 1080p, 3 px beside 2 px at 768p)
 ACCENT_LINE = 2.0
 # images whose INI entry gets a Border: the engine draws that many edge rows and columns at a fixed weight,
 # ceil(Border * H / 600) px, whatever size they are drawn at (three-piece bars, single images as a nine-slice).
