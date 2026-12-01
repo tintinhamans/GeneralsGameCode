@@ -133,3 +133,17 @@ UnicodeString GenOnlineChatSpans(const UnicodeString &prefix, Color prefixColor,
 	line.concat(GenOnlineStripSpans(rest));
 	return line;
 }
+
+UnicodeString GenOnlineInGameChatLine(const UnicodeString &scope, Color scopeColor, const UnicodeString &name, Color nameColor, const UnicodeString &message)
+{
+	UnicodeString prefix;
+	if (!scope.isEmpty())
+	{
+		prefix.format(L"[%ls] ", scope.str());
+	}
+	UnicodeString nameText;
+	nameText.format(L"[%ls]", name.str());
+	UnicodeString rest(L" ");
+	rest.concat(message);
+	return GenOnlineChatSpans(prefix, scopeColor, nameText, nameColor, rest);
+}

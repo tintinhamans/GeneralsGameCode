@@ -1884,18 +1884,21 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 #if defined(GENONLINE)
 		// Peer to peer chat has no service mentions, so @name of the local player is matched here.
 		const Bool isMention = playerID != m_localSlot && ChatTextMentionsName(msg->getText().str(), m_localUser->GetName().str());
-		// GenOnline @feature arcticdolphin 01/12/2026 The name keeps the player colour and a line only allies receive starts with a muted tag.
+		// GenOnline @feature arcticdolphin 01/12/2026 The name keeps the player colour and a line to everyone or to observers starts with a tag, while an allies line has none.
 		rgb.setFromInt(isMention ? DetermineMentionColor() : GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255)));
-		UnicodeString prefix;
-		if (IsAlliesOnlyChat(player, msg->getPlayerMask()))
+		UnicodeString scope;
+		Color scopeColor = 0;
+		if (fromObserver)
 		{
-			prefix.format(L"[%ls] ", TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatAllies", L"Allies").str());
+			scope = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatObservers", L"Observers");
+			scopeColor = GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255));
 		}
-		UnicodeString nameText;
-		nameText.format(L"[%ls]", name.str());
-		UnicodeString rest(L" ");
-		rest.concat(filteredText);
-		const UnicodeString line = GenOnlineChatSpans(prefix, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), nameText, player->getPlayerColor(), rest);
+		else if (!IsAlliesOnlyChat(player, msg->getPlayerMask()))
+		{
+			scope = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatAll", L"All");
+			scopeColor = GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255));
+		}
+		const UnicodeString line = GenOnlineInGameChatLine(scope, scopeColor, name, player->getPlayerColor(), filteredText);
 		TheInGameUI->messageColor(true, &rgb, UnicodeString(L"%ls"), line.str());
 		LocalApiLiveChatInGame((Int)playerID, name, msg->getText(), msg->getPlayerMask(), playerID == m_localSlot);
 #else

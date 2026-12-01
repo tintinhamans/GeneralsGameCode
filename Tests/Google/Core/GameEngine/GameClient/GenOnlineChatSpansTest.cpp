@@ -75,3 +75,26 @@ TEST(GenOnlineChatSpans, SkipsAColourMarkerWithoutChannels)
 	const WideChar plain[] = { L'x', 0 };
 	EXPECT_EQ(Sentence_Span_Length(plain), 0);
 }
+
+TEST(GenOnlineInGameChatLine, TagsTheScopeBeforeTheName)
+{
+	const UnicodeString line = GenOnlineInGameChatLine(UnicodeString(L"All"), GameMakeColor(255, 194, 15, 255), UnicodeString(L"Name"), GameMakeColor(0, 0, 255, 255), UnicodeString(L"gg"));
+	std::vector<int> colors;
+	std::wstring text;
+	ReadSpans(line, colors, text);
+	EXPECT_EQ(text, L"[All] [Name] gg");
+	ASSERT_EQ(colors.size(), 3u);
+	EXPECT_EQ(colors[0], 0xFFC20F);
+	EXPECT_EQ(colors[1], 0x0000FF);
+	EXPECT_EQ(colors[2], -1);
+}
+
+TEST(GenOnlineInGameChatLine, LeavesOutAnEmptyScope)
+{
+	const UnicodeString line = GenOnlineInGameChatLine(UnicodeString::TheEmptyString, 0, UnicodeString(L"Name"), GameMakeColor(0, 0, 255, 255), UnicodeString(L"push left"));
+	std::vector<int> colors;
+	std::wstring text;
+	ReadSpans(line, colors, text);
+	EXPECT_EQ(text, L"[Name] push left");
+	EXPECT_EQ(colors.size(), 2u);
+}
