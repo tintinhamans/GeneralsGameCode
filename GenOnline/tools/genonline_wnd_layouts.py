@@ -2368,13 +2368,12 @@ def generals_missing_controls(text, retail_name):
 # The Options menu of the Generals build is the Zero Hour GenOnline source without the options that only Zero Hour has. The Generals
 # options code does not handle them and the Generals string file has no labels for them. The GenOnline network tab stays.
 GENERALS_OPTIONS_CUTS = (
-    (r",\s*CheckDoubleClickAttackMove, Retaliation,", ","),
-    (r"\n\s*- \{component: checkbox, name: CheckDoubleClickAttackMove,[^}]*\}", ""),
-    (r"\n\s*- \{component: checkbox, name: Retaliation,[^}]*\}", ""),
-    (r"CheckHeatEffects, ", ""),
-    (r",\s*\{name: HeatEffects, label: HeatEffects\}\]", "]"),
-    # the control panel loses its Retaliation row of 24 units, so the frame ends 24 units higher
-    (r"rect: \[200, 45, 599, 556\]", "rect: [200, 45, 599, 532]"),
+    (r"\n\s*- \{component: row_label, name: CheckDoubleClickAttackMoveLabel,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_check, name: CheckDoubleClickAttackMove,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_label, name: CheckHeatEffectsLabel,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_check, name: CheckHeatEffects,[^}]*\}", ""),
+    # the Retaliation row is the only row of its section, so the whole section goes
+    (r"(?s)\n\s*- column:\n\s*items:\n\s*- \{component: section_title, name: SectionGameplay1\}.*?name: Retaliation,[^\n]*", ""),
 )
 
 

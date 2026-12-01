@@ -880,10 +880,6 @@ static void DestroyOptionsLayout() {
 static void showAdvancedOptions()
 {
 	WinAdvancedDisplay->winHide(FALSE);
-#if defined(GENONLINE)
-	// GenOnline @bugfix arcticdolphin 22/11/2026 An opened combo box raises its panel, so the dialog raises itself to draw above it.
-	WinAdvancedDisplay->winBringToTop();
-#endif
 }
 
 static void acceptAdvancedOptions()
@@ -1414,7 +1410,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 
 
 #if defined(GENONLINE)
-	GetOnlineGameHooks()->onOptionsMenuInit((TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL) || GetOnlineGameHooks()->isLoggedIn());
+	GetOnlineGameHooks()->onOptionsMenuInit((TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL) || GetOnlineGameHooks()->isLoggedIn(), *pref);
 #endif
 	TheWindowManager->winSetModal(parent);
 	ignoreSelected = FALSE;
@@ -1563,6 +1559,10 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 
 				if (controlID == comboBoxDetailID)
 				{
+#if defined(GENONLINE)
+					// GenOnline @feature arcticdolphin 01/12/2026 A preset is shown in the graphics controls.
+					GetOnlineGameHooks()->onOptionsMenuComboSelected(control);
+#endif
 					Int index;
 					GadgetComboBoxGetSelectedPos( comboBoxDetail, &index );
 					if(index != STATIC_GAME_LOD_CUSTOM)
@@ -1579,6 +1579,18 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			break;
 		}
 
+#if defined(GENONLINE)
+		//---------------------------------------------------------------------------------------------
+		// GenOnline @feature arcticdolphin 01/12/2026 A graphics slider moved, so the detail level becomes Custom.
+		case GSM_SLIDER_TRACK:
+		{
+			if(ignoreSelected)
+				break;
+			GetOnlineGameHooks()->onOptionsMenuSliderMoved((GameWindow *)mData1);
+			break;
+		}
+
+#endif
 		//---------------------------------------------------------------------------------------------
 		case GBM_SELECTED:
 		{
@@ -1610,7 +1622,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			{
 #if defined(GENONLINE)
 				// Changed connection settings are tested first so a rejected address keeps the menu open.
-				if (!GetOnlineGameHooks()->onOptionsMenuAccept())
+				if (!GetOnlineGameHooks()->onOptionsMenuAccept(*pref))
 					break;
 #endif
 				saveOptions();
