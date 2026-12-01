@@ -193,7 +193,10 @@ MAX_PASSES = 20
 
 RULER_IMAGE = "MainMenuRuler"
 RULER_FRAME = (41, 41, 759, 559)  # retail content frame inside the ruler
-RULER_BOX = (41, 41, 759, 559)    # box drawn in the ruler art; frames sit on it (the gap to the ticks is in the art)
+# box drawn in the ruler art per game, frames sit on it (the gap to the ticks is in the art). Zero Hour draws the wide
+# ruler of ImprovedMenus (data/zerohour/Art/Textures/GenOnline_MainMenuRuler.tga), Generals its retail ruler
+RULER_BOXES = {"zerohour": (30, 41, 769, 559), "generals": (41, 41, 759, 559)}
+RULER_BOX = RULER_BOXES["zerohour"]
 RULER_SLACK = 6                   # a content frame lies within this of RULER_FRAME or RULER_BOX
 SIBLING_SLACK = 10                # a frame sibling maps along when it lies within the old box plus this
 
@@ -734,8 +737,7 @@ def map_frames(ctx, root):
             for win in (mover, *mover.walk()):
                 if win.rect is not None:
                     before[id(win)] = win.rect
-                    x0, y0, x1, y1 = win.rect
-                    win.rect = (fx(x0), fy(y0), fx(x1), fy(y1))
+                    win.rect = _keep_square(win.rect, (fx(win.rect[0]), fy(win.rect[1]), fx(win.rect[2]), fy(win.rect[3])))
                     if win.rect != before[id(win)]:
                         ctx.touch("frame", [win])
         # mapping both edges can make equal sizes differ by one, give them their scaled size again,
@@ -1307,6 +1309,30 @@ def _named(root, fixes):
     return by_name
 
 
+def _square(rect):
+    """The square of rect's height on rect's centre."""
+    side = rect[3] - rect[1]
+    if rect[2] - rect[0] == side:
+        return rect
+    x0 = (rect[0] + rect[2] - side + 1) // 2
+    return (x0, rect[1], x0 + side, rect[3])
+
+
+def _keep_square(old, new):
+    """new, or for a square old rect (an icon button, a map preview, a portrait) new made square on its centre."""
+    return _square(new) if old[2] - old[0] == old[3] - old[1] else new
+
+
+def _on_ruler_box(rect):
+    """A rect authored on the retail ruler box, mapped the way map_frames maps a frame onto RULER_BOX."""
+    old = RULER_FRAME
+    sx = Fraction(RULER_BOX[2] - RULER_BOX[0], old[2] - old[0])
+    sy = Fraction(RULER_BOX[3] - RULER_BOX[1], old[3] - old[1])
+    x0, y0, x1, y1 = rect
+    return _keep_square(rect, (_round(RULER_BOX[0] + (x0 - old[0]) * sx), _round(RULER_BOX[1] + (y0 - old[1]) * sy),
+                               _round(RULER_BOX[0] + (x1 - old[0]) * sx), _round(RULER_BOX[1] + (y1 - old[1]) * sy)))
+
+
 def apply_overrides(ctx, root, fixes):
     by_name = _named(root, fixes)
     changed = 0
@@ -1478,10 +1504,19 @@ def align(text, name=None, rules=None):
         # gaps, columns and titles work on the final geometry only
         _settle(ctx, root, rules, fixes, name, late=False)
         ctx.notes = []
+        squares = [w for w in root.walk() if w.rect is not None and w.rect[2] - w.rect[0] == w.rect[3] - w.rect[1]]
         map_frames(ctx, root)
         frame_notes, ctx.notes = ctx.notes, []
+        # the overrides are authored on the retail box, so they follow the frame onto the ruler box of the game
+        fixes = {n: _on_ruler_box(r) for n, r in fixes.items()}
+    else:
+        squares = []
     frame = "frame" in rules and _has_ruler_frame(root)
     _settle(ctx, root, rules, fixes, name)
+    # the settle rules size edges after the frame stretch, a window that was square before the stretch stays square
+    for win in squares:
+        if id(win) not in ctx.locked:
+            win.rect = _square(win.rect)
     align_headings(ctx, root, HEADINGS.get(name, {}) if name else {})
     edits, changes = [], []
     for win in root.walk():
@@ -2051,6 +2086,8 @@ def read_big(path):
 def build(retail, game="zerohour"):
     """Return [(relative path, input text, output text, info)] for every layout. The Generals build only has the GenOnline online
     layouts, made from the Generals retail layouts without the Zero Hour hand edits, YAML sources and per layout overrides."""
+    global RULER_BOX
+    RULER_BOX = RULER_BOXES[game]
     inputs = {name: raw for name, raw in read_big(retail).items()}
     by_lower = {name.lower(): name for name in inputs}
     compiled = {}
@@ -2219,6 +2256,24 @@ COMMUNITY_INERT_RE = re.compile(r"StaticText(USA|China|GLA|Winners)(Today|LastWe
 SCREENRECT_RE = re.compile(r"(SCREENRECT[ 	]*=[ 	]*UPPERLEFT:[ 	]*)-?\d+([ 	]+)-?\d+([ 	]*,\s*BOTTOMRIGHT:[ 	]*)-?\d+([ 	]+)-?\d+")
 
 
+def from_zero_hour_box(block):
+    """A window block cut from a Zero Hour layout with its rects moved from the Zero Hour ruler box onto RULER_BOX, all but
+    the windows wider than the box (the ruler and other full screen windows)."""
+    zero, box = RULER_BOXES["zerohour"], RULER_BOX
+    sx = Fraction(box[2] - box[0], zero[2] - zero[0])
+    sy = Fraction(box[3] - box[1], zero[3] - zero[1])
+
+    def move(m):
+        nums = [int(v) for v in re.findall(r"-?\d+", m.group(0))[:4]]
+        if nums[0] < zero[0] - RULER_SLACK and nums[2] > zero[2] + RULER_SLACK:
+            return m.group(0)
+        x0, y0, x1, y1 = _keep_square(nums, (_round(box[0] + (nums[0] - zero[0]) * sx), _round(box[1] + (nums[1] - zero[1]) * sy),
+                                             _round(box[0] + (nums[2] - zero[0]) * sx), _round(box[1] + (nums[3] - zero[1]) * sy)))
+        return f"{m.group(1)}{x0}{m.group(2)}{y0}{m.group(3)}{x1}{m.group(4)}{y1}"
+
+    return SCREENRECT_RE.sub(move, block)
+
+
 def with_rect(block, rect):
     return SCREENRECT_RE.sub(lambda m: f"{m.group(1)}{rect[0]}{m.group(2)}{rect[1]}{m.group(3)}{rect[2]}{m.group(4)}{rect[3]}", block, count=1)
 
@@ -2347,6 +2402,19 @@ def generals_moved_windows(text, retail_name):
     return text
 
 
+def generals_core_rulers():
+    """The layouts both games share that frame the ruler, for the Generals pack: the core Zero Hour output moved onto the
+    retail Generals ruler box, since the wide Zero Hour ruler is Zero Hour art."""
+    out = []
+    for path in sorted((CORE_DATA / "Window" / "Menus").glob("*.wnd")):
+        text = path.read_bytes().decode("latin-1")
+        if RULER_IMAGE in text:
+            name = f"Window/Menus/{path.name}"
+            info = {"frame": False, "stats": Counter(), "notes": [], "changes": [], "uncentred": []}
+            out.append((name, text, from_zero_hour_box(text), info))
+    return out
+
+
 def generals_missing_controls(text, retail_name):
     """The Generals layout with the controls of GENERALS_CONTROLS added as the last children of their parent window."""
     zero_hour_file, parent_name, controls = GENERALS_CONTROLS[retail_name.lower()]
@@ -2363,6 +2431,8 @@ def generals_missing_controls(text, retail_name):
     for name, rect in controls.items():
         window = zero_windows[name]
         block = zero_hour[window.block[0]:window.block[1]]
+        if RULER_IMAGE in zero_hour:
+            block = from_zero_hour_box(block)
         blocks += child_line + (with_rect(block, rect) if rect else block)
     end = text.rfind("ENDALLCHILDREN", parent.block[0], parent.block[1])
     line_start = text.rfind("\n", 0, end) + 1
@@ -2424,6 +2494,7 @@ def main():
     results = [r for r in results if r[0].rsplit("/", 1)[-1] not in RETAIL_LOAD_SCREENS]
     if args.game == "generals":
         results = [r for r in results if r[0].rsplit("/", 1)[-1] in GENERALS_LAYOUTS]
+        results += generals_core_rulers()
     for name, reason in GENERALS_FAILURES:
         print(f"not made: {name}: {reason}", file=sys.stderr)
 

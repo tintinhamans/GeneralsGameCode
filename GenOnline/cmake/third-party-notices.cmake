@@ -125,6 +125,8 @@ function(_rts_notices_manifest out_var)
     _rts_notices_add(manifest ID discord_rpc NAME "Discord RPC, shipped as discord-rpc.dll" LICENSE "MIT"
         URL "https://github.com/discord/discord-rpc"
         FILE "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/GameNetwork/GenOnline/Vendor/DiscordRPC/LICENSE.txt")
+    _rts_notices_add(manifest ID improved_menus NAME "Improved Menus, the main menu ruler art" LICENSE "MIT"
+        URL "https://github.com/ElTioRata/ImprovedMenus" FILE "${RTS_NOTICES_LICENSES}/ImprovedMenus-LICENSE.txt")
 
     file(CONFIGURE OUTPUT "${manifest_file}" CONTENT "${manifest}" @ONLY)
     set_property(GLOBAL PROPERTY RTS_NOTICES_MANIFEST_WRITTEN TRUE)
