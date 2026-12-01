@@ -48,10 +48,11 @@ ATLAS_WIDTH = 256  # in retail pixels
 SCALE = 4          # texels per retail pixel
 EXTRUDE = 1        # retail pixels of padding around each piece (SCALE texels)
 SUPERSAMPLE = 2    # samples per texel and axis
-# edge line width in layout pixels, three-piece bars carry it as Border, so the engine keeps it fixed at any bar height
-LINE_LAYOUT = 1.0
-# the weight of the accent lines, the line under the open tab and the bar of a lit row: heavier than the edge at every
-# screen size (4 px beside 2 px at 1080p, 3 px beside 2 px at 768p)
+# edge line width in layout pixels, three-piece bars carry it as Border, so the engine keeps it fixed at any bar height.
+# The engine draws ceil(Border * H / 600 - 0.01) px, so 0.55 is one pixel up to 1090p and two pixels beyond it
+LINE_LAYOUT = 0.55
+# the weight of the line under the open tab: heavier than the edge at every screen size (4 px beside 1 px at 1080p,
+# 3 px beside 1 px at 768p)
 ACCENT_LINE = 2.0
 # images whose INI entry gets a Border: the engine draws that many edge rows and columns at a fixed weight,
 # ceil(Border * H / 600) px, whatever size they are drawn at (three-piece bars, single images as a nine-slice).
@@ -60,9 +61,8 @@ BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "Combo
                    "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
-# the open tab carries the accent line as its Border,
-# and the row art carries the accent bar, so both lines round to the same weight at every screen size
-ACCENT_BORDER_PREFIXES = ("RadioButtonHilighted", "RadioButtonPushed", "ListBoxHilite")
+# the open tab carries the accent line as its Border, so the line rounds to the same weight at every screen size
+ACCENT_BORDER_PREFIXES = ("RadioButtonHilighted", "RadioButtonPushed")
 BOX_LINE = (1.25 * 1.2, 1.45 * 1.2)  # slider blocks: 11x13 art drawn as squares, so the line differs per axis; small, so a thinner line
 
 
@@ -72,6 +72,9 @@ THEMES = {
     "zerohour": {},  # the colours of the kit as drawn
     "generals": {
         "#626DFA": "#A85E0C",  # control edge
+        "#00E3FF": "#A85E0C",  # control edge, retail cyan
+        "#FEFEFE": "#FFE6BF",  # edge of a text field under the mouse or in use, the white of the field colour
+        "#5B66FF": "#D9841A",  # chosen row, retail row blue
         "#4E5073": "#5A4A38",  # disabled control edge
         "#2F37A8": "#6B3A06",  # frame line
         "#BAFF0C": "#FFBF00",  # live accent, the retail Generals hover gold
@@ -95,17 +98,19 @@ def rgba(hex_color, alpha=1.0):
 
 TRANSPARENT = (0.0, 0.0, 0.0, 0.0)
 
-# The palette: colours sampled from the retail Zero Hour art and nothing else. The designs are the kit's own: flat,
-# one line weight, no stripes, bevels or glows.
-EDGE = rgba("#626DFA")            # the one line every control carries at rest
+# The palette: the retail Zero Hour colours. Green only marks what is under the mouse, as in retail. The designs are
+# the kit's own: flat, one line weight, no stripes, bevels or glows.
+EDGE = rgba("#00E3FF")            # the one line every control carries at rest, the retail cyan
 EDGE_OFF = rgba("#4E5073")        # that line on a disabled control
 FRAME = rgba("#2F37A8")           # windows, lists, panels, tab strips and tracks
-ACCENT = rgba("#BAFF0C")          # live: the text and icon of a control under the mouse, the line of the open tab, the bar of a lit row
+ACCENT = rgba("#BAFF0C")          # live: the text and icon of a control under the mouse
 FILL = rgba("#070A18", 0.82)      # every control at rest, buttons and text fields alike
 FILL_OFF = rgba("#070A18", 0.55)
 HOVER_FILL = rgba("#2B34B8", 0.92)
 PRESSED_FILL = rgba("#4049CD", 0.92)
-ROW_FILL = rgba("#545FFF", 0.26)  # a chosen row while the mouse is elsewhere
+ROW_FILL = rgba("#5B66FF", 0.6)   # a chosen row, the retail row blue
+FIELD_LIT = rgba("#FEFEFE")       # edge of a text field under the mouse or in use, white (own hex so the Generals theme can recolour it)
+FOCUS_FILL = rgba("#2B34B8", 0.45)  # a text field in use
 LIGHT = rgba("#B2B7FF")           # a thumb under the mouse
 GLYPH = rgba("#FFFFFF")           # icons and marks at rest, the colour of the text beside them
 GLYPH_ACTIVE = GLYPH
@@ -121,22 +126,24 @@ CONTROL = {
     "Pushed": (EDGE, PRESSED_FILL, GLYPH_HOVER),
     "Disabled": (EDGE_OFF, FILL_OFF, GLYPH_DISABLED),
 }
-# a text field is typed in: the same edge and fill as a button, and under the mouse or with focus it keeps the control edge
+# a text field is typed in: the same edge and fill as a button at rest, a white edge under the mouse, and a white edge
+# over a tinted fill while it has the typing focus (W3DTextEntry picks the Focus pieces)
 FIELD = {
     "Enabled": (EDGE, FILL),
-    "Hilite": (EDGE, FILL),
+    "Hilite": (FIELD_LIT, FILL),
+    "Focus": (FIELD_LIT, FOCUS_FILL),
     "Disabled": (EDGE_OFF, FILL_OFF),
 }
 # the image name part of each text button state
 BUTTON_STATES = {"": "Enabled", "HiLite-": "Hilite", "Pushed-": "Pushed", "Disabled-": "Disabled"}
 # tabs and option rows (radio buttons): text, never a box. state -> (fill, line, line weight). Only the open tab has a
-# line, the accent, so tabs that do not touch still read as one row. Hover is a kit only state, the layouts point their
+# line, the control edge, so tabs that do not touch still read as one row. Hover is a kit only state, the layouts point their
 # hover slots at it (genonline_wnd_layouts.py HILITE_IMAGES)
 TABS = {
     "Enabled": (TRANSPARENT, TRANSPARENT, LINE_LAYOUT),
     "Hover": (HOVER_FILL, HOVER_FILL, LINE_LAYOUT),
-    "Hilighted": (TRANSPARENT, ACCENT, ACCENT_LINE),
-    "Pushed": (TRANSPARENT, ACCENT, ACCENT_LINE),
+    "Hilighted": (TRANSPARENT, EDGE, ACCENT_LINE),
+    "Pushed": (TRANSPARENT, EDGE, ACCENT_LINE),
     "Disabled": (TRANSPARENT, TRANSPARENT, LINE_LAYOUT),
 }
 # horizontal slider blocks: (edge line, fill)
@@ -211,14 +218,11 @@ SCROLL_CHEVRON_ART = (12, 8)
 # flat track and thumb pieces with square ends: any size draws the same plain bar
 SCROLL_PILL_ART = (4, 2)
 SCROLL_LINE = FRAME  # kit list frames, cell lines and the column separator the engine draws, Border = LINE_LAYOUT
-# a lit list row: faint while the mouse is elsewhere, the hover fill under it. The left end carries the accent bar,
-# so every list, drop-down and row the menus draw themselves shows the same lit row
+# a lit list row: one flat fill, so every list, drop-down and row the menus draw themselves shows the same lit row
 LIST_SELECTION = {
     "ListBoxHiliteItem": ROW_FILL,
-    "ListBoxHiliteSelectedItem": HOVER_FILL,
+    "ListBoxHiliteSelectedItem": ROW_FILL,
 }
-ROW_ACCENT = ACCENT
-ROW_ACCENT_WIDTH = ACCENT_LINE
 
 
 def paint(w, h, sample):
@@ -314,11 +318,6 @@ def box_piece(w, h, line, fill):
         return line if min(x, w - x) < lx or min(y, h - y) < ly else fill
 
     return paint(w, h, sample)
-
-
-def row_piece(w, h, side, color):
-    """A lit list row: a flat fill, with the accent bar down the left edge of the left end."""
-    return paint(w, h, lambda x, y: ROW_ACCENT if side == "left" and x < ROW_ACCENT_WIDTH else color)
 
 
 def flat_piece(w, h, color):
@@ -549,7 +548,7 @@ def pieces():
     out.append(("ComboFieldHiliteRepeatingCenter", 20, 22, button_piece(20, 22, "middle", line, fill, LINE_LAYOUT)))
     out.append(("ComboFieldHiliteSmallRepeatingCenter", 10, 22, button_piece(10, 22, "middle", line, fill, LINE_LAYOUT)))
     for prefix, color in LIST_SELECTION.items():
-        out.append((f"{prefix}LeftEnd", 10, 20, row_piece(10, 20, "left", color)))
+        out.append((f"{prefix}LeftEnd", 10, 20, flat_piece(10, 20, color)))
         out.append((f"{prefix}RightEnd", 10, 20, flat_piece(10, 20, color)))
         out.append((f"{prefix}RepeatingCenter", 10, 20, flat_piece(10, 20, color)))
         out.append((f"{prefix}SmallRepeatingCenter", 5, 20, flat_piece(5, 20, color)))

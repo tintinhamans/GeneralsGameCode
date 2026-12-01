@@ -111,7 +111,7 @@ void W3DGadgetProgressBarDraw( GameWindow *window, WinInstanceData *instData )
 
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 27/11/2026 A bar in the control edge colour of the kit takes that colour of the theme and draws flat, without the retail bevel lines.
-	const Bool kitBar = barColor != WIN_COLOR_UNDEFINED && (barColor & 0x00FFFFFF) == (GameMakeColor( 98, 109, 250, 255 ) & 0x00FFFFFF);
+	const Bool kitBar = barColor != WIN_COLOR_UNDEFINED && (barColor & 0x00FFFFFF) == (GameMakeColor( 0, 227, 255, 255 ) & 0x00FFFFFF);
 	if( kitBar )
 	{
 		barColor = (GOUIColor( GOUICOLOR_LINE_HILITE, barColor ) & 0x00FFFFFF) | (barColor & 0xFF000000);

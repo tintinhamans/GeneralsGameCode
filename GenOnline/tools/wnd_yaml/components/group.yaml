@@ -5,6 +5,6 @@ params:
   border: "47 55 168 0"
   disabled_fill: "64 64 64 0"
   disabled_border: "254 254 254 0"
-  hilite_fill: "98 109 250 0"
+  hilite_fill: "0 227 255 0"
   hilite_border: "254 254 254 0"
 status: [ENABLED, NOFOCUS]
