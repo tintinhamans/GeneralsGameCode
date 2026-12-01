@@ -24,6 +24,35 @@ public:
 	float Camera_GetPitchFactor() const { return GenOnlineClientOptions::CameraFactorToReal(m_Camera_PitchFactor); }
 	float Camera_GetZoomFactor() const { return GenOnlineClientOptions::CameraFactorToReal(m_Camera_ZoomFactor); }
 
+	// The Options menu assigns the camera factors, the observer notifications, the render settings, the chat fade time and the friend
+	// notifications and then saves them once with SaveAll.
+	void Camera_SetFactors(int rotate, int pitch, int zoom)
+	{
+		m_Camera_RotateFactor = GenOnlineClientOptions::ClampCameraFactor(rotate);
+		m_Camera_PitchFactor = GenOnlineClientOptions::ClampCameraFactor(pitch);
+		m_Camera_ZoomFactor = GenOnlineClientOptions::ClampCameraFactor(zoom);
+	}
+	void Observer_SetNotifications(bool specialPowerUsage, bool specialPowerPurchase, bool milestone)
+	{
+		m_Observer_NotificationSpecialPowerUsage = specialPowerUsage;
+		m_Observer_NotificationSpecialPowerPurchase = specialPowerPurchase;
+		m_Observer_NotificationMilestone = milestone;
+	}
+	void Graphics_SetAdaptiveQuality(bool enabled) { m_Render_AdaptiveQuality = enabled; }
+	void Chat_SetLifeSeconds(int seconds) { m_Chat_LifeSeconds = std::max<int>(seconds, 10); }
+	void Social_SetFriendComesOnline(bool menus, bool gameplay) { m_Social_Notification_FriendComesOnline_Menus = menus; m_Social_Notification_FriendComesOnline_Gameplay = gameplay; }
+	void Social_SetFriendGoesOffline(bool menus, bool gameplay) { m_Social_Notification_FriendGoesOffline_Menus = menus; m_Social_Notification_FriendGoesOffline_Gameplay = gameplay; }
+	void Social_SetPlayerAcceptsRequest(bool menus, bool gameplay) { m_Social_Notification_PlayerAcceptsRequest_Menus = menus; m_Social_Notification_PlayerAcceptsRequest_Gameplay = gameplay; }
+	void Social_SetPlayerSendsRequest(bool menus, bool gameplay) { m_Social_Notification_PlayerSendsRequest_Menus = menus; m_Social_Notification_PlayerSendsRequest_Gameplay = gameplay; }
+	bool SaveAll() { return Save(); }
+
+	// display.windowed of settings.client.json, absent until the Options menu saves a choice, so GameData.ini decides until then.
+	bool Display_HasWindowed() const { return m_Display_HasWindowed; }
+	bool Display_Windowed() const { return m_Display_Windowed; }
+	void Display_SetWindowed(bool windowed) { m_Display_HasWindowed = true; m_Display_Windowed = windowed; }
+	// TRUE when -win or -fullscreen is on the command line, which wins over display.windowed.
+	static bool Display_CommandLineChoosesMode();
+
 	// TRUE for Miles audio with Bink movies instead of OpenAL with FFmpeg movies, in builds that have both.
 	bool Media_UseLegacy() const { return m_Media_Legacy; }
 
@@ -135,6 +164,9 @@ private:
 	int m_Camera_ZoomFactor = GenOnlineClientOptions::CameraFactorDefault;
 
 	bool m_Media_Legacy = GenOnlineClientOptions::LegacyMediaDefault;
+
+	bool m_Display_HasWindowed = false;
+	bool m_Display_Windowed = false;
 
 	int m_Observer_StatsFontSize = GenOnlineClientOptions::ObserverStatsFontSizeDefault;
 	int m_Observer_NotificationFontSize = GenOnlineClientOptions::ObserverNotificationFontSizeDefault;
