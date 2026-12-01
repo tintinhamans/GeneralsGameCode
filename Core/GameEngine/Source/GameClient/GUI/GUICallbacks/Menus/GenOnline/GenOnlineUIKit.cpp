@@ -8,6 +8,7 @@
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
 #include "GameClient/Gadget.h"
+#include "GameClient/GadgetPushButton.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
@@ -116,11 +117,37 @@ void GenOnlineDrawKitButton(Int left, Int top, Int width, Int height, Bool lit)
 	drawBar(lit ? "Buttons-HiLite-" : "Buttons-", "Left", "Middle", "Right", left, top, width, height);
 }
 
-void GenOnlineDrawKitTab(Int left, Int top, Int width, Int height, Bool open, Bool lit)
+void GenOnlineDrawKitTab(Int left, Int top, Int width, Int height, Bool open, Bool lit, Bool plainLeft, Bool plainRight)
 {
 	// Art without tab hover images keeps the enabled art of a tab under the mouse.
 	const Bool hover = lit && kitImage("RadioButtonHover", "Left") != nullptr;
-	drawBar(open ? "RadioButtonHilighted" : hover ? "RadioButtonHover" : "RadioButtonEnabled", "Left", "Middle", "Right", left, top, width, height);
+	drawBar(open ? "RadioButtonHilighted" : hover ? "RadioButtonHover" : "RadioButtonEnabled", plainLeft && !open ? "Middle" : "Left", "Middle",
+		plainRight && !open ? "Middle" : "Right", left, top, width, height);
+}
+
+void GenOnlineSetKitTabEnds(GameWindow *tab, Bool plainLeft, Bool plainRight)
+{
+	struct Slot
+	{
+		const char *prefix;
+		void (*setLeft)(GameWindow *, const Image *);
+		void (*setRight)(GameWindow *, const Image *);
+	};
+	const Slot slots[] = {
+		{ "RadioButtonEnabled", GadgetButtonSetLeftEnabledImage, GadgetButtonSetRightEnabledImage },
+		{ "RadioButtonHover", GadgetButtonSetLeftHiliteImage, GadgetButtonSetRightHiliteImage },
+		{ "RadioButtonDisabled", GadgetButtonSetLeftDisabledImage, GadgetButtonSetRightDisabledImage },
+	};
+	for (const Slot &slot : slots)
+	{
+		const Image *left = kitImage(slot.prefix, plainLeft ? "Middle" : "Left");
+		const Image *right = kitImage(slot.prefix, plainRight ? "Middle" : "Right");
+		if (left != nullptr && right != nullptr)
+		{
+			slot.setLeft(tab, left);
+			slot.setRight(tab, right);
+		}
+	}
 }
 
 void GenOnlineDrawKitRow(Int left, Int top, Int right, Int bottom, Bool underMouse)

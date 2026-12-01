@@ -50,9 +50,8 @@ EXTRUDE = 1        # retail pixels of padding around each piece (SCALE texels)
 SUPERSAMPLE = 2    # samples per texel and axis
 # edge line width in layout pixels, three-piece bars carry it as Border, so the engine keeps it fixed at any bar height
 LINE_LAYOUT = 1.5
-# the weight of the position bar of the open tab: heavier than the edge at every
-# screen size (4 px beside 3 px at 1080p, 3 px beside 2 px at 768p)
-ACCENT_LINE = 2.0
+# the weight of every tab line, the weight the 1 unit divider and frame lines come out at
+TAB_WEIGHT = 2.0
 # images whose INI entry gets a Border: the engine draws that many edge rows and columns at a fixed weight,
 # ceil(Border * H / 600) px, whatever size they are drawn at (three-piece bars, single images as a nine-slice).
 # The row art has no edge, its Border keeps the end caps at one width on every row height
@@ -60,10 +59,6 @@ BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "Combo
                    "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
-# the open tab carries that weight as its Border, so it rounds to the same weight at every screen size
-ACCENT_BORDER_PREFIXES = ("RadioButtonHilighted", "RadioButtonPushed")
-# a closed tab has the weight of the 1 unit divider lines, so its bottom line continues the line beside the tabs
-TAB_LINE = 1.0
 BOX_LINE = (1.25 * 1.2, 1.45 * 1.2)  # slider blocks: 11x13 art drawn as squares, so the line differs per axis; small, so a thinner line
 
 
@@ -72,16 +67,16 @@ THEME = sys.argv[sys.argv.index("--theme") + 1] if "--theme" in sys.argv else ""
 THEMES = {
     "zerohour": {},  # the colours of the kit as drawn
     "generals": {
-        "#626DFA": "#A85E0C",  # control edge
-        "#4E5073": "#5A4A38",  # disabled control edge
+        "#545FFF": "#B67F20",  # control edge at rest
+        "#7D86FF": "#E8AB30",  # control edge under the mouse
+        "#B2B7FF": "#F4CD71",  # control edge pressed, the focused field and the open drop-down
+        "#404159": "#4A4232",  # control edge disabled
+        "#4E5073": "#5A4A38",  # unlit rating star
         "#2F37A8": "#6B3A06",  # frame line
         "#BAFF0C": "#FFBF00",  # live accent, the retail Generals hover gold
         "#070A18": "#140C04",  # control fill
         "#2B34B8": "#7A4A10",  # hover fill
         "#4049CD": "#96540D",  # pressed fill
-        "#545FFF": "#D9841A",  # chosen row
-        "#B2B7FF": "#FFE6BF",  # thumb under the mouse
-        "#7CC4E4": "#E8B86A",  # where you are: the open tab and the text field with the typing focus
         "#8589C5": "#A08A6E",  # disabled content
     },
 }
@@ -97,53 +92,63 @@ def rgba(hex_color, alpha=1.0):
 
 TRANSPARENT = (0.0, 0.0, 0.0, 0.0)
 
-# The palette: colours sampled from the retail Zero Hour art and nothing else. The designs are the kit's own: flat,
-# one line weight, no stripes, bevels or glows.
-EDGE = rgba("#626DFA")            # the one line every control carries at rest
-EDGE_OFF = rgba("#4E5073")        # that line on a disabled control
+# The palette of the Retail refined design (odd/design/r2-refined/spec.md): retail Zero Hour colours in one violet blue
+# family plus the retail hover green. Each retail border is a pair of colours per state, the kit draws the one retail
+# colour that sits between them, so the edge brightens in the retail order without the cyan core.
+EDGE = rgba("#545FFF")            # at rest, also the value of sliders, progress bars and scroll thumbs
+EDGE_HOVER = rgba("#7D86FF")      # under the mouse, also a scroll thumb under the mouse or dragged
+EDGE_PRESSED = rgba("#B2B7FF")    # pressed
+EDGE_OFF = rgba("#404159")        # disabled
 FRAME = rgba("#2F37A8")           # windows, lists, panels, tab strips and tracks
 ACCENT = rgba("#BAFF0C")          # the retail hover: the text and icon of a control under the mouse, and nothing else
-POSITION = rgba("#7CC4E4")        # where you are: the open tab and the text field with the typing focus, the retail cyan softened
-FILL = rgba("#070A18", 0.82)      # every control at rest, buttons and text fields alike
-FILL_OFF = rgba("#070A18", 0.55)
-HOVER_FILL = rgba("#2B34B8", 0.92)
-PRESSED_FILL = rgba("#4049CD", 0.92)
-ROW_FILL = rgba("#545FFF", 0.26)  # a chosen row while the mouse is elsewhere
-LIGHT = rgba("#B2B7FF")           # a thumb under the mouse, the edge of a text field under the mouse
-FOCUS_FILL = rgba("#2B34B8", 0.45)  # a text field being typed in, and the open tab
+POSITION = EDGE_PRESSED          # where you are: the text field with the typing focus and the open drop-down
+FILL = rgba("#070A18", 0.5)       # a button at rest, the retail black at half strength
+FIELD_FILL = rgba("#070A18", 0.6)  # text fields, drop-downs and check boxes
+FILL_OFF = rgba("#070A18", 0.5)
+WINDOW_FILL = rgba("#070A18", 0.72)  # the window panel, which the open tab shares
+SOFT_FILL = rgba("#2B34B8", 0.32)  # a chosen row and a drop-down field under the mouse
+HOVER_FILL = rgba("#2B34B8", 0.75)
+# under the mouse and pressed, buttons and tabs fill with a vertical fade of the retail hover or pressed blue, faint at
+# the top and strongest at the bottom
+HOVER_FADE = (rgba("#2B34B8", 0.1), rgba("#2B34B8", 0.55))
+PRESSED_FADE = (rgba("#4049CD", 0.15), rgba("#4049CD", 0.65))
+PRESSED_FILL = rgba("#4049CD", 0.75)
+ROW_FILL = SOFT_FILL               # a chosen row while the mouse is elsewhere
 GLYPH = rgba("#FFFFFF")           # icons and marks at rest, the colour of the text beside them
 GLYPH_ACTIVE = GLYPH
 GLYPH_HOVER = ACCENT
 GLYPH_DISABLED = rgba("#8589C5")
 
-# one look for every control a player clicks: state -> (edge, fill, content). The edge keeps the control edge in
-# every live state, the fill and the content show the state.
+# one look for every control a player clicks: state -> (edge, fill, content). Edge, fill and content all show the
+# state, the edge in the retail border colour of that state.
 CONTROL = {
     "Enabled": (EDGE, FILL, GLYPH),
-    "Hilite": (EDGE, HOVER_FILL, GLYPH_HOVER),
-    "HiliteSelected": (EDGE, HOVER_FILL, GLYPH_HOVER),
-    "Pushed": (EDGE, PRESSED_FILL, GLYPH_HOVER),
+    "Hilite": (EDGE_HOVER, HOVER_FADE, GLYPH_HOVER),
+    "HiliteSelected": (EDGE_HOVER, HOVER_FADE, GLYPH_HOVER),
+    "Pushed": (EDGE_PRESSED, PRESSED_FADE, GLYPH_HOVER),
     "Disabled": (EDGE_OFF, FILL_OFF, GLYPH_DISABLED),
 }
-# a text field is typed in: the fill of a button at rest, a light edge under the mouse, the position edge and a tinted fill while typing
+# a text field is typed in, so only its edge shows the state: the hover edge under the mouse, the position edge while typing
 FIELD = {
-    "Enabled": (EDGE, FILL),
-    "Hilite": (LIGHT, FILL),
-    "Focus": (POSITION, FOCUS_FILL),
+    "Enabled": (EDGE, FIELD_FILL),
+    "Hilite": (EDGE_HOVER, FIELD_FILL),
+    "Focus": (POSITION, FIELD_FILL),
     "Disabled": (EDGE_OFF, FILL_OFF),
 }
 # the image name part of each text button state
 BUTTON_STATES = {"": "Enabled", "HiLite-": "Hilite", "Pushed-": "Pushed", "Disabled-": "Disabled"}
-# tabs and option rows (radio buttons): blocks without an outline. state -> (top line, bottom line, fill). A closed tab
-# is a dark block on the line under the tab row, the open tab has the position bar on top, a lighter fill and no bottom
-# line, so it opens into its page. Hover is a kit only state, the layouts point their hover slots at it
-# (genonline_wnd_layouts.py HILITE_IMAGES)
+# tabs and option rows (radio buttons), the front card design: state -> (line, fill, open). A closed tab is an outline in
+# the frame colour with no fill, TAB_INSET lower than the open tab, closing on the line under the row. The open tab is the
+# front card of its page: full height, outlined in the control edge colour with no fill and open at the
+# bottom. Under the mouse a closed tab takes a vertical fade of the hover blue. Hover is a kit only state, the layouts
+# point their hover slots at it (genonline_wnd_layouts.py HILITE_IMAGES)
+TAB_INSET = 2.0
 TABS = {
-    "Enabled": (None, FRAME, FILL),
-    "Hover": (None, FRAME, HOVER_FILL),
-    "Hilighted": (POSITION, None, FOCUS_FILL),
-    "Pushed": (POSITION, None, FOCUS_FILL),
-    "Disabled": (None, FRAME, FILL_OFF),
+    "Enabled": (FRAME, None, False),
+    "Hover": (FRAME, HOVER_FADE, False),
+    "Hilighted": (EDGE, None, True),
+    "Pushed": (EDGE, None, True),
+    "Disabled": (EDGE_OFF, None, False),
 }
 # horizontal slider blocks: (edge line, fill)
 SLIDER_ON = (EDGE, EDGE)
@@ -153,10 +158,11 @@ SLIDER_HOVER = rgba("#2B34B8", 0.25)
 SLIDER_TRACK = FRAME
 SLIDER_FILL = EDGE
 # the thumb is a plain bar at the value, 4 units wide and 1.75 track heights tall (W3DHorizontalSlider)
+# the thumb takes the pale edge tone at rest and white under the mouse, a slider has no text, so it never turns green
 SLIDER_MARKER = {
-    "": GLYPH,
-    "Hilite": GLYPH_HOVER,
-    "Disabled": GLYPH_DISABLED,
+    "": EDGE_PRESSED,
+    "Hilite": GLYPH,
+    "Disabled": EDGE_OFF,
 }
 SLIDER_TRACK_HEIGHT = 8
 SLIDER_MARKER_SIZE = (4, 14)
@@ -185,15 +191,15 @@ EDIT_LOBBY_BUTTONS = {"GOEditLobbyEnabled": "Enabled", "GOEditLobbyHilite": "Hil
 # map start positions: a ring. Like a tab, the chosen one takes the position colour and the one under the mouse the hover fill
 PLAYER_STARTS = {
     "PlayerStart": (EDGE, FILL),
-    "PlayerStartHilite": (EDGE, HOVER_FILL),
+    "PlayerStartHilite": (EDGE_HOVER, HOVER_FILL),
     "PlayerStartHilitePushed": (POSITION, PRESSED_FILL),
     "PlayerStartDisabled": (EDGE_OFF, FILL_OFF),
 }
 # scroll bar thumb: a slim plain bar in the middle of the thumb rect, lighter under the mouse or dragged
 SCROLL_THUMBS = {
     "Enabled": EDGE,
-    "Hilite": LIGHT,
-    "HiliteSelected": LIGHT,
+    "Hilite": EDGE_HOVER,
+    "HiliteSelected": EDGE_HOVER,
     "Disabled": EDGE_OFF,
 }
 SCROLL_THUMB_WIDTH = 7.0
@@ -257,6 +263,14 @@ def edge(x, y, w, h, left, right):
     return d
 
 
+def fade_fill(fill, y, h):
+    """fill at height y of an h tall piece: a (top, bottom) fade, or the colour itself."""
+    if isinstance(fill[0], tuple):
+        t = y / h
+        return tuple(a + (b - a) * t for a, b in zip(*fill))
+    return fill
+
+
 def ends(side):
     return side in ("left", "all"), side in ("right", "all")
 
@@ -265,7 +279,8 @@ def button_piece(w, h, side, line, fill, width):
     left, right = ends(side)
 
     def sample(x, y):
-        return line if edge(x, y, w, h, left, right) < width else fill
+        d = edge(x, y, w, h, left, right)
+        return line if d < width else fade_fill(fill, y, h)
 
     return paint(w, h, sample)
 
@@ -277,40 +292,71 @@ def symbol_piece(w, h, state, glyph_hit):
     def sample(x, y):
         if edge(x, y, w, h, True, True) < LINE_LAYOUT:
             return line
-        return glyph if glyph_hit(x, y) else fill
+        return glyph if glyph_hit(x, y) else fade_fill(fill, y, h)
 
     return paint(w, h, sample)
+
+
+# a checked box fills with the retail hover blue, under the mouse with the pressed blue, so checked reads at a glance
+CHECK_FILLS = {"Enabled": HOVER_FILL, "Hilite": PRESSED_FILL, "Disabled": FILL_OFF}
+
+
+def check_piece(w, h, state, checked):
+    """A check box: the control edge on the field fill, checked a filled box with the check mark."""
+    line, _, glyph = CONTROL[state]
+    fill = CHECK_FILLS[state] if checked else FIELD_FILL
+    mark = check_glyph(w, h) if checked else (lambda x, y: False)
+    if checked and state == "Enabled":
+        glyph = GLYPH
+
+    def sample(x, y):
+        if edge(x, y, w, h, True, True) < LINE_LAYOUT:
+            return line
+        return glyph if mark(x, y) else fill
+
+    return paint(w, h, sample)
+
+
+# the arrow cell takes the fill of its field in every state, so a drop-down lights as one control
+ARROW_FILLS = {"Enabled": FIELD_FILL, "Hilite": SOFT_FILL, "HiliteSelected": SOFT_FILL, "Pushed": SOFT_FILL, "Disabled": FILL_OFF}
 
 
 def arrow_piece(w, h, up, state):
     """The drop-down arrow: the right end of the field box with a stroke chevron and no line on its left,
     so field and arrow read as one control."""
-    line, fill, glyph = CONTROL[state]
+    line, _, glyph = CONTROL[state]
+    fill = ARROW_FILLS[state]
     hit = chevron_glyph(w, h, up, (0.0, 0.0, w - LINE_LAYOUT, h))
 
     def sample(x, y):
         if edge(x, y, w, h, False, True) < LINE_LAYOUT:
             return line
-        return glyph if hit(x, y) else fill
+        return glyph if hit(x, y) else fade_fill(fill, y, h)
 
     return paint(w, h, sample)
 
 
-def tab_piece(w, h, top, bottom, fill, weight):
-    """A tab: a block with an optional bar along its top and an optional line along its bottom."""
+def tab_piece(w, h, side, line, fill, open_tab, weight):
+    """A tab: an outline with a bottom line, below a clear inset unless it is the open tab, which has no bottom line.
+    fill is None, a colour, or a (top, bottom) pair for a vertical fade."""
+    left, right = ends(side)
+    inset = 0.0 if open_tab else TAB_INSET
+
     def sample(x, y):
-        if top is not None and y < weight:
-            return top
-        if bottom is not None and y >= h - weight:
-            return bottom
-        return fill
+        if y < inset:
+            return TRANSPARENT
+        if y < inset + weight or (left and x < weight) or (right and x >= w - weight):
+            return line
+        if not open_tab and y >= h - weight:
+            return FRAME
+        return TRANSPARENT if fill is None else fade_fill(fill, y - inset, h - inset)
 
     return paint(w, h, sample)
 
 
-def check_glyph(w, h):
+def check_glyph(w, h, box=None):
     """A sharp two segment check, centred between its ink box centre and its heavier lower vertex."""
-    return stroke_glyph(w, h, [[(3.5, 7.5), (6.5, 10.5), (12.5, 4.5)]])
+    return stroke_glyph(w, h, [[(3.5, 7.5), (6.5, 10.5), (12.5, 4.5)]], box=box)
 def triangle_inside(x, y, a, b, c):
     def cross(p, q, r):
         return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
@@ -540,18 +586,18 @@ def pieces():
         line, fill, _ = CONTROL[state]
         for side, width in (("Left", 45), ("Middle", 10), ("Right", 45)):
             out.append((f"Buttons-{prefix}{side}", width, 40, button_piece(width, 40, side.lower(), line, fill, LINE_LAYOUT)))
-    for state, (top, bottom, fill) in TABS.items():
-        # a tab has no end caps, so its three pieces are the same narrow block
+    for state, (line, fill, open_tab) in TABS.items():
         for side in ("Left", "Middle", "Right"):
             name = f"RadioButton{state}{side}"
-            out.append((name, 10, 24, tab_piece(10, 24, top, bottom, fill, border_of(name))))
+            out.append((name, 10, 24, tab_piece(10, 24, side.lower(), line, fill, open_tab, TAB_WEIGHT)))
     for state, (line, fill) in FIELD.items():
         out.append((f"TextEntry{state}LeftEnd", 10, 22, button_piece(10, 22, "left", line, fill, LINE_LAYOUT)))
         out.append((f"TextEntry{state}RightEnd", 10, 22, button_piece(10, 22, "right", line, fill, LINE_LAYOUT)))
         out.append((f"TextEntry{state}RepeatingCenter", 20, 22, button_piece(20, 22, "middle", line, fill, LINE_LAYOUT)))
         out.append((f"TextEntry{state}SmallRepeatingCenter", 10, 22, button_piece(10, 22, "middle", line, fill, LINE_LAYOUT)))
-    # a drop-down is clicked, so under the mouse its field fills like a button: W3DTextEntry draws these for a lit kit combo
-    line, fill, _ = CONTROL["Hilite"]
+    # a drop-down under the mouse: the hover edge and a soft wash, its arrow cell takes the full hover fill. W3DTextEntry
+    # draws these for a lit kit combo
+    line, fill = EDGE_HOVER, SOFT_FILL
     out.append(("ComboFieldHiliteLeftEnd", 10, 22, button_piece(10, 22, "left", line, fill, LINE_LAYOUT)))
     out.append(("ComboFieldHiliteRepeatingCenter", 20, 22, button_piece(20, 22, "middle", line, fill, LINE_LAYOUT)))
     out.append(("ComboFieldHiliteSmallRepeatingCenter", 10, 22, button_piece(10, 22, "middle", line, fill, LINE_LAYOUT)))
@@ -566,7 +612,7 @@ def pieces():
     for state, color in SCROLL_THUMBS.items():
         out.append((f"ScrollBarThumb{state}", 21, 22, bar_piece(21, 22, color, SCROLL_THUMB_WIDTH)))
     for name, (state, checked) in CHECK_BOXES.items():
-        out.append((name, 22, 22, symbol_piece(22, 22, state, check_glyph(22, 22) if checked else (lambda x, y: False))))
+        out.append((name, 22, 22, check_piece(22, 22, state, checked)))
     # the score screen Tactical Analysis panel: the retail grid texture stretches blurred, the kit draws the frame of a list
     out.append(("WarSchoolWindow", 8, 8, button_piece(8, 8, "all", SCROLL_LINE, rgba("#000000", 0.5), LINE_LAYOUT)))
     for name, state in RETURN_BUTTONS.items():
@@ -1594,10 +1640,10 @@ def ini_text(items, placements, height, texture_name=TEXTURE_NAME, atlas_width=A
 
 
 def border_of(name):
-    """The Border of a bordered image in layout pixels: the heavier weight for the open tab, the divider weight for a closed tab, else the kit line."""
-    if name.startswith(ACCENT_BORDER_PREFIXES):
-        return ACCENT_LINE
-    return TAB_LINE if name.startswith("RadioButton") else LINE_LAYOUT
+    """The Border of a bordered image in layout pixels: the tab weight for tabs, else the kit line."""
+    # every tab carries the closed tab's clear inset and top line as its Border, so open and closed tabs round their
+    # lines to the same pixel width
+    return TAB_WEIGHT + TAB_INSET if name.startswith("RadioButton") else LINE_LAYOUT
 
 
 # the atlases that take the colours of a theme, they go into the folder of the theme
