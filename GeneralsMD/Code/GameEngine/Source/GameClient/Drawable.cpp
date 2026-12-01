@@ -2652,12 +2652,6 @@ void Drawable::draw()
 	* zoom level of the camera */
 // ------------------------------------------------------------------------------------------------
 #if defined(GENONLINE)
-// GenOnline @tweak arcticdolphin 29/11/2026 The GenOnline UI draws its own health bar.
-static Bool usesGenOnlineUnitInfo()
-{
-	return TRUE;
-}
-
 // GenOnline @tweak arcticdolphin 29/11/2026 The health bar thickness follows the camera on a softened curve, the square root of the camera ratio, so it shrinks half as fast as the units. The bar width keeps following the unit.
 static Real getUnitInfoCurve()
 {
@@ -2793,10 +2787,8 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 	healthBoxHeight = max(defaultHealthBoxHeight, healthBoxHeight);
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 29/11/2026 Players found the full width bar too long over their units.
-	if (usesGenOnlineUnitInfo())
-		healthBoxWidth *= GENONLINE_HEALTH_BAR_WIDTH;
-	if (usesGenOnlineUnitInfo())
-		healthBoxHeight = INT_TO_REAL(HealthBarLayout(getHealthBarHeight(healthBoxHeight)).rows());
+	healthBoxWidth *= GENONLINE_HEALTH_BAR_WIDTH;
+	healthBoxHeight = INT_TO_REAL(HealthBarLayout(getHealthBarHeight(healthBoxHeight)).rows());
 #endif
 
 	// figure out the final region for the health box
@@ -2989,11 +2981,12 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 
 	Int boxWidth  = s_emptyAmmo->getImageWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	Int boxHeight = s_emptyAmmo->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
+#if !defined(GENONLINE)
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#endif
 #if defined(GENONLINE)
 	Real pipStep = 0.0f;
 	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even.
-	if (usesGenOnlineUnitInfo())
 	{
 		const Real pipScale = GENONLINE_PIP_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
 		boxHeight = max(1, REAL_TO_INT(s_emptyAmmo->getImageHeight() * pipScale + 0.5f));
@@ -3019,13 +3012,12 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	Int posy = screenCenter.y + REAL_TO_INT(TheGlobalData->m_ammoPipScreenOffset.y*bounding);
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 30/11/2026 The pips hang one pixel under the GenOnline health bar.
-	if (usesGenOnlineUnitInfo())
-		posy = healthBarRegion->hi.y + 1;
+	posy = healthBarRegion->hi.y + 1;
 #endif
 	for (Int i = 0; i < numTotal; ++i)
 	{
 #if defined(GENONLINE)
-		if (usesGenOnlineUnitInfo() && boxHeight < GENONLINE_PIXEL_PIP_HEIGHT)
+		if (boxHeight < GENONLINE_PIXEL_PIP_HEIGHT)
 		{
 			drawPixelPip(posx, posy + 1, boxWidth, boxHeight, i < numFull ? GameMakeColor(255, 200, 0, 255) : GameMakeColor(115, 99, 86, 190), boxHeight * 3 / 8);
 			posx += max(3, boxWidth) + 1;
@@ -3035,11 +3027,10 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 		TheDisplay->drawImage(i < numFull ? s_fullAmmo : s_emptyAmmo, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
 #if defined(GENONLINE)
 		// Each pip starts at its exact place along the row, so the row grows smoothly with the camera.
-		if (usesGenOnlineUnitInfo())
-			posx = healthBarRegion->lo.x + REAL_TO_INT((i + 1) * pipStep + 0.5f);
-		else
-#endif
+		posx = healthBarRegion->lo.x + REAL_TO_INT((i + 1) * pipStep + 0.5f);
+#else
 		posx += boxWidth + SPACING;
+#endif
 	}
 }
 
@@ -3087,11 +3078,12 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 #endif
 	Int boxWidth  = s_emptyContainer->getImageWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	Int boxHeight = s_emptyContainer->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
+#if !defined(GENONLINE)
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#endif
 #if defined(GENONLINE)
 	Real pipStep = 0.0f;
 	// GenOnline @tweak arcticdolphin 30/11/2026 The pips follow the camera on the health bar curve at one scale for width and height, so the outline stays even.
-	if (usesGenOnlineUnitInfo())
 	{
 		const Real pipScale = GENONLINE_PIP_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
 		boxHeight = max(1, REAL_TO_INT(s_emptyContainer->getImageHeight() * pipScale + 0.5f));
@@ -3118,8 +3110,7 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	Int posy = screenCenter.y + REAL_TO_INT(TheGlobalData->m_containerPipScreenOffset.y*bounding);
 #if defined(GENONLINE)
 	// GenOnline @tweak arcticdolphin 30/11/2026 The pips hang one pixel under the GenOnline health bar.
-	if (usesGenOnlineUnitInfo())
-		posy = healthBarRegion->hi.y + 1;
+	posy = healthBarRegion->hi.y + 1;
 #endif
 
 	for (Int i = 0; i < numTotal; ++i)
@@ -3127,7 +3118,7 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 		const Color INFANTRY_COLOR = GameMakeColor(0, 255, 0, 255);
 		const Color NON_INFANTRY_COLOR = GameMakeColor(0, 0, 255, 255);
 #if defined(GENONLINE)
-		if (usesGenOnlineUnitInfo() && boxHeight < GENONLINE_PIXEL_PIP_HEIGHT)
+		if (boxHeight < GENONLINE_PIXEL_PIP_HEIGHT)
 		{
 			drawPixelPip(posx, posy, boxWidth, boxHeight, i < numFull ? ((i < numInfantry) ? INFANTRY_COLOR : NON_INFANTRY_COLOR) : GameMakeColor(115, 99, 86, 190), 0);
 			posx += max(3, boxWidth) + 1;
@@ -3141,19 +3132,17 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 		{
 #if defined(GENONLINE)
 			// GenOnline @tweak arcticdolphin 29/11/2026 The GenOnline full and empty pips share one shape, so both start on the same row.
-			if (usesGenOnlineUnitInfo())
-				TheDisplay->drawImage(s_emptyContainer, posx, posy, posx + boxWidth, posy + boxHeight);
-			else
-#endif
+			TheDisplay->drawImage(s_emptyContainer, posx, posy, posx + boxWidth, posy + boxHeight);
+#else
 			TheDisplay->drawImage(s_emptyContainer, posx, posy + 1, posx + boxWidth, posy + 1 + boxHeight);
+#endif
 		}
 #if defined(GENONLINE)
 		// Each pip starts at its exact place along the row, so the row grows smoothly with the camera.
-		if (usesGenOnlineUnitInfo())
-			posx = healthBarRegion->lo.x + REAL_TO_INT((i + 1) * pipStep + 0.5f);
-		else
-#endif
+		posx = healthBarRegion->lo.x + REAL_TO_INT((i + 1) * pipStep + 0.5f);
+#else
 		posx += boxWidth + SPACING;
+#endif
 	}
 }
 
@@ -3432,8 +3421,7 @@ void Drawable::drawHealing(const IRegion2D* healthBarRegion)
 				screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.75f) - (frameWidth * 0.5f) );
 				screen.y = REAL_TO_INT( healthBarRegion->lo.y - frameHeight );
 #if defined(GENONLINE)
-				if (usesGenOnlineUnitInfo())
-					placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ typeIndex ], typeIndex == ICON_DEFAULT_HEAL ? 0.74f : 0.45f, 0.75f, frameWidth, frameHeight, screen);
+				placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ typeIndex ], typeIndex == ICON_DEFAULT_HEAL ? 0.74f : 0.45f, 0.75f, frameWidth, frameHeight, screen);
 #endif
 				getIconInfo()->m_icon[ typeIndex ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
@@ -3508,8 +3496,7 @@ void Drawable::drawEnthusiastic(const IRegion2D* healthBarRegion)
 			screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.25f) - (frameWidth * 0.5f) );
 			screen.y = healthBarRegion->hi.y + (frameHeight * 0.25);
 #if defined(GENONLINE)
-			if (usesGenOnlineUnitInfo())
-				placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ iconIndex ], scale, 0.25f, frameWidth, frameHeight, screen);
+			placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ iconIndex ], scale, 0.25f, frameWidth, frameHeight, screen);
 #endif
 			getIconInfo()->m_icon[ iconIndex ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
@@ -3622,8 +3609,7 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 				screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
 #if defined(GENONLINE)
-				if (usesGenOnlineUnitInfo())
-					placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_CARBOMB ], 0.4f, 0.5f, frameWidth, frameHeight, screen);
+				placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_CARBOMB ], 0.4f, 0.5f, frameWidth, frameHeight, screen);
 #endif
 				getIconInfo()->m_icon[ ICON_CARBOMB ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 				getIconInfo()->m_keepTillFrame[ ICON_CARBOMB ] = FOREVER;
@@ -3703,8 +3689,7 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
 #if defined(GENONLINE)
-						if (usesGenOnlineUnitInfo())
-							placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], 0.5f, 0.5f, frameWidth, frameHeight, screen);
+						placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], 0.5f, 0.5f, frameWidth, frameHeight, screen);
 #endif
 						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
@@ -3747,8 +3732,7 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
 #if defined(GENONLINE)
-						if (usesGenOnlineUnitInfo())
-							placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], 0.5f, 0.5f, frameWidth, frameHeight, screen);
+						placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], 0.5f, 0.5f, frameWidth, frameHeight, screen);
 #endif
 						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
@@ -3817,8 +3801,7 @@ void Drawable::drawDisabled(const IRegion2D* healthBarRegion)
 			screen.x = healthBarRegion->lo.x;
 			screen.y = healthBarRegion->hi.y - (frameHeight + barHeight);
 #if defined(GENONLINE)
-			if (usesGenOnlineUnitInfo())
-				placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_DISABLED ], 0.75f, 0.5f, frameWidth, frameHeight, screen);
+			placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_DISABLED ], 0.75f, 0.5f, frameWidth, frameHeight, screen);
 #endif
 			getIconInfo()->m_icon[ ICON_DISABLED ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 
@@ -3981,7 +3964,6 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 		screenCenter.x += healthBarRegion->width() * 0.65f;
 #if defined(GENONLINE)
 		// GenOnline @tweak arcticdolphin 30/11/2026 The rank chevrons sit half their width right of the health bar, centred on it.
-		if (usesGenOnlineUnitInfo())
 		{
 			// GenOnline @tweak arcticdolphin 30/11/2026 The rank chevrons follow the camera on the health bar curve, so they stay readable from high up.
 			const Real chevronScale = GENONLINE_RANK_SCALE * max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale()) * getUnitInfoCurve();
@@ -4101,7 +4083,6 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 
 #if defined(GENONLINE)
 		// GenOnline @tweak arcticdolphin 30/11/2026 The bar follows the unit info curve without a border, the colour solid in whole rows and shaded in rows like the pips where it has the rows for it, the lost health a dark track.
-		if (usesGenOnlineUnitInfo())
 		{
 			const HealthBarLayout layout(getHealthBarHeight(getRetailHealthBarHeight(obj)));
 			const Int left = healthBarRegion->lo.x;
@@ -4120,8 +4101,7 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 					TheDisplay->drawFillRect( fillEnd, y, right - fillEnd, 1, withAlpha(track, rowAlpha) );
 			}
 		}
-		else
-#endif
+#else
 		{
 		Real healthBoxWidth = healthBarRegion->width();
 		Real healthBoxHeight = max((Int)defaultHealthBoxHeight, healthBarRegion->height());
@@ -4141,6 +4121,7 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 															healthBoxWidth, healthBoxHeight,
 															healthBoxOutlineSize, outlineColor );
 		}
+#endif
 
 	}
 
