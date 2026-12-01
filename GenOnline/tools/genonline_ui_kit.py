@@ -3,8 +3,8 @@
 the retail shell gadget image names at it, plus a second atlas and INI for the GO map preview
 icons and the map list favourite stars.
 
-The pieces draw a clean take on the retail shell gadgets: the retail blues, one even line on every
-edge and flat fills, at SCALE texels per pixel. Coords and
+The pieces draw the retail shell gadgets the retail way: the retail blues, two whole unit lines on the edge of every
+button, field and icon box, a soft glow under the mouse and flat fills, at SCALE texels per pixel. Coords and
 TextureWidth/Height stay in retail pixels, the engine takes the image size from Coords and the
 UVs from Coords / TextureWidth, so every piece keeps the size of the retail image it replaces
 and only gets sharper. Each piece is padded and its edge texels are extruded so stretched and
@@ -51,6 +51,9 @@ SUPERSAMPLE = 2    # samples per texel and axis
 # edge line width in layout pixels, three-piece bars carry it as Border, so the engine keeps it fixed at any bar height.
 # The engine draws ceil(Border * H / 600 - 0.01) px, so 0.55 is one pixel up to 1090p and two pixels beyond it
 LINE_LAYOUT = 1.0
+# a control edge is two lines of LINE_LAYOUT, so the Border of its images covers both. Every line is a whole layout unit, so it
+# stays a whole number of texels at any texture reduction, and a line thinner than a texel would blend into the fill
+DOUBLE_LINE = 2.0 * LINE_LAYOUT
 # the weight of the line under the open tab: heavier than the edge at every screen size (4 px beside 1 px at 1080p,
 # 3 px beside 1 px at 768p)
 ACCENT_LINE = 2.0
@@ -59,6 +62,9 @@ ACCENT_LINE = 2.0
 # The row art has no edge, its Border keeps the end caps and with them the accent bar at one width on every row height
 BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton",
                    "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
+# the bordered images that carry the two line edge, their Border is DOUBLE_LINE
+DOUBLE_BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton",
+                          "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
 BORDER_NAMES = ("WarSchoolWindow", "GOScrollLine", "LoadingBar_L", "LoadingBar_C", "LoadingBar_R", "GORoadL", "GORoadC", "GORoadR")
 # the open tab carries the accent line as its Border, so the line rounds to the same weight at every screen size
@@ -71,7 +77,9 @@ THEME = sys.argv[sys.argv.index("--theme") + 1] if "--theme" in sys.argv else ""
 THEMES = {
     "zerohour": {},  # the colours of the kit as drawn
     "generals": {
-        "#626DFA": "#A85E0C",  # control edge
+        "#626DFA": "#A85E0C",  # control edge, the inner line of a field
+        "#2534FF": "#8A4E08",  # outer line of a button, retail button blue
+        "#343EC8": "#85500E",  # glow of a button under the mouse
         "#00E3FF": "#A85E0C",  # control edge, retail cyan
         "#FEFEFE": "#FFE6BF",  # edge of a text field under the mouse or in use, the white of the field colour
         "#5B66FF": "#D9841A",  # chosen row, retail row blue
@@ -99,9 +107,11 @@ def rgba(hex_color, alpha=1.0):
 TRANSPARENT = (0.0, 0.0, 0.0, 0.0)
 
 # The palette: the retail Zero Hour colours. Green only marks what is under the mouse, as in retail. The designs are
-# the kit's own: flat, one line weight, no stripes, bevels or glows.
-EDGE = rgba("#00E3FF")            # the one line every control carries at rest, the retail cyan
-EDGE_OFF = rgba("#4E5073")        # that line on a disabled control
+# the kit's own: flat fills and whole unit lines, a glow only on a button under the mouse.
+EDGE = rgba("#00E3FF")            # the inner line of a button and the outer line of a field, the retail cyan
+BUTTON_EDGE = rgba("#2534FF")     # the outer line of a button, the retail button blue
+FIELD_EDGE = rgba("#626DFA")      # the inner line of a field at rest
+EDGE_OFF = rgba("#4E5073")        # both lines on a disabled control
 BAR = rgba("#626DFA")             # the filled part of a slider and the scroll thumb, a quieter blue than the edge
 FRAME = rgba("#2F37A8")           # windows, lists, panels, tab strips and tracks
 ACCENT = rgba("#BAFF0C")          # live: the text and icon of a control under the mouse
@@ -109,8 +119,9 @@ FILL = rgba("#070A18", 0.82)      # every control at rest, buttons and text fiel
 FILL_OFF = rgba("#070A18", 0.55)
 HOVER_FILL = rgba("#2B34B8", 0.92)
 PRESSED_FILL = rgba("#4049CD", 0.92)
+GLOW = rgba("#343EC8", 0.92)      # the middle of a button under the mouse
 ROW_FILL = rgba("#5B66FF", 0.6)   # a chosen row, the retail row blue
-FIELD_LIT = rgba("#FEFEFE")       # edge of a text field under the mouse or in use, white (own hex so the Generals theme can recolour it)
+FIELD_LIT = rgba("#FEFEFE")       # inner line of a text field under the mouse or in use, white (own hex so the Generals theme can recolour it)
 FOCUS_FILL = rgba("#2B34B8", 0.45)  # a text field in use
 LIGHT = rgba("#B2B7FF")           # a thumb under the mouse
 GLYPH = rgba("#FFFFFF")           # icons and marks at rest, the colour of the text beside them
@@ -118,8 +129,8 @@ GLYPH_ACTIVE = GLYPH
 GLYPH_HOVER = ACCENT
 GLYPH_DISABLED = rgba("#8589C5")
 
-# one look for every control a player clicks: state -> (edge, fill, content). The edge keeps the control edge in
-# every live state, the fill and the content show the state.
+# one look for every control a player clicks: state -> (edge, fill, content). The fill and the content show the state,
+# the lines come from BUTTON_LINES. Hilite and Pushed text buttons draw the fill as a glow (BUTTON_GLOW).
 CONTROL = {
     "Enabled": (EDGE, FILL, GLYPH),
     "Hilite": (EDGE, HOVER_FILL, GLYPH_HOVER),
@@ -127,13 +138,30 @@ CONTROL = {
     "Pushed": (EDGE, PRESSED_FILL, GLYPH_HOVER),
     "Disabled": (EDGE_OFF, FILL_OFF, GLYPH_DISABLED),
 }
-# a text field is typed in: the same edge and fill as a button at rest, a white edge under the mouse, and a white edge
-# over a tinted fill while it has the typing focus (W3DTextEntry picks the Focus pieces)
+# state -> (outer line, inner line) of a button and of the icon boxes drawn like one
+BUTTON_LINES = {
+    "Enabled": (BUTTON_EDGE, EDGE),
+    "Hilite": (BUTTON_EDGE, EDGE),
+    "HiliteSelected": (BUTTON_EDGE, EDGE),
+    "Pushed": (BUTTON_EDGE, EDGE),
+    "Disabled": (EDGE_OFF, EDGE_OFF),
+}
+# the glow a text button shows under the mouse and pushed: state -> the colour of its middle, the fill fades to it
+BUTTON_GLOW = {"Hilite": GLOW, "HiliteSelected": GLOW, "Pushed": PRESSED_FILL}
+# a text field is typed in: state -> (outer line, inner line, fill). The inner line turns white under the mouse and while
+# the field has the typing focus (W3DTextEntry picks the Focus pieces), which also tints the fill
 FIELD = {
-    "Enabled": (EDGE, FILL),
-    "Hilite": (FIELD_LIT, FILL),
-    "Focus": (FIELD_LIT, FOCUS_FILL),
-    "Disabled": (EDGE_OFF, FILL_OFF),
+    "Enabled": (EDGE, FIELD_EDGE, FILL),
+    "Hilite": (EDGE, FIELD_LIT, FILL),
+    "Focus": (EDGE, FIELD_LIT, FOCUS_FILL),
+    "Disabled": (EDGE_OFF, EDGE_OFF, FILL_OFF),
+}
+# the drop-down arrow joins the field box, so it takes the lines of the field in the same state
+ARROW_LINES = {
+    "Enabled": FIELD["Enabled"][:2],
+    "Hilite": FIELD["Hilite"][:2],
+    "HiliteSelected": FIELD["Hilite"][:2],
+    "Disabled": FIELD["Disabled"][:2],
 }
 # the image name part of each text button state
 BUTTON_STATES = {"": "Enabled", "HiLite-": "Hilite", "Pushed-": "Pushed", "Disabled-": "Disabled"}
@@ -271,13 +299,67 @@ def button_piece(w, h, side, line, fill, width):
     return paint(w, h, sample)
 
 
-def symbol_piece(w, h, state, glyph_hit):
-    """An icon button or check box: the control box with its glyph in the content colour."""
-    line, fill, glyph = CONTROL[state]
+def blend(a, b, t):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(4))
+
+
+def ease(t):
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def glow_fill(w, h, side, fill, glow):
+    """The fill of a button under the mouse: glow in the middle, fading to fill at the edge lines. The ramp runs along the
+    end cap of a left or right piece and is full on a middle piece, so the three pieces join without a seam."""
+    inset = DOUBLE_LINE
+    rise_y, rise_x = 0.3 * h - inset, 0.45 * w - inset
+
+    def at(x, y):
+        v = ease((min(y, h - y) - inset) / rise_y)
+        u = 1.0
+        if side == "left":
+            u = ease((x - inset) / rise_x)
+        elif side == "right":
+            u = ease((w - x - inset) / rise_x)
+        return blend(fill, glow, u * v)
+
+    return at
+
+
+def double_piece(w, h, side, lines, fill):
+    """A piece with the two line edge: the outer line, then the inner line, then the fill (a colour or a function of x, y)."""
+    left, right = ends(side)
+    outer, inner = lines
 
     def sample(x, y):
-        if edge(x, y, w, h, True, True) < LINE_LAYOUT:
-            return line
+        d = edge(x, y, w, h, left, right)
+        if d < LINE_LAYOUT:
+            return outer
+        if d < DOUBLE_LINE:
+            return inner
+        return fill(x, y) if callable(fill) else fill
+
+    return paint(w, h, sample)
+
+
+def text_button_piece(w, h, side, state):
+    """A text button piece: the two button lines over the fill of the state, which glows under the mouse and pushed."""
+    _, fill, _ = CONTROL[state]
+    glow = BUTTON_GLOW.get(state)
+    return double_piece(w, h, side, BUTTON_LINES[state], glow_fill(w, h, side, FILL, glow) if glow else fill)
+
+
+def symbol_piece(w, h, state, glyph_hit):
+    """An icon button or check box: the control box with the two button lines and its glyph in the content colour."""
+    _, fill, glyph = CONTROL[state]
+    outer, inner = BUTTON_LINES[state]
+
+    def sample(x, y):
+        d = edge(x, y, w, h, True, True)
+        if d < LINE_LAYOUT:
+            return outer
+        if d < DOUBLE_LINE:
+            return inner
         return glyph if glyph_hit(x, y) else fill
 
     return paint(w, h, sample)
@@ -286,12 +368,16 @@ def symbol_piece(w, h, state, glyph_hit):
 def arrow_piece(w, h, up, state):
     """The drop-down arrow: the right end of the field box with a stroke chevron and no line on its left,
     so field and arrow read as one control."""
-    line, fill, glyph = CONTROL[state]
-    hit = chevron_glyph(w, h, up, (0.0, 0.0, w - LINE_LAYOUT, h))
+    _, fill, glyph = CONTROL[state]
+    outer, inner = ARROW_LINES[state]
+    hit = chevron_glyph(w, h, up, (0.0, 0.0, w - DOUBLE_LINE, h))
 
     def sample(x, y):
-        if edge(x, y, w, h, False, True) < LINE_LAYOUT:
-            return line
+        d = edge(x, y, w, h, False, True)
+        if d < LINE_LAYOUT:
+            return outer
+        if d < DOUBLE_LINE:
+            return inner
         return glyph if hit(x, y) else fill
 
     return paint(w, h, sample)
@@ -531,23 +617,23 @@ def pieces():
     """(image name, width, height, texels). Sizes are the retail Coords sizes of each name."""
     out = []
     for prefix, state in BUTTON_STATES.items():
-        line, fill, _ = CONTROL[state]
         for side, width in (("Left", 45), ("Middle", 10), ("Right", 45)):
-            out.append((f"Buttons-{prefix}{side}", width, 40, button_piece(width, 40, side.lower(), line, fill, LINE_LAYOUT)))
+            out.append((f"Buttons-{prefix}{side}", width, 40, text_button_piece(width, 40, side.lower(), state)))
     for state, (fill, line, weight) in TABS.items():
         # a tab has no end caps, so its three pieces are the same narrow strip
         for side in ("Left", "Middle", "Right"):
             out.append((f"RadioButton{state}{side}", 10, 24, tab_piece(10, 24, fill, line, weight)))
-    for state, (line, fill) in FIELD.items():
-        out.append((f"TextEntry{state}LeftEnd", 10, 22, button_piece(10, 22, "left", line, fill, LINE_LAYOUT)))
-        out.append((f"TextEntry{state}RightEnd", 10, 22, button_piece(10, 22, "right", line, fill, LINE_LAYOUT)))
-        out.append((f"TextEntry{state}RepeatingCenter", 20, 22, button_piece(20, 22, "middle", line, fill, LINE_LAYOUT)))
-        out.append((f"TextEntry{state}SmallRepeatingCenter", 10, 22, button_piece(10, 22, "middle", line, fill, LINE_LAYOUT)))
+    for state, (outer, inner, fill) in FIELD.items():
+        lines = (outer, inner)
+        out.append((f"TextEntry{state}LeftEnd", 10, 22, double_piece(10, 22, "left", lines, fill)))
+        out.append((f"TextEntry{state}RightEnd", 10, 22, double_piece(10, 22, "right", lines, fill)))
+        out.append((f"TextEntry{state}RepeatingCenter", 20, 22, double_piece(20, 22, "middle", lines, fill)))
+        out.append((f"TextEntry{state}SmallRepeatingCenter", 10, 22, double_piece(10, 22, "middle", lines, fill)))
     # a drop-down is clicked, so under the mouse its field fills like a button: W3DTextEntry draws these for a lit kit combo
-    line, fill, _ = CONTROL["Hilite"]
-    out.append(("ComboFieldHiliteLeftEnd", 10, 22, button_piece(10, 22, "left", line, fill, LINE_LAYOUT)))
-    out.append(("ComboFieldHiliteRepeatingCenter", 20, 22, button_piece(20, 22, "middle", line, fill, LINE_LAYOUT)))
-    out.append(("ComboFieldHiliteSmallRepeatingCenter", 10, 22, button_piece(10, 22, "middle", line, fill, LINE_LAYOUT)))
+    lines, fill = FIELD["Hilite"][:2], CONTROL["Hilite"][1]
+    out.append(("ComboFieldHiliteLeftEnd", 10, 22, double_piece(10, 22, "left", lines, fill)))
+    out.append(("ComboFieldHiliteRepeatingCenter", 20, 22, double_piece(20, 22, "middle", lines, fill)))
+    out.append(("ComboFieldHiliteSmallRepeatingCenter", 10, 22, double_piece(10, 22, "middle", lines, fill)))
     for prefix, color in LIST_SELECTION.items():
         out.append((f"{prefix}LeftEnd", 10, 20, flat_piece(10, 20, color)))
         out.append((f"{prefix}RightEnd", 10, 20, flat_piece(10, 20, color)))
@@ -1587,8 +1673,11 @@ def ini_text(items, placements, height, texture_name=TEXTURE_NAME, atlas_width=A
 
 
 def border_of(name):
-    """The Border of a bordered image in layout pixels: the accent weight for the open tab, else the kit line."""
-    return ACCENT_LINE if name.startswith(ACCENT_BORDER_PREFIXES) else LINE_LAYOUT
+    """The Border of a bordered image in layout pixels: the accent weight for the open tab, both lines for the two line
+    edge, else the kit line."""
+    if name.startswith(ACCENT_BORDER_PREFIXES):
+        return ACCENT_LINE
+    return DOUBLE_LINE if name.startswith(DOUBLE_BORDER_PREFIXES) else LINE_LAYOUT
 
 
 # the atlases that take the colours of a theme, they go into the folder of the theme
