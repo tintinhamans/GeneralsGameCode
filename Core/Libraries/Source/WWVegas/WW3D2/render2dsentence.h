@@ -164,6 +164,19 @@ private:
 #endif
 };
 
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 01/12/2026 Private use characters in a sentence change the colour of the text after them.
+enum
+{
+	SENTENCE_SPAN_COLOR = 0xE000, // Three SENTENCE_SPAN_CHANNEL plus value characters for red, green and blue follow it.
+	SENTENCE_SPAN_RESET = 0xE001, // The text after it takes the colour the sentence is drawn with.
+	SENTENCE_SPAN_CHANNEL = 0xE100,
+};
+
+// The number of characters of the span marker at the start of text, or 0 when text does not start with one.
+int Sentence_Span_Length( const WCHAR *text );
+#endif
+
 /*
 ** Render2DSentenceClass
 */
@@ -219,7 +232,11 @@ public:
 	//	Sentence control
 	//
 	void	Build_Sentence (const WCHAR *text, int *hkX, int *hkY);
+#if defined(GENONLINE)
+	void	Draw_Sentence (uint32 color = 0xFFFFFFFF, bool useSpanColors = false);
+#else
 	void	Draw_Sentence (uint32 color = 0xFFFFFFFF);
+#endif
 	bool	Has_Sentence_Data () const						{ return SentenceData.Count () > 0; }
 
 	//
@@ -237,6 +254,9 @@ private:
 		SurfaceClass *		Surface;
 		RectClass			ScreenRect;
 		RectClass			UVRect;
+#if defined(GENONLINE)
+		uint32				SpanColor; // Zero when the chunk takes the colour the sentence is drawn with.
+#endif
 
 		bool operator== (const SentenceDataStruct &src)	{ return false; }
 		bool operator!= (const SentenceDataStruct &src)	{ return true; }
@@ -290,6 +310,9 @@ private:
 	bool												IsClippedEnabled;
 	bool												ParseHotKey;
 	bool												useHardWordWrap;
+#if defined(GENONLINE)
+	uint32											CurrentSpanColor;
+#endif
 
 	uint16 *										LockedPtr;
 	int													LockedStride;

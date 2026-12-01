@@ -8,9 +8,20 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/DisplayString.h"
 #include "GameClient/DisplayStringManager.h"
+#include "WW3D2/render2dsentence.h"
 
 namespace
 {
+
+void appendSpanColor(UnicodeString &line, Color color)
+{
+	UnsignedByte r, g, b, a;
+	GameGetColorComponents(color, &r, &g, &b, &a);
+	line.concat((WideChar)SENTENCE_SPAN_COLOR);
+	line.concat((WideChar)(SENTENCE_SPAN_CHANNEL + r));
+	line.concat((WideChar)(SENTENCE_SPAN_CHANNEL + g));
+	line.concat((WideChar)(SENTENCE_SPAN_CHANNEL + b));
+}
 
 Bool isBreakChar(WideChar c)
 {
@@ -66,6 +77,17 @@ UnicodeString GenOnlineBreakLongWords(GameWindow *list, const UnicodeString &tex
 		piece.clear();
 		for (Int j = i; j < end; ++j)
 		{
+			// A span marker is never split.
+			const Int span = Sentence_Span_Length(text.str() + j);
+			if (span > 0)
+			{
+				for (Int k = 0; k < span; ++k)
+				{
+					piece.concat(text.getCharAt(j + k));
+				}
+				j += span - 1;
+				continue;
+			}
 			piece.concat(text.getCharAt(j));
 			if (piece.getLength() > 1 && textWidth(measure, piece) > limit)
 			{
@@ -81,4 +103,33 @@ UnicodeString GenOnlineBreakLongWords(GameWindow *list, const UnicodeString &tex
 	}
 	TheDisplayStringManager->freeDisplayString(measure);
 	return result;
+}
+
+UnicodeString GenOnlineStripSpans(const UnicodeString &text)
+{
+	UnicodeString result;
+	for (Int i = 0; i < text.getLength(); ++i)
+	{
+		const WideChar c = text.getCharAt(i);
+		if (c != SENTENCE_SPAN_COLOR && c != SENTENCE_SPAN_RESET)
+		{
+			result.concat(c);
+		}
+	}
+	return result;
+}
+
+UnicodeString GenOnlineChatSpans(const UnicodeString &prefix, Color prefixColor, const UnicodeString &name, Color nameColor, const UnicodeString &rest)
+{
+	UnicodeString line;
+	if (!prefix.isEmpty())
+	{
+		appendSpanColor(line, prefixColor);
+		line.concat(GenOnlineStripSpans(prefix));
+	}
+	appendSpanColor(line, nameColor);
+	line.concat(GenOnlineStripSpans(name));
+	line.concat((WideChar)SENTENCE_SPAN_RESET);
+	line.concat(GenOnlineStripSpans(rest));
+	return line;
 }

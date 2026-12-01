@@ -839,7 +839,7 @@ Bool isOwnLine(int64_t peer, uint32_t key)
 	return message != nullptr && message->author.id == auth->GetUserID();
 }
 
-// The lines of the other player use the kit text colour, the own lines the self colour and the notes of the service the muted one.
+// The own lines use the self colour, notes of the service are muted and other messages take the text colour after the name span of GetChatLineText.
 Color lineColor(int64_t peer, uint32_t key)
 {
 	if (key == 0)

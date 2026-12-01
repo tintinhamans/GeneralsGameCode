@@ -72,7 +72,30 @@ Render2DSentenceClass::Render2DSentenceClass () :
 	useHardWordWrap( false)
 {
 	Shader = Render2DClass::Get_Default_Shader ();
+#if defined(GENONLINE)
+	CurrentSpanColor = 0;
+#endif
 }
+
+#if defined(GENONLINE)
+int
+Sentence_Span_Length (const WCHAR *text)
+{
+	if (text[0] == SENTENCE_SPAN_RESET) {
+		return 1;
+	}
+	if (text[0] != SENTENCE_SPAN_COLOR) {
+		return 0;
+	}
+	// A colour marker without its three channels is skipped alone and resets the colour.
+	for (int i = 1; i <= 3; ++i) {
+		if (text[i] < SENTENCE_SPAN_CHANNEL || text[i] > SENTENCE_SPAN_CHANNEL + 0xFF) {
+			return 1;
+		}
+	}
+	return 4;
+}
+#endif
 
 
 ////////////////////////////////////////////////////////////////////////////////////
@@ -398,7 +421,11 @@ Render2DSentenceClass::Build_Textures ()
 //
 ////////////////////////////////////////////////////////////////////////////////////
 void
+#if defined(GENONLINE)
+Render2DSentenceClass::Draw_Sentence (uint32 color, bool useSpanColors)
+#else
 Render2DSentenceClass::Draw_Sentence (uint32 color)
+#endif
 {
 	Render2DClass *curr_renderer	= nullptr;
 	SurfaceClass *curr_surface		= nullptr;
@@ -538,7 +565,13 @@ Render2DSentenceClass::Draw_Sentence (uint32 color)
 			screen_rect.Right += offset*3;
 #endif
 			offset++;
+#if defined(GENONLINE)
+			// A span takes its red, green and blue from the marker and its alpha from the draw colour, so fading still applies.
+			const uint32 quad_color = (useSpanColors && data.SpanColor != 0) ? ((color & 0xFF000000) | (data.SpanColor & 0x00FFFFFF)) : color;
+			curr_renderer->Add_Quad (screen_rect, uv_rect, quad_color);
+#else
 			curr_renderer->Add_Quad (screen_rect, uv_rect, color);
+#endif
 
 			//
 			//	Add this rectangle to the total draw extents
@@ -583,6 +616,9 @@ Render2DSentenceClass::Record_Sentence_Chunk ()
 		sentence_data.UVRect.Top			= TextureOffset.J;
 		sentence_data.UVRect.Right			= TextureOffset.I;
 		sentence_data.UVRect.Bottom		= TextureOffset.J + char_height;
+#if defined(GENONLINE)
+		sentence_data.SpanColor				= CurrentSpanColor;
+#endif
 
 		//
 		//	Add this information to our list
@@ -1041,6 +1077,22 @@ Vector2	Render2DSentenceClass::Build_Sentence_Not_Centered (const WCHAR *text, i
 		WCHAR ch = *text++;
 		dontBlit = false;
 #if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 01/12/2026 A span marker ends the current chunk, takes no space and sets the colour of the chunks after it.
+		const int span_length = Sentence_Span_Length (remaining_text);
+		if (span_length > 0) {
+			if (!justCalcExtents) {
+				Record_Sentence_Chunk ();
+			}
+			Cursor.X			+= (TextureOffset.I - TextureStartX);
+			maxX				= max(maxX, Cursor.X);
+			TextureStartX	= TextureOffset.I;
+			CurrentSpanColor = 0;
+			if (span_length == 4) {
+				CurrentSpanColor = 0xFF000000 | ((remaining_text[1] - SENTENCE_SPAN_CHANNEL) << 16) | ((remaining_text[2] - SENTENCE_SPAN_CHANNEL) << 8) | (remaining_text[3] - SENTENCE_SPAN_CHANNEL);
+			}
+			text = remaining_text + span_length;
+			continue;
+		}
 		bool wrappedOnSpace = false;
 #endif
 		//
@@ -1098,6 +1150,13 @@ Vector2	Render2DSentenceClass::Build_Sentence_Not_Centered (const WCHAR *text, i
 					const WCHAR *word	= text;
 					float word_width	= char_spacing;
 					while ((*word != 0) && (*word > L' ')) {
+#if defined(GENONLINE)
+						const int word_span_length = Sentence_Span_Length (word);
+						if (word_span_length > 0) {
+							word += word_span_length;
+							continue;
+						}
+#endif
 						if(ParseHotKey && (*word == L'&') && (*word+1 != 0) && (*word+1 > L' ') && (*word+1 != L'\n'))
 							*word++;
 						word_width += Font->Get_Char_Spacing (*word++);
@@ -1222,6 +1281,9 @@ Render2DSentenceClass::Build_Sentence (const WCHAR *text, int *hkX, int *hkY)
 	if (Font == nullptr)
 		return;
 
+#if defined(GENONLINE)
+	CurrentSpanColor = 0;
+#endif
 	if(Centered && (WrapWidth > 0 || wcschr(text,L'\n')))
 		Build_Sentence_Centered(text, hkX, hkY);
 	else

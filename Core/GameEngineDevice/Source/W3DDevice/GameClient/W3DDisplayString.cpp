@@ -218,7 +218,12 @@ void W3DDisplayString::draw( Int x, Int y, Color color, Color dropColor, Int xDr
 
 		// draw the text
 		m_textRenderer.Set_Location( Vector2( m_textPos.x, m_textPos.y ) );
+#if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 01/12/2026 Colour spans apply to the text and not to its shadow.
+		m_textRenderer.Draw_Sentence( m_currTextColor, true );
+#else
 		m_textRenderer.Draw_Sentence( m_currTextColor );
+#endif
 
 		if (m_textRendererHotKey.Has_Sentence_Data())
 		{

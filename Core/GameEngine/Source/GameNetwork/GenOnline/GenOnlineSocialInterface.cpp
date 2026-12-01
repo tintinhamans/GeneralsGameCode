@@ -9,6 +9,7 @@
 #include "../GenOnlineInit.h"
 #include "../HTTP/HTTPManager.h"
 #include "GameClient/GameText.h"
+#include "GameClient/GenOnlineChatWrap.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "GameLogic/VictoryConditions.h"
@@ -207,7 +208,8 @@ void GenOnlineSocialInterface::OnConversationLine(int64_t user_id_to_store, bool
 		if (ConversationNotificationsEnabled() && !NotificationsMuted())
 		{
 #if defined(GENONLINE)
-			GenOnlineShowNotificationBox(AsciiString::TheEmptyString, unicodeStr, true /*bPlaySound*/);
+			// A notification button centres its text, and centred text draws span markers as glyphs.
+			GenOnlineShowNotificationBox(AsciiString::TheEmptyString, GenOnlineStripSpans(unicodeStr), true /*bPlaySound*/);
 #else
 			GenOnlineShowNotificationBox(AsciiString::TheEmptyString, unicodeStr);
 #endif
@@ -770,8 +772,10 @@ UnicodeString GenOnlineSocialInterface::GetChatLineText(const GenOnlineRealtime:
 	{
 		return UnicodeString(line.note.c_str());
 	}
-	const std::wstring text = from_utf8(line.message.author.name) + (line.message.type == "action" ? L" " : L": ") + from_utf8(FilterInboundText(line.message.content, line.message.author.id));
-	return UnicodeString(text.c_str());
+	GenOnlineAuthInterface* pAuth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+	const bool bOwn = pAuth != nullptr && pAuth->GetUserID() == line.message.author.id;
+	const std::wstring rest = (line.message.type == "action" ? L" " : L": ") + from_utf8(FilterInboundText(line.message.content, line.message.author.id));
+	return GenOnlineChatSpans(UnicodeString::TheEmptyString, 0, UnicodeString(from_utf8(line.message.author.name).c_str()), GameSpyColor[bOwn ? GSCOLOR_CHAT_SELF : GSCOLOR_CHAT_PRIVATE], UnicodeString(rest.c_str()));
 }
 
 // Every connect sends the snapshot, so each conversation loads its history again when it is viewed.

@@ -14,6 +14,7 @@
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
+#include "GameClient/GenOnlineChatWrap.h"
 #include "GameClient/Shell.h"
 #include "GameLogic/GameLogic.h"
 
@@ -1846,17 +1847,19 @@ void GenOnlineRoomsInterface::ShowRoomChatLine(const GenOnlineRealtime::ChannelC
 	{
 		GetLocalTime(&systemTime);
 	}
-	UnicodeString unicodeStr;
 	const std::string authorName = GenOnlineRealtime::NameWithTag(GenOnlineRealtimeBridge::BadgeTag(message.author.badges), message.author.name);
-	unicodeStr.format(bAction ? L"[%2.2d:%2.2d] %s %s" : L"[%2.2d:%2.2d] %s: %s", systemTime.wHour, systemTime.wMinute,
-		from_utf8(authorName).c_str(), from_utf8(FilterInboundText(message.content, message.author.id)).c_str());
-	// An action keeps the emote colour, otherwise the first badge of the author colours the line.
-	Color color = DetermineColorForChatMessage(EChatMessageType::CHAT_MESSAGE_TYPE_NETWORK_ROOM, true, bAction, false, false);
+	// An action keeps the emote colour for the whole line, otherwise the first badge of the author colours the name.
+	Color nameColor = DetermineColorForChatMessage(EChatMessageType::CHAT_MESSAGE_TYPE_NETWORK_ROOM, true, bAction, false, false);
 	int badgeColor = 0;
 	if (!bAction && GenOnlineRealtimeBridge::BadgeColor(message.author.badges, badgeColor))
 	{
-		color = badgeColor;
+		nameColor = badgeColor;
 	}
+	Color color = bAction ? nameColor : GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255));
+	UnicodeString prefix;
+	prefix.format(L"[%2.2d:%2.2d] ", systemTime.wHour, systemTime.wMinute);
+	const std::wstring rest = (bAction ? L" " : L": ") + from_utf8(FilterInboundText(message.content, message.author.id));
+	const UnicodeString unicodeStr = GenOnlineChatSpans(prefix, DetermineSystemNoticeColor(false, false), UnicodeString(from_utf8(authorName).c_str()), nameColor, UnicodeString(rest.c_str()));
 	// A mention of the local player colours the whole line. Only a live mention plays the sound.
 	const bool bMention = GenOnlineMentionsLocalUser(message);
 	if (bMention)

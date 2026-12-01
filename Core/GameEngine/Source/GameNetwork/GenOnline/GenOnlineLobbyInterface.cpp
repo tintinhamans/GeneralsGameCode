@@ -11,6 +11,7 @@
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeBadges.h"
 #include "Common/LocalApiLive.h"
+#include "GameClient/GenOnlineChatWrap.h"
 
 #include <algorithm>
 
@@ -2273,6 +2274,8 @@ void GenOnlineLobbyInterface::ShowLobbyChatLine(const GenOnlineRealtime::Channel
 		}
 	}
 
+	// The name takes the slot colour and the message the text colour, an action keeps the emote colour for both.
+	const Color nameColor = DetermineColorForChatMessage(EChatMessageType::CHAT_MESSAGE_TYPE_LOBBY, true, bAction, false, false, lobbySlot);
 	UnicodeString unicodeStr;
 	if (bAnnouncement)
 	{
@@ -2281,12 +2284,13 @@ void GenOnlineLobbyInterface::ShowLobbyChatLine(const GenOnlineRealtime::Channel
 	else
 	{
 		const std::string authorName = GenOnlineRealtime::NameWithTag(GenOnlineRealtimeBridge::BadgeTag(message.author.badges), message.author.name);
-		unicodeStr.format(bAction ? L"%s %s" : L"%s: %s", from_utf8(authorName).c_str(), from_utf8(FilterInboundText(message.content, message.author.id)).c_str());
+		const std::wstring rest = (bAction ? L" " : L": ") + from_utf8(FilterInboundText(message.content, message.author.id));
+		unicodeStr = GenOnlineChatSpans(UnicodeString::TheEmptyString, 0, UnicodeString(from_utf8(authorName).c_str()), nameColor, UnicodeString(rest.c_str()));
 	}
 
 	Color color = bAnnouncement
 		? DetermineSystemNoticeColor(false, false)
-		: DetermineColorForChatMessage(EChatMessageType::CHAT_MESSAGE_TYPE_LOBBY, true, bAction, false, false, lobbySlot);
+		: (bAction ? nameColor : GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255)));
 	// A mention of the local player colours the whole line. Only a live mention plays the sound.
 	const bool bMention = GenOnlineMentionsLocalUser(message);
 	if (bMention)

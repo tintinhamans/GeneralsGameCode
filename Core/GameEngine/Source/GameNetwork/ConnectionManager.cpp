@@ -67,6 +67,7 @@
 #include "../GenOnlineInterfaces.h"
 #include "GameClient/GUI/ChatMentions.h"
 #include "GameNetwork/GenOnline/GenOnlineModeration.h"
+#include "GameClient/GenOnlineChatWrap.h"
 
 #include <algorithm>
 
@@ -1808,6 +1809,27 @@ void ConnectionManager::processDisconnectChat(NetDisconnectChatCommandMsg *msg)
 	TheDisconnectMenu->showChat(unitext); // <-- need to implement this
 }
 
+#if defined(GENONLINE)
+// True when an active sender sent the line to no active player outside its allies.
+static Bool IsAlliesOnlyChat(const Player *sender, Int playerMask)
+{
+	if (!sender->isPlayerActive())
+	{
+		return FALSE;
+	}
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const Player *other = ThePlayerList->getPlayerFromSlotIndex(i);
+		if (other != nullptr && other != sender && other->isPlayerActive() && (playerMask & (1 << i)) != 0
+			&& sender->getRelationship(other->getDefaultTeam()) != ALLIES)
+		{
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+#endif
+
 void ConnectionManager::processChat(NetChatCommandMsg *msg)
 {
 	UnicodeString unitext;
@@ -1830,10 +1852,14 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 		name = m_connections[playerID]->getUser()->GetName();
 		//DEBUG_LOG(("connection is non-null, using %ls", name.str()));
 	}
-	unitext.format(L"[%ls] %ls", name.str(), msg->getText().str());
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 28/11/2026 A line of another player follows the chat filter option.
-	FilterInboundChat(unitext, playerID == m_localSlot);
+	// GenOnline @feature arcticdolphin 01/12/2026 Only the message is filtered, so the name stays a span of its own.
+	UnicodeString filteredText = GenOnlineStripSpans(msg->getText());
+	FilterInboundChat(filteredText, playerID == m_localSlot);
+	unitext.format(L"[%ls] %ls", name.str(), filteredText.str());
+#else
+	unitext.format(L"[%ls] %ls", name.str(), msg->getText().str());
 #endif
 //	DEBUG_LOG(("ConnectionManager::processChat - got message from player %d (mask %8.8X), message is %ls", playerID, msg->getPlayerMask(), unitext.str()));
 
@@ -1858,11 +1884,19 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 #if defined(GENONLINE)
 		// Peer to peer chat has no service mentions, so @name of the local player is matched here.
 		const Bool isMention = playerID != m_localSlot && ChatTextMentionsName(msg->getText().str(), m_localUser->GetName().str());
-		if (isMention)
+		// GenOnline @feature arcticdolphin 01/12/2026 The name keeps the player colour and a line only allies receive starts with a muted tag.
+		rgb.setFromInt(isMention ? DetermineMentionColor() : GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255)));
+		UnicodeString prefix;
+		if (IsAlliesOnlyChat(player, msg->getPlayerMask()))
 		{
-			rgb.setFromInt(DetermineMentionColor());
+			prefix.format(L"[%ls] ", TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatAllies", L"Allies").str());
 		}
-		TheInGameUI->messageColor(true, &rgb, UnicodeString(L"%ls"), unitext.str());
+		UnicodeString nameText;
+		nameText.format(L"[%ls]", name.str());
+		UnicodeString rest(L" ");
+		rest.concat(filteredText);
+		const UnicodeString line = GenOnlineChatSpans(prefix, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), nameText, player->getPlayerColor(), rest);
+		TheInGameUI->messageColor(true, &rgb, UnicodeString(L"%ls"), line.str());
 		LocalApiLiveChatInGame((Int)playerID, name, msg->getText(), msg->getPlayerMask(), playerID == m_localSlot);
 #else
 		TheInGameUI->messageColor(&rgb, L"%ls", unitext.str());
