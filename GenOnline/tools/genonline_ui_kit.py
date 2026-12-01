@@ -64,7 +64,8 @@ BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "RadioButton", "TextEntry", "Combo
                    "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh", "Active-", "Disabled-", "ListBoxHilite")
 # the bordered images that carry the two line edge, their Border is DOUBLE_LINE
 DOUBLE_BORDER_PREFIXES = ("TextEntry", "ComboField", "VSliderUpButton", "VSliderDownButton")
-# images with the button edge of two lines, blue outside and cyan inside
+# images with the retail button edge of three soft lines, blue, cyan and blue. They carry no Border, so the engine stretches
+# them whole like the retail art and the lines soften the same way
 BUTTON_BORDER_PREFIXES = ("Buttons-", "GOEditLobby", "ReturnButton", "Xbutton", "GOKeepOut", "GOBlock", "GOReport", "LobbyRefresh",
                           "Active-", "Disabled-")
 # single images whose Border tells the engine the kit line thickness, and the load screen bar frame (a three-piece bar)
@@ -121,7 +122,7 @@ FILL = rgba("#070A18", 0.82)      # every control at rest, buttons and text fiel
 FILL_OFF = rgba("#070A18", 0.55)
 HOVER_FILL = rgba("#2B34B8", 0.92)
 PRESSED_FILL = rgba("#4049CD", 0.92)
-GLOW = rgba("#343EC8", 0.92)      # the middle of a button under the mouse
+GLOW = rgba("#2A34A8", 0.8)       # the middle of a button under the mouse, the darker retail hover blue
 BUTTON_FILL = rgba("#000000", 0.5)  # the retail button fill, half transparent black
 ROW_FILL = rgba("#5B66FF", 0.6)   # a chosen row, the retail row blue
 FIELD_LIT = rgba("#FEFEFE")       # inner line of a text field under the mouse or in use, white (own hex so the Generals theme can recolour it)
@@ -150,7 +151,7 @@ BUTTON_LINES = {
     "Disabled": (EDGE_OFF, EDGE_OFF),
 }
 # the glow a text button shows under the mouse and pushed: state -> the colour of its middle, the fill fades to it
-BUTTON_GLOW = {"Hilite": GLOW, "HiliteSelected": GLOW, "Pushed": PRESSED_FILL}
+BUTTON_GLOW = {"Hilite": GLOW, "HiliteSelected": GLOW, "Pushed": rgba("#343EC8", 0.85)}
 # a text field is typed in: state -> (outer line, inner line, fill). The inner line turns white under the mouse and while
 # the field has the typing focus (W3DTextEntry picks the Focus pieces), which also tints the fill
 FIELD = {
@@ -289,6 +290,25 @@ def edge(x, y, w, h, left, right):
     return d
 
 
+def soft_rings(d, lines, inside):
+    """The colour at distance d from the edge for rings of one line weight each, from the outside in, then inside. The rings
+    blend into each other and into the background over a third of a line, as retail art does once the engine magnifies it."""
+    t = d / LINE_LAYOUT
+    soft = 0.35
+    colors = list(lines) + [inside]
+    i = min(int(t), len(colors) - 1)
+    color = colors[i]
+    frac = t - i
+    if i + 1 < len(colors) and frac > 1.0 - soft:
+        color = blend(color, colors[i + 1], ease((frac - (1.0 - soft)) / (2.0 * soft)))
+    if i > 0 and frac < soft:
+        color = blend(colors[i - 1], color, ease((frac + soft) / (2.0 * soft)))
+    if t < soft:
+        a = ease((t + soft) / (2.0 * soft))
+        color = (color[0], color[1], color[2], color[3] * a)
+    return color
+
+
 def ends(side):
     return side in ("left", "all"), side in ("right", "all")
 
@@ -315,7 +335,7 @@ def glow_fill(w, h, side, fill, glow, inset=DOUBLE_LINE):
     """The fill of a button under the mouse: a wide band of glow that rises quickly from the top and bottom lines and fades
     slowly toward the ends, as the retail hover art does. The ramp runs along the whole end cap of a left or right piece and
     is full on a middle piece, so the three pieces join without a seam."""
-    rise_y, rise_x = 0.12 * h, 0.9 * w - inset
+    rise_y, rise_x = 0.08 * h, 0.7 * w - inset
 
     def at(x, y):
         v = ease((min(y, h - y) - inset) / rise_y)
@@ -345,23 +365,25 @@ def double_piece(w, h, side, lines, fill):
 
 
 def text_button_piece(w, h, side, state):
-    """A text button piece: the two button lines over the half transparent fill, which glows under the mouse and pushed.
-    The glow starts one line weight inside the edge."""
+    """A text button piece: the three soft retail lines over the half transparent fill, which glows under the mouse and
+    pushed. The glow starts two line weights inside the edge, as in the retail art."""
     glow = BUTTON_GLOW.get(state)
     fill = BUTTON_FILL if state != "Disabled" else FILL_OFF
-    return double_piece(w, h, side, BUTTON_LINES[state], glow_fill(w, h, side, fill, glow, DOUBLE_LINE + LINE_LAYOUT) if glow else fill)
+    outer, inner = BUTTON_LINES[state]
+    lines = (outer, inner, outer)
+    inside = glow_fill(w, h, side, fill, glow, 3.5 * LINE_LAYOUT) if glow else (lambda x, y: fill)
+    left, right = ends(side)
+    return paint(w, h, lambda x, y: soft_rings(edge(x, y, w, h, left, right), lines, inside(x, y)))
 
 
 def symbol_piece(w, h, state, glyph_hit):
-    """An icon button or check box: the control box with the two button lines and its glyph in the content colour."""
+    """An icon button or check box: the control box with the three soft retail lines and its glyph in the content colour."""
     _, fill, glyph = CONTROL[state]
-    lines = BUTTON_LINES[state]
+    outer, inner = BUTTON_LINES[state]
+    lines = (outer, inner, outer)
 
     def sample(x, y):
-        ring = int(edge(x, y, w, h, True, True) / LINE_LAYOUT)
-        if ring < len(lines):
-            return lines[ring]
-        return glyph if glyph_hit(x, y) else fill
+        return soft_rings(edge(x, y, w, h, True, True), lines, glyph if glyph_hit(x, y) else fill)
 
     return paint(w, h, sample)
 
@@ -1667,7 +1689,7 @@ def ini_text(items, placements, height, texture_name=TEXTURE_NAME, atlas_width=A
             f"  Coords = Left:{left} Top:{top} Right:{left + w} Bottom:{top + h}",
             "  Status = NONE",
         ]
-        if name.startswith(BORDER_PREFIXES) or name in BORDER_NAMES:
+        if (name.startswith(BORDER_PREFIXES) or name in BORDER_NAMES) and not name.startswith(BUTTON_BORDER_PREFIXES):
             lines.append(f"  Border = {border_of(name)}")
         lines += ["End", ""]
     return "\r\n".join(lines)
