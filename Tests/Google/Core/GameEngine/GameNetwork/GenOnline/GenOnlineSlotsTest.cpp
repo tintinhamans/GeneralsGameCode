@@ -126,6 +126,14 @@ TEST(GenOnlineSlots, ReplayMagicFollowsSlotCount)
 	EXPECT_EQ(GenOnlineReplaySlots("GENR10"), 0);
 }
 
+// A lobby list entry and a lobby state both size the game from the slots the service lists.
+TEST(GenOnlineSlots, LobbySlotCountFollowsListedSlots)
+{
+	EXPECT_EQ(GENONLINE_MAX_SLOTS, GenOnlineSlotCountForListedSlots(12));
+	EXPECT_EQ(GENONLINE_RETAIL_SLOTS, GenOnlineSlotCountForListedSlots(8));
+	EXPECT_EQ(GENONLINE_RETAIL_SLOTS, GenOnlineSlotCountForListedSlots(0));
+}
+
 TEST(GenOnlineSlots, UnknownSlotCountFallsBackToEight)
 {
 	NetworkSlots slots(10);
@@ -275,6 +283,68 @@ protected:
 	PlayerTemplateStore *m_ownPlayerTemplateStore = nullptr;
 };
 
+}
+
+TEST_F(GenOnlineGameInfoString, ShownSlotsGrowOnlyWhenASlotPastEightIsUsed)
+{
+	SkirmishGameInfo game;
+	fill(game, 12);
+	GameSlot closed;
+	closed.setState(SLOT_CLOSED);
+	for (Int i = GENONLINE_RETAIL_SLOTS; i < 12; ++i)
+		game.setSlot(i, closed);
+	EXPECT_EQ(GenOnlineShownSlotCount(&game), 8);
+
+	GameSlot open;
+	open.setState(SLOT_OPEN);
+	game.setSlot(9, open);
+	EXPECT_EQ(GenOnlineShownSlotCount(&game), 12);
+
+	SkirmishGameInfo retail;
+	fill(retail, 8);
+	EXPECT_EQ(GenOnlineShownSlotCount(&retail), 8);
+	EXPECT_EQ(GenOnlineShownSlotCount(nullptr), 8);
+}
+
+TEST_F(GenOnlineGameInfoString, ColorsPastEightStaySelectableWhileASlotHoldsOne)
+{
+	for (Int i = 0; i < 12; ++i)
+	{
+		char name[16];
+		snprintf(name, sizeof(name), "Color%d", i);
+		TheMultiplayerSettings->newMultiplayerColorDefinition(AsciiString(name));
+	}
+	SkirmishGameInfo game;
+	fill(game, 12);
+	GameSlot closed;
+	closed.setState(SLOT_CLOSED);
+	for (Int i = GENONLINE_RETAIL_SLOTS; i < 12; ++i)
+		game.setSlot(i, closed);
+	EXPECT_EQ(GenOnlineColorCount(&game), 8);
+
+	game.getSlot(0)->setColor(10);
+	EXPECT_EQ(GenOnlineColorCount(&game), 12);
+}
+
+TEST_F(GenOnlineGameInfoString, ColorCountAfterCloseIgnoresOpenSlots)
+{
+	for (Int i = 0; i < 12; ++i)
+	{
+		char name[16];
+		snprintf(name, sizeof(name), "Color%d", i);
+		TheMultiplayerSettings->newMultiplayerColorDefinition(AsciiString(name));
+	}
+	SkirmishGameInfo game;
+	fill(game, 12);
+	GameSlot closed;
+	closed.setState(SLOT_CLOSED);
+	for (Int i = GENONLINE_RETAIL_SLOTS; i < 12; ++i)
+		game.setSlot(i, closed);
+	GameSlot open;
+	open.setState(SLOT_OPEN);
+	game.setSlot(9, open);
+	EXPECT_EQ(GenOnlineColorCount(&game), 12);
+	EXPECT_EQ(GenOnlineColorCount(&game, TRUE), 8);
 }
 
 TEST_F(GenOnlineGameInfoString, EightSlotStringKeepsRetailSlotList)

@@ -427,7 +427,7 @@ const char *GenOnlineGameHooks::getOverlayLayout( Int overlay, const char *gameS
 		{
 			// A 12 slot lobby shows the 12 start position markers of the 12 row layout.
 			static AsciiString mapSelectLayout;
-			mapSelectLayout = GenOnlineLayoutForGame("Menus/GenOnlineMapSelectMenu.wnd", TheGenOnlineGame);
+			mapSelectLayout = GenOnlineLayoutForSlots("Menus/GenOnlineMapSelectMenu.wnd", TheGenOnlineGame ? TheGenOnlineGame->getSlotCount() : GENONLINE_RETAIL_SLOTS);
 			return mapSelectLayout.str();
 		}
 		case GSOVERLAY_BUDDY:

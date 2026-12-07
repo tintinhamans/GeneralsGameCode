@@ -17,6 +17,12 @@ inline bool GenOnlineIsSlotCount(int slots)
 	return slots == GENONLINE_RETAIL_SLOTS || slots == GENONLINE_MAX_SLOTS;
 }
 
+// The service lists every slot of a lobby, so more than the retail 8 means a 12 slot game.
+inline int GenOnlineSlotCountForListedSlots(size_t listed)
+{
+	return listed > GENONLINE_RETAIL_SLOTS ? GENONLINE_MAX_SLOTS : GENONLINE_RETAIL_SLOTS;
+}
+
 inline bool GenOnlineIsWideSlotCount(int slots)
 {
 	return slots > GENONLINE_RETAIL_SLOTS;

@@ -316,6 +316,8 @@ static LobbyEntry LobbyEntryFromSummary(const GenOnlineRealtime::LobbySummary& s
 	lobbyEntry.members.push_back(host);
 	if (summary.slots.has_value())
 	{
+		// A join starts from this entry, so its members past slot 8 need the 12 slot game before the lobby state arrives.
+		lobbyEntry.slot_count = GenOnlineSlotCountForListedSlots(summary.slots->size());
 		for (const GenOnlineRealtime::LobbySummarySlot& slot : *summary.slots)
 		{
 			LobbyMemberEntry member;
@@ -366,7 +368,7 @@ static void LobbyEntryFromState(const GenOnlineRealtime::LobbyState& lobby, Lobb
 	lobbyEntry.friends_only = lobby.visibility == "friends";
 	lobbyEntry.region = lobby.region;
 
-	lobbyEntry.slot_count = lobby.slots.size() > GENONLINE_RETAIL_SLOTS ? GENONLINE_MAX_SLOTS : GENONLINE_RETAIL_SLOTS;
+	lobbyEntry.slot_count = GenOnlineSlotCountForListedSlots(lobby.slots.size());
 	members.clear();
 	for (const GenOnlineRealtime::LobbySlot& slot : lobby.slots)
 	{

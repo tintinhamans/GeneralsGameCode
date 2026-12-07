@@ -292,8 +292,10 @@ void        GameInfo::setOldFactionsOnly( Bool oldFactionsOnly ) { m_oldFactions
 
 AsciiString GameInfoToAsciiString( const GameInfo *game );
 #if defined(GENONLINE)
-AsciiString GenOnlineLayoutForGame( const char *layout, const GameInfo *game ); ///< the 12 row variant of a layout for a 12 slot game
-Int GenOnlineColorCount( const GameInfo *game ); ///< the colours a game offers, the retail eight in an 8 slot game
+Int GenOnlineShownSlotCount( const GameInfo *game ); ///< 12 when a slot past the retail eight is open or taken, else 8
+AsciiString GenOnlineLayoutForSlots( const char *layout, Int slots ); ///< the 12 row variant of a layout for 12 slots
+AsciiString GenOnlineLayoutForGame( const char *layout, const GameInfo *game ); ///< the 12 row variant of a layout when the game shows 12 rows
+Int GenOnlineColorCount( const GameInfo *game, Bool afterClose = FALSE ); ///< the colours a game offers, the retail eight unless it shows 12 rows, afterClose counts only the occupied slots
 #endif
 Bool ParseAsciiStringToGameInfo( GameInfo *game, AsciiString options );
 

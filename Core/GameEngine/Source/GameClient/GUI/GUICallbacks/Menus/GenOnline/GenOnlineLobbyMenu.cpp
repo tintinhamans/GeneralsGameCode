@@ -117,7 +117,7 @@ static AsciiString s_gameOptionsLayout; ///< the setup layout of the lobby, 12 r
 
 static const char *gameOptionsLayout()
 {
-	s_gameOptionsLayout = GenOnlineLayoutForGame("Menus/GenOnlineGameOptionsMenu.wnd", TheGenOnlineGame);
+	s_gameOptionsLayout = GenOnlineLayoutForSlots("Menus/GenOnlineGameOptionsMenu.wnd", TheGenOnlineGame ? TheGenOnlineGame->getSlotCount() : GENONLINE_RETAIL_SLOTS);
 	return s_gameOptionsLayout.str();
 }
 static Bool raiseMessageBoxes = false;

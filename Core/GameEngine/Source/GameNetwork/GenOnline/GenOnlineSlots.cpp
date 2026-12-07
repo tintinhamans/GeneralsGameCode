@@ -15,9 +15,27 @@ void GenOnlineSetNetworkSlotCount(int slots)
 	s_networkSlotCount = GenOnlineIsSlotCount(slots) ? slots : GENONLINE_RETAIL_SLOTS;
 }
 
+// Every online game runs 12 slots, the rows past the retail eight show only once one of them is used.
+Int GenOnlineShownSlotCount(const GameInfo *game)
+{
+	if (game == nullptr || !GenOnlineIsWideSlotCount(game->getSlotCount()))
+		return GENONLINE_RETAIL_SLOTS;
+	for (Int i = GENONLINE_RETAIL_SLOTS; i < game->getSlotCount(); ++i)
+	{
+		const GameSlot *slot = game->getConstSlot(i);
+		if (slot != nullptr && slot->getState() != SLOT_CLOSED)
+			return game->getSlotCount();
+	}
+	return GENONLINE_RETAIL_SLOTS;
+}
+
 AsciiString GenOnlineLayoutForGame(const char *layout, const GameInfo *game)
 {
-	const Int slots = game ? game->getSlotCount() : GENONLINE_RETAIL_SLOTS;
+	return GenOnlineLayoutForSlots(layout, GenOnlineShownSlotCount(game));
+}
+
+AsciiString GenOnlineLayoutForSlots(const char *layout, Int slots)
+{
 	char name[_MAX_PATH];
 	if (!GenOnlineSlotLayoutName(name, sizeof(name), layout, slots) || strcmp(name, layout) == 0)
 		return AsciiString(layout);
@@ -35,10 +53,32 @@ AsciiString GenOnlineLayoutForGame(const char *layout, const GameInfo *game)
 	return AsciiString(name);
 }
 
-Int GenOnlineColorCount(const GameInfo *game)
+Int GenOnlineColorCount(const GameInfo *game, Bool afterClose)
 {
 	const Int colors = TheMultiplayerSettings->getNumColors();
-	if (game != nullptr && GenOnlineIsWideSlotCount(game->getSlotCount()))
+	// Starting the game closes the open slots, so a prediction made before it sees only the occupied ones.
+	if (afterClose && game != nullptr)
+	{
+		for (Int i = 0; i < game->getSlotCount(); ++i)
+		{
+			const GameSlot *slot = game->getConstSlot(i);
+			if (slot != nullptr && slot->isOccupied() && (i >= GENONLINE_RETAIL_SLOTS || slot->getColor() >= GENONLINE_RETAIL_SLOTS))
+				return colors;
+		}
+		return min(colors, (Int)GENONLINE_RETAIL_SLOTS);
+	}
+	if (GenOnlineIsWideSlotCount(GenOnlineShownSlotCount(game)))
 		return colors;
+
+	// A colour past the retail eight picked while the extra rows were open stays selectable after they close.
+	if (game != nullptr)
+	{
+		for (Int i = 0; i < game->getSlotCount(); ++i)
+		{
+			const GameSlot *slot = game->getConstSlot(i);
+			if (slot != nullptr && slot->getColor() >= GENONLINE_RETAIL_SLOTS)
+				return colors;
+		}
+	}
 	return min(colors, (Int)GENONLINE_RETAIL_SLOTS);
 }
