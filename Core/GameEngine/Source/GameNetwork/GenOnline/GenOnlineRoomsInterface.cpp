@@ -855,7 +855,8 @@ void WebSocket::StartResolvedConnection()
 	}
 	const std::string authorization = "Authorization: Bearer " + auth->GetAuthToken();
 	m_pHeaders = curl_slist_append(nullptr, authorization.c_str());
-	if (m_pHeaders == nullptr)
+	curl_slist* headers = m_pHeaders == nullptr ? nullptr : curl_slist_append(m_pHeaders, GenOnlineRealtime::JOINS_SNAPSHOT_PARTS_HEADER);
+	if (headers == nullptr)
 	{
 		FailConnectionSetup();
 		return;

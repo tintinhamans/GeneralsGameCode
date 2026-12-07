@@ -693,8 +693,15 @@ void RegisterHandlers(HubSession& session)
 			s_permissions = event.permissions;
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "[Realtime] Permissions changed, %d held", (int)s_permissions.size());
 		});
-	session.On<ChannelMembersEvent>([](const ChannelMembersEvent& event)
+	session.On<ChannelMembersEvent>([](const ChannelMembersEvent& part)
 		{
+			static SnapshotJoiner<ChannelMembersEvent> s_joiner;
+			const ChannelMembersEvent* whole = s_joiner.Offer(part);
+			if (whole == nullptr)
+			{
+				return;
+			}
+			const ChannelMembersEvent& event = *whole;
 			GenOnlineRoomsInterface* pRooms = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
 			if (pRooms != nullptr)
 			{
@@ -816,8 +823,15 @@ void RegisterHandlers(HubSession& session)
 				pRooms->OnRealtimeMentionCreate(event);
 			}
 		});
-	session.On<ConversationsEvent>([](const ConversationsEvent& event)
+	session.On<ConversationsEvent>([](const ConversationsEvent& part)
 		{
+			static SnapshotJoiner<ConversationsEvent> s_joiner;
+			const ConversationsEvent* whole = s_joiner.Offer(part);
+			if (whole == nullptr)
+			{
+				return;
+			}
+			const ConversationsEvent& event = *whole;
 			GenOnlineSocialInterface* pSocial = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
 			if (pSocial != nullptr)
 			{
@@ -931,8 +945,15 @@ void RegisterHandlers(HubSession& session)
 		{
 			GenOnlineLinkHealth::TheBoard().Apply(event);
 		});
-	session.On<FriendsEvent>([](const FriendsEvent& event)
+	session.On<FriendsEvent>([](const FriendsEvent& part)
 		{
+			static SnapshotJoiner<FriendsEvent> s_joiner;
+			const FriendsEvent* whole = s_joiner.Offer(part);
+			if (whole == nullptr)
+			{
+				return;
+			}
+			const FriendsEvent& event = *whole;
 			GenOnlineSocialInterface* pSocial = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
 			if (pSocial != nullptr)
 			{
