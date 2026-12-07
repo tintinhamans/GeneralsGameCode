@@ -358,15 +358,15 @@ public:
 		m_lastReceiveMs = nowMs;
 		if (!m_splitter.Append(data, length))
 		{
-			Fail(DisconnectAction::ReturnToLogin, "record larger than the 64 KB limit");
+			Fail(DisconnectAction::ReturnToLogin, "record larger than the 128 KB limit");
 			return;
 		}
 		std::string record;
 		while (m_state != State::Closed && m_splitter.Next(record))
 		{
-			if (record.size() > MAX_RECORD_BYTES)
+			if (record.size() > MAX_RECEIVED_RECORD_BYTES)
 			{
-				Fail(DisconnectAction::ReturnToLogin, "record larger than the 64 KB limit");
+				Fail(DisconnectAction::ReturnToLogin, "record larger than the 128 KB limit");
 				return;
 			}
 			HandleRecord(record);
