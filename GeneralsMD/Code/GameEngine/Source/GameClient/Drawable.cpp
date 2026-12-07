@@ -2691,6 +2691,9 @@ static Real getStatusArtScale()
 	return (Real)TheDisplay->getHeight() / 768.0f * getUnitInfoCurve();
 }
 
+// The bomb clock art is 64 pixels, twice the other status icons, so it draws at half its size.
+static const Real BOMB_ICON_ART_SIZE = 0.5f;
+
 // Status icons sit just above the bar, clear of the pips under it, unless they belong under it as in retail.
 static void placeStatusIcon(const IRegion2D* bar, const Anim2D* icon, Real size, Real anchor, Bool belowBar, Int& frameWidth, Int& frameHeight, ICoord2D& screen)
 {
@@ -3581,7 +3584,7 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 				screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
 #if defined(GENONLINE)
-				placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_CARBOMB ], 1.0f, 0.5f, FALSE, frameWidth, frameHeight, screen);
+				placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_CARBOMB ], BOMB_ICON_ART_SIZE, 0.5f, FALSE, frameWidth, frameHeight, screen);
 #endif
 				getIconInfo()->m_icon[ ICON_CARBOMB ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 				getIconInfo()->m_keepTillFrame[ ICON_CARBOMB ] = FOREVER;
@@ -3661,7 +3664,7 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
 #if defined(GENONLINE)
-						placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], 1.0f, 0.5f, FALSE, frameWidth, frameHeight, screen);
+						placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], BOMB_ICON_ART_SIZE, 0.5f, FALSE, frameWidth, frameHeight, screen);
 #endif
 						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
@@ -3704,7 +3707,7 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
 
 #if defined(GENONLINE)
-						placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], 1.0f, 0.5f, FALSE, frameWidth, frameHeight, screen);
+						placeStatusIcon(healthBarRegion, getIconInfo()->m_icon[ ICON_BOMB_REMOTE ], BOMB_ICON_ART_SIZE, 0.5f, FALSE, frameWidth, frameHeight, screen);
 #endif
 						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
 						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
@@ -3938,7 +3941,8 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 		// GenOnline @tweak arcticdolphin 30/11/2026 The rank chevrons sit half their width right of the health bar, centred on it.
 		{
 			// GenOnline @tweak arcticdolphin 30/11/2026 The rank chevrons follow the camera on the health bar curve, so they stay readable from high up.
-			const Real chevronScale = getStatusArtScale();
+			// GenOnline @tweak arcticdolphin 07/12/2026 The rank chevrons draw a fifth larger than their art.
+			const Real chevronScale = 1.2f * getStatusArtScale();
 			vetBoxWidth = image->getImageWidth() * chevronScale;
 			vetBoxHeight = image->getImageHeight() * chevronScale;
 			screenCenter.x = healthBarRegion->hi.x + REAL_TO_INT(vetBoxWidth * 0.5f);
