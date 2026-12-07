@@ -1945,7 +1945,12 @@ GameSlot *lSlot = game->getSlot(game->getLocalSlotNum());
 			teamStr.format("Team:%d", slot->getTeamNumber() + 1);
 			if (slot->isAI() && slot->getTeamNumber() == -1)
 				teamStr = "Team:AI";
+#if defined(GENONLINE)
+			// GenOnline @feature arcticdolphin 08/12/2026 Retail strings stop at Team:4, so teams 5 and 6 of 12 slot games show the bare number.
+			GadgetStaticTextSetText(teamWin[netSlot], TheGameText->fetchOrSubstituteFormat(teamStr.str(), L"%d", slot->getTeamNumber() + 1));
+#else
 			GadgetStaticTextSetText(teamWin[netSlot], TheGameText->fetch(teamStr));
+#endif
 			teamWin[netSlot]->winSetEnabledTextColors(houseColor, m_playerNames[netSlot]->winGetEnabledTextBorderColor());
 		}
 

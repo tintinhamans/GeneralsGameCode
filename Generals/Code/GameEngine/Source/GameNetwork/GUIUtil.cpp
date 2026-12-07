@@ -336,8 +336,8 @@ void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGa
 		AsciiString teamStr;
 		teamStr.format("Team:%d", c + 1);
 #if defined(GENONLINE)
-		// GenOnline @feature arcticdolphin 28/11/2026 Retail strings stop at Team:4, so teams 5 and 6 of 12 slot games take a plain name.
-		teamName = TheGameText->fetchOrSubstituteFormat(teamStr.str(), L"Team %d", c + 1);
+		// GenOnline @feature arcticdolphin 28/11/2026 Retail strings stop at Team:4, so teams 5 and 6 of 12 slot games take the bare number the retail teams show.
+		teamName = TheGameText->fetchOrSubstituteFormat(teamStr.str(), L"%d", c + 1);
 #else
 		teamName = TheGameText->fetch(teamStr.str());
 #endif

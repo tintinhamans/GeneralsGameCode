@@ -692,7 +692,8 @@ namespace
 			{
 				teamKey = "Team:AI";
 			}
-			row.team = TheGameText->fetch(teamKey);
+			// Retail strings stop at Team:4, so teams 5 and 6 of 12 slot games show the bare number.
+			row.team = TheGameText->fetchOrSubstituteFormat(teamKey.str(), L"%d", slot->getTeamNumber() + 1);
 			row.group = diplomacyGroup(slot->getTeamNumber(), isObserver);
 			s_diplomacyRows.push_back(row);
 		}
