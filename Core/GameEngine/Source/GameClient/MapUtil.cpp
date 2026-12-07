@@ -566,7 +566,7 @@ void MapCache::updateCache()
 		m_doLoadStandardMapCacheINI = FALSE;
 	}
 #if defined(GENONLINE)
-	// GenOnline @feature arcticdolphin 08/11/2026 Restore typed objects the INI loads dropped and save new ones to mapcache.json.
+	// GenOnline @feature arcticdolphin 08/11/2026 Drop the standard maps of mapcache.json that no MapCache.ini lists and save the changes to mapcache.json.
 	syncMapCacheJson(*this);
 #endif
 }
@@ -748,13 +748,7 @@ Bool MapCache::addMap(
 		// Found the map in our cache. Check to see if it has changed.
 		const MapMetaData& md = it->second;
 
-		if (md.m_filesize == fileInfo.sizeLow && md.m_CRC != 0
-#if defined(GENONLINE)
-			// GenOnline @feature arcticdolphin 27/11/2026 A map at the MapCache.ini player limit takes its other starts from mapcache.json or a new parse.
-			&& (MAX_SLOTS <= MAP_CACHE_INI_MAX_PLAYERS || md.m_numPlayers < MAP_CACHE_INI_MAX_PLAYERS
-				|| applyMapCacheJsonStarts(*this, lowerFname, it->second))
-#endif
-			)
+		if (md.m_filesize == fileInfo.sizeLow && md.m_CRC != 0)
 		{
 			// Force a lookup so that we don't display the English localization in all builds.
 			if (md.m_nameLookupTag.isEmpty())
@@ -838,7 +832,7 @@ Bool MapCache::addMap(
 	md.m_supplyPositions = m_supplyPositions;
 	md.m_techPositions = m_techPositions;
 #if defined(GENONLINE)
-	md.m_typedObjects.m_objects = m_parsedTypedObjects;
+	md.m_typedObjects.m_objects = std::move(m_parsedTypedObjects);
 	md.m_typedObjects.m_isKnown = TRUE;
 #endif
 #if defined(GENONLINE)
@@ -952,7 +946,7 @@ Bool loadMapTypedObjects( const AsciiString &mapPath, MapTypedObjectVector &outO
 
 	if (loaded)
 	{
-		outObjects = m_parsedTypedObjects;
+		outObjects = std::move(m_parsedTypedObjects);
 	}
 	resetMap();
 	return loaded;

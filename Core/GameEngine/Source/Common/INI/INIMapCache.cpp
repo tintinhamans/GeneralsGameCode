@@ -214,6 +214,13 @@ void INI::parseMapCacheDefinition( INI* ini )
 		}
 #endif
 		md.m_fileName = lowerName;
+#if defined(GENONLINE)
+		// GenOnline @performance arcticdolphin 07/12/2026 The entry keeps the typed objects mapcache.json gave the same map file, so the map cache holds no second copy of them.
+		MapCache::iterator existing = TheMapCache->find(lowerName);
+		if (existing != TheMapCache->end() && md.m_CRC != 0
+			&& existing->second.m_filesize == md.m_filesize && existing->second.m_CRC == md.m_CRC)
+			md.m_typedObjects = std::move(existing->second.m_typedObjects);
+#endif
 //		DEBUG_LOG(("INI::parseMapCacheDefinition - adding %s to map cache", lowerName.str()));
 		(*TheMapCache)[lowerName] = md;
 	}
