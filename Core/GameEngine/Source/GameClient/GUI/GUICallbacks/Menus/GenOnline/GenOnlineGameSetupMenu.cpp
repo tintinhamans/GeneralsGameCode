@@ -1609,10 +1609,25 @@ static Bool applyLobbyAccess(Bool friendsOnly)
 	return GenOnlineApplyLobbyDetails(nullptr, &friendsOnly);
 }
 
+// The service refuses a lobby change once the start passed the last second of the countdown.
+static bool lobbySettingsOpen()
+{
+	if (TheGenOnlineGame == nullptr)
+	{
+		return false;
+	}
+	const EStartPhase phase = TheGenOnlineGame->GetStartPhase();
+	if (phase == EStartPhase::Countdown)
+	{
+		return TheGenOnlineGame->GetCountdownRemainingMs() > 1000;
+	}
+	return phase == EStartPhase::Idle;
+}
+
 static Bool applyMaxCameraHeight(Int height)
 {
 	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-	if (lobby == nullptr || !lobby->IsInLobby() || !lobby->IsHost() || height < GENONLINE_MIN_LOBBY_CAMERA_ZOOM || height > GENONLINE_MAX_LOBBY_CAMERA_ZOOM)
+	if (lobby == nullptr || !lobby->IsInLobby() || !lobby->IsHost() || !lobbySettingsOpen() || height < GENONLINE_MIN_LOBBY_CAMERA_ZOOM || height > GENONLINE_MAX_LOBBY_CAMERA_ZOOM)
 	{
 		return FALSE;
 	}
@@ -1793,9 +1808,9 @@ static void commitCameraHeight()
 	if (!typed.isEmpty())
 	{
 		height = GenOnlineLobbyCameraHeightInRange(_wtoi(typed.str()));
-		if (height != currentCameraHeight())
+		if (height != currentCameraHeight() && !applyMaxCameraHeight(height))
 		{
-			applyMaxCameraHeight(height);
+			height = currentCameraHeight();
 		}
 	}
 	showCameraHeight(height);
@@ -3450,11 +3465,7 @@ static void UpdateStartControls()
 		GenOnlineInitialAcceptEnable = TRUE;
 	}
 
-	bool settingsOpen = phase == EStartPhase::Idle;
-	if (phase == EStartPhase::Countdown)
-	{
-		settingsOpen = TheGenOnlineGame->GetCountdownRemainingMs() > 1000;
-	}
+	const bool settingsOpen = lobbySettingsOpen();
 
 	// A client toggles its ready state with this button: the label names what the next click does and the button stays pressed while the client is ready.
 	const GameSlot *localSlot = TheGenOnlineGame->getConstSlot(TheGenOnlineGame->getLocalSlotNum());
@@ -3841,6 +3852,11 @@ Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText)
 			if (!pLobbyInterface->IsHost())
 			{
 				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Camera height: Only the host can change it."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
+				return TRUE; // was a slash command
+			}
+			if (!lobbySettingsOpen())
+			{
+				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Camera height: The game is starting, so it cannot change now."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
 				return TRUE; // was a slash command
 			}
 
