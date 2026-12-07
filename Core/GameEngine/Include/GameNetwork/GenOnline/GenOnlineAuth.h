@@ -115,6 +115,7 @@ private:
 	void RefreshTokens(std::function<void(bool bRefreshed)> fnDone);
 	void FailLogin(const wchar_t* szText);
 	void ClearSession();
+	void StopRefreshing();
 	void AbandonRefresh();
 	void FinishLogout();
 

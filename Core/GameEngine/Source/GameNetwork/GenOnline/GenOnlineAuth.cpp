@@ -685,6 +685,8 @@ void GenOnlineAuthInterface::RefreshTokens(std::function<void(bool bRefreshed)> 
 			{
 				NetworkLog(ELogVerbosity::LOG_RELEASE, "[AUTH]: The sign-in was revoked, tearing down");
 				DeleteSavedCredentials();
+				m_strRefreshToken = std::string();
+				StopRefreshing();
 				GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::AUTH_FAILED);
 			}
 			else if (UtcNowMs() + m_secondsUntilRefreshRetry * 1000 < m_accessTokenExpiry)
@@ -695,6 +697,7 @@ void GenOnlineAuthInterface::RefreshTokens(std::function<void(bool bRefreshed)> 
 			else
 			{
 				NetworkLog(ELogVerbosity::LOG_RELEASE, "[AUTH]: Token refresh failed before the token expired, tearing down");
+				StopRefreshing();
 				GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::AUTH_FAILED);
 			}
 
@@ -773,6 +776,12 @@ void GenOnlineAuthInterface::ClearSession()
 	m_strRefreshToken = std::string();
 	m_userID = -1;
 	ClearChatMutes();
+	StopRefreshing();
+}
+
+// The teardown waits for the menus, so a match keeps ticking, so without this the tick refreshes again at once every time.
+void GenOnlineAuthInterface::StopRefreshing()
+{
 	m_accessTokenExpiry = -1;
 	m_accessTokenRefreshAt = -1;
 	m_nextRefreshRetry = -1;
