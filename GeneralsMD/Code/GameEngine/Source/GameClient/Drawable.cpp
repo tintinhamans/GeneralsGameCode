@@ -2737,7 +2737,7 @@ static Color shadeHealthBarRow(Color color, Int row, Int rows)
 	UnsignedByte r, g, b, a;
 	GameGetColorComponents(color, &r, &g, &b, &a);
 	if (row == 0)
-		return GameMakeColor(r + (255 - r) * 60 / 100, g + (255 - g) * 60 / 100, b + (255 - b) * 60 / 100, a);
+		return GameMakeColor(r + (255 - r) * 30 / 100, g + (255 - g) * 30 / 100, b + (255 - b) * 30 / 100, a);
 	Real tone = 0.65f;
 	if (row < rows - 1)
 	{
@@ -4058,13 +4058,12 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		}
 
 #if defined(GENONLINE)
-		// GenOnline @tweak arcticdolphin 30/11/2026 The bar follows the unit info curve without a border, the colour solid in whole rows and shaded in rows like the pips where it has the rows for it, the lost health a dark track.
+		// GenOnline @tweak arcticdolphin 30/11/2026 The bar follows the unit info curve inside a thin border in the retail outline colour, the colour solid in whole rows and shaded in rows like the pips where it has the rows for it, the lost health a dark track.
 		{
 			const HealthBarLayout layout(getHealthBarHeight(getRetailHealthBarHeight(obj)));
 			const Int left = healthBarRegion->lo.x;
 			const Int right = healthBarRegion->hi.x;
 			const Int fillEnd = left + REAL_TO_INT((right - left) * healthRatio);
-			// The lost health is a dark track, so the full length of the bar still shows without a border.
 			const Color track = GameMakeColor(20, 18, 14, 190);
 			const Int rows = layout.rows();
 			for (Int row = 0; row < rows; ++row)
@@ -4076,6 +4075,7 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 				if (right > fillEnd)
 					TheDisplay->drawFillRect( fillEnd, y, right - fillEnd, 1, withAlpha(track, rowAlpha) );
 			}
+			TheDisplay->drawOpenRect( left - 1, healthBarRegion->lo.y - 1, right - left + 2, rows + 2, 1.0f, outlineColor );
 		}
 #else
 		{
