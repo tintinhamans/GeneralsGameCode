@@ -782,19 +782,9 @@ void OpenALAudioManager::playRequest(AudioRequest &request, bool forced)
         if (pool(*victim->event) == resource && used > 0)
             --used;
     }
-    if (used >= capacity(resource)) {
-        Voice *replacement = nullptr;
-        if (info->m_soundType == AT_Music) {
-            for (auto &previous : m_voices) {
-                if (matches(*previous, AudioAffect_Music) &&
-                    std::find(victims.begin(), victims.end(), previous.get()) == victims.end()) {
-                    replacement = previous.get();
-                    break;
-                }
-            }
-        }
-        if (replacement == nullptr)
-            replacement = lowestPriority(event);
+    // Miles opens a new stream for every music and speech request and never enforces StreamCount.
+    if (resource != ResourcePool::Streams && used >= capacity(resource)) {
+        Voice *replacement = lowestPriority(event);
         if (replacement == nullptr || std::find(victims.begin(), victims.end(), replacement) != victims.end())
             return;
         victims.push_back(replacement);
