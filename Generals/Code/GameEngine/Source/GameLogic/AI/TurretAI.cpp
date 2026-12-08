@@ -680,7 +680,7 @@ DECLARE_PERF_TIMER(TurretAI)
 UpdateSleepTime TurretAI::updateTurretAI()
 {
 #if defined(GENONLINE)
-	if (!TheGameLogic->HasLegacyFrameAdvanced())
+	if (!TheGameLogic->IsBaseFrame())
 	{
 		return UPDATE_SLEEP_NONE;
 	}

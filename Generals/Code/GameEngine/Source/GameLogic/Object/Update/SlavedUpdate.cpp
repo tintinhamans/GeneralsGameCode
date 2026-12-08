@@ -110,7 +110,7 @@ void SlavedUpdate::onSlaverDamage( const DamageInfo *info )
 UpdateSleepTime SlavedUpdate::update()
 {
 #if defined(GENONLINE)
-	if (!TheGameLogic->HasLegacyFrameAdvanced())
+	if (!TheGameLogic->IsBaseFrame())
 	{
 		return UPDATE_SLEEP_NONE;
 	}

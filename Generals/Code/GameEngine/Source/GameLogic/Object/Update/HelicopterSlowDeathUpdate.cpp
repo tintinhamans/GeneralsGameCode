@@ -273,7 +273,7 @@ void HelicopterSlowDeathBehavior::beginSlowDeath( const DamageInfo *damageInfo )
 UpdateSleepTime HelicopterSlowDeathBehavior::update()
 {
 #if defined(GENONLINE)
-	if (!TheGameLogic->HasLegacyFrameAdvanced())
+	if (!TheGameLogic->IsBaseFrame())
 	{
 		return UPDATE_SLEEP_NONE;
 	}

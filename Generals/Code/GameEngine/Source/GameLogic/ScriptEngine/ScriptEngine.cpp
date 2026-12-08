@@ -4812,7 +4812,7 @@ void ScriptEngine::update()
 #endif
 #endif
 #if defined(GENONLINE)
-	const bool legacyFrameAdvanced = TheGameLogic->HasLegacyFrameAdvanced();
+	const bool isBaseFrame = TheGameLogic->IsBaseFrame();
 #endif
 	if (m_firstUpdate) {
 		createNamedCache();
@@ -4863,7 +4863,7 @@ void ScriptEngine::update()
 			// If counter has any time left, decrement.  Counters go to -1 and stop.
 			if (m_counters[i].value >= 0) {
 #if defined(GENONLINE)
-				if (legacyFrameAdvanced) {
+				if (isBaseFrame) {
 					m_counters[i].value--;
 				}
 #else

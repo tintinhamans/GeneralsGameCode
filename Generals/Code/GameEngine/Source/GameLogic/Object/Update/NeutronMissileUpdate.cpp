@@ -495,7 +495,7 @@ void NeutronMissileUpdate::detonate()
 UpdateSleepTime NeutronMissileUpdate::update()
 {
 #if defined(GENONLINE)
-	if (!TheGameLogic->HasLegacyFrameAdvanced())
+	if (!TheGameLogic->IsBaseFrame())
 	{
 		return UPDATE_SLEEP_NONE;
 	}
