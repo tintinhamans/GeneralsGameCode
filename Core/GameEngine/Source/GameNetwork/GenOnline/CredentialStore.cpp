@@ -34,7 +34,8 @@ using Json = nlohmann::json;
 std::mutex storeMutex;
 std::string (*pathProvider)() = nullptr;
 void (*logSink)(const std::string&) = nullptr;
-// entries that could not be written, they win over the file and use the same layout
+// entries that could not be written, they win over the file and use the same layout, and a null entry is a delete that
+// could not be written so the file's copy stays hidden
 Json overlay = Json::object();
 bool fileUnreadable = false;
 
@@ -246,7 +247,12 @@ Json Merged()
 	for (const char* section : { "tokens", "proxies" })
 	{
 		for (auto it = over[section].begin(); it != over[section].end(); ++it)
-			doc[section][it.key()] = it.value();
+		{
+			if (it.value().is_null())
+				doc[section].erase(it.key());
+			else
+				doc[section][it.key()] = it.value();
+		}
 	}
 	return doc;
 }
@@ -333,10 +339,7 @@ bool Change(const char* section, const std::string& key, const Json* value)
 		return true;
 	}
 	Normalize(overlay);
-	if (value)
-		overlay[section][key] = *value;
-	else
-		overlay[section].erase(key);
+	overlay[section][key] = value ? *value : Json(nullptr);
 	return false;
 }
 
