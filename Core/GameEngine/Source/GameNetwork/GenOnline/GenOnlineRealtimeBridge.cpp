@@ -823,6 +823,10 @@ void RegisterHandlers(HubSession& session)
 				pRooms->OnRealtimeMentionCreate(event);
 			}
 		});
+	session.On<MessageTranslationEvent>([](const MessageTranslationEvent& event)
+		{
+			AddChatTranslation(event);
+		});
 	session.On<ConversationsEvent>([](const ConversationsEvent& part)
 		{
 			static SnapshotJoiner<ConversationsEvent> s_joiner;

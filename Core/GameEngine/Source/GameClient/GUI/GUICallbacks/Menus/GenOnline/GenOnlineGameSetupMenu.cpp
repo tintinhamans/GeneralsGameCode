@@ -91,6 +91,7 @@
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
 #include "GameNetwork/GenOnline/GenOnlineSlotValidation.h"
 #include "GameNetwork/GenOnline/LinkHealth.h"
+#include "GameNetwork/GenOnline/GenOnlineModeration.h"
 #include "GameClient/Image.h"
 #include "GameLogic/GameLogic.h"
 GenOnlineGame* TheGenOnlineGame = NULL;
@@ -747,6 +748,23 @@ static Bool appendConnectionHealth(GenOnlinePlayerCardInfo& info, GenOnlineGame*
 		info.lines.push_back(entry);
 	}
 	return TRUE;
+}
+
+// Staff see the English text of a chat line in another language, and a line without one keeps the list tooltip empty.
+static void chatTranslationTooltip(GameWindow *window, WinInstanceData *, UnsignedInt mouse)
+{
+	Int row = -1;
+	Int column = -1;
+	GadgetListBoxGetEntryBasedOnXY(window, LOLONGTOSHORT(mouse), HILONGTOSHORT(mouse), row, column);
+	const uint32_t key = row >= 0 ? static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GadgetListBoxGetItemData(window, row, 0))) : 0;
+	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	std::string messageID;
+	int64_t authorID = 0;
+	if (key == 0 || pLobbyInterface == nullptr || !pLobbyInterface->FindChatMessage(key, messageID, authorID))
+		return;
+	const UnicodeString translation = ChatTranslationOfMessage(messageID);
+	if (!translation.isEmpty())
+		TheMouse->setCursorTooltip(translation, -1, nullptr);
 }
 
 void GenOnlinePingTooltip(GameWindow *window, WinInstanceData *instData, UnsignedInt mouse)
@@ -2626,6 +2644,8 @@ void GenOnlineInitGameGadgets()
 	textEntryMapDisplay = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, textEntryMapDisplayID );
 	windowMap = TheWindowManager->winGetWindowFromId( parentWOLGameSetup,windowMapID  );
 	SetListBoxRowAnimMode(GenOnlineListboxGameSetupChat, LIST_ROW_ANIM_SLOT);
+	if (GenOnlineListboxGameSetupChat != nullptr)
+		GenOnlineListboxGameSetupChat->winSetTooltipFunc(chatTranslationTooltip);
   DEBUG_ASSERTCRASH(windowMap, ("Could not find the parentWOLGameSetup.wnd:MapWindow" ));
 
   checkBoxLimitSuperweapons = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, checkBoxLimitSuperweaponsID );

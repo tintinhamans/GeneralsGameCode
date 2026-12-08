@@ -1893,6 +1893,30 @@ struct MessageDeleteEvent : ChannelMessageArgument
 	static constexpr const char* EVENT = "MessageDelete";
 };
 
+// The English text of a channel, lobby or match line in another language. Only staff who may read the chat logs receive it.
+// A match line has no id the game knows, so author_id and content identify it.
+struct MessageTranslationEvent : WireObject
+{
+	static constexpr const char* EVENT = "MessageTranslation";
+
+	std::string channel_id;
+	std::string message_id;
+	int64_t author_id = 0;
+	std::string content;
+	std::string language;
+	std::string translation;
+
+	template <class V> void Fields(V& v)
+	{
+		v("channel_id", channel_id);
+		v("message_id", message_id);
+		v("author_id", author_id);
+		v("content", content);
+		v("language", language);
+		v("translation", translation);
+	}
+};
+
 struct Conversation : WireObject
 {
 	// "dm:<user id>" or "group:<id>".

@@ -68,6 +68,9 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/Mouse.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineModeration.h"
+#endif
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/View.h"
 #if defined(GENONLINE)
@@ -4183,6 +4186,11 @@ void InGameUI::postDraw()
 
 		x = m_messagePosition.x;
 		y = m_messagePosition.y;
+#if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 09/12/2026 Staff hovering a chat line see its English text as the cursor tooltip.
+		const MouseIO *mouse = TheMouse->getMouseStatus();
+		UnicodeString hoveredTranslation;
+#endif
 		for( i = MAX_UI_MESSAGES - 1; i >= 0; i-- )
 		{
 
@@ -4195,6 +4203,18 @@ void InGameUI::postDraw()
 
 				// draw the text
 				m_uiMessages[ i ].displayString->draw( x, y, m_uiMessages[ i ].color, dropColor );
+#if defined(GENONLINE)
+				if( m_uiMessages[ i ].isChat && hoveredTranslation.isEmpty() )
+				{
+					Int width = 0;
+					Int height = 0;
+					m_uiMessages[ i ].displayString->getSize( &width, &height );
+					if( mouse->pos.x >= x && mouse->pos.x < x + width && mouse->pos.y >= y && mouse->pos.y < y + height )
+					{
+						hoveredTranslation = MatchChatTranslationOfLine( m_uiMessages[ i ].fullText );
+					}
+				}
+#endif
 
 				// increment text spot to next location
 				if (GameFont *font = m_uiMessages[ i ].displayString->getFont())
@@ -4206,6 +4226,12 @@ void InGameUI::postDraw()
 
 		}
 
+#if defined(GENONLINE)
+		if( !hoveredTranslation.isEmpty() )
+		{
+			TheMouse->setCursorTooltip( hoveredTranslation, -1, nullptr );
+		}
+#endif
 	}
 
 	if( m_militarySubtitle )

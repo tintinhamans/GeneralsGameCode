@@ -71,6 +71,14 @@ void FilterInboundChat(UnicodeString& text, bool bFromLocalPlayer);
 std::string FilterInboundText(const std::string& utf8Text, int64_t authorUserID);
 // Mirrors a sent in-game line to the service for moderation. It never delays the line and drops every failure.
 void MirrorMatchChatLine(const std::wstring& text, GenOnlineRealtime::MatchChatScope scope, int playerMask);
+// Keeps the English text of a MessageTranslation, which only staff receive.
+void AddChatTranslation(const GenOnlineRealtime::MessageTranslationEvent& event);
+// The English text of a lobby or room message, empty when there is none.
+UnicodeString ChatTranslationOfMessage(const std::string& messageID);
+// Remembers which player wrote an in-game line and what they wrote, so a hover over the shown line finds its English text.
+void NoteMatchChatLine(const UnicodeString& shownLine, int slot, const UnicodeString& text);
+// The English text of the shown in-game line, empty when there is none.
+UnicodeString MatchChatTranslationOfLine(const UnicodeString& shownLine);
 // True when the diplomacy menu offers to report the player in slot.
 bool ShowsMatchReportForSlot(int slot);
 // True when the diplomacy menu and the score screen offer to block the player in slot.

@@ -24,11 +24,13 @@
 #include "GameNetwork/GenOnline/Realtime/RealtimeNoticeText.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeObserverChat.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeReportOutcome.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeChatTranslations.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 #include "GameNetwork/LANAPICallbacks.h"
 
 #include <chrono>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -371,11 +373,79 @@ void SetMemberObserverChatEveryone(int64_t userID, bool bAllowed)
 	}
 }
 
+namespace
+{
+	struct ShownMatchChatLine
+	{
+		UnicodeString shown;
+		int64_t authorID = 0;
+		std::string text;
+	};
+
+	GenOnlineRealtime::ChatTranslationStore s_chatTranslations;
+	// The in-game message area shows six lines, so a few more are always enough.
+	std::deque<ShownMatchChatLine> s_shownMatchChatLines;
+	constexpr size_t MAX_SHOWN_MATCH_CHAT_LINES = 16;
+
+	UnicodeString Unicode(const std::string* utf8)
+	{
+		return utf8 != nullptr ? UnicodeString(from_utf8(*utf8).c_str()) : UnicodeString::TheEmptyString;
+	}
+}
+
 void ClearChatMutes()
 {
 	s_ownChatMute = GenOnlineRealtime::ChatMute();
 	s_memberChatMutes.Clear();
 	s_observerChatEveryone.clear();
+	s_chatTranslations.Clear();
+	s_shownMatchChatLines.clear();
+}
+
+void AddChatTranslation(const GenOnlineRealtime::MessageTranslationEvent& event)
+{
+	s_chatTranslations.Add(event);
+}
+
+UnicodeString ChatTranslationOfMessage(const std::string& messageID)
+{
+	return Unicode(s_chatTranslations.ForMessage(messageID));
+}
+
+void NoteMatchChatLine(const UnicodeString& shownLine, int slot, const UnicodeString& text)
+{
+	if (!IsOnlineMatch())
+	{
+		return;
+	}
+	ShownMatchChatLine line;
+	line.shown = shownLine;
+	line.authorID = TheGenOnlineGame->getUserOfSlot(slot);
+	line.text = to_utf8(text.str());
+	s_shownMatchChatLines.push_back(line);
+	if (s_shownMatchChatLines.size() > MAX_SHOWN_MATCH_CHAT_LINES)
+	{
+		s_shownMatchChatLines.pop_front();
+	}
+}
+
+UnicodeString MatchChatTranslationOfLine(const UnicodeString& shownLine)
+{
+	const ShownMatchChatLine* found = nullptr;
+	for (auto it = s_shownMatchChatLines.rbegin(); it != s_shownMatchChatLines.rend(); ++it)
+	{
+		if (it->shown.compare(shownLine) != 0)
+		{
+			continue;
+		}
+		// Filtered lines of different originals can look the same, and then no line is the right one to translate.
+		if (found != nullptr && (found->authorID != it->authorID || found->text != it->text))
+		{
+			return UnicodeString::TheEmptyString;
+		}
+		found = &*it;
+	}
+	return found != nullptr ? Unicode(s_chatTranslations.ForMatchLine(found->authorID, found->text)) : UnicodeString::TheEmptyString;
 }
 
 bool IsOnlineMatch()

@@ -1366,6 +1366,19 @@ static void chatTooltip(GameWindow *window, WinInstanceData *, UnsignedInt mouse
 		GenOnlineHidePlayerCard();
 		return;
 	}
+	// Staff also see the English text of a line in another language, beside the card.
+	Int row = -1;
+	Int column = -1;
+	GadgetListBoxGetEntryBasedOnXY(window, LOLONGTOSHORT(mouse), HILONGTOSHORT(mouse), row, column);
+	GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+	std::string messageID;
+	int64_t authorID = 0;
+	if (pRoomsInterface != nullptr && pRoomsInterface->FindChatMessage((uint32_t)reinterpret_cast<uintptr_t>(GadgetListBoxGetItemData(window, row, 0)), messageID, authorID))
+	{
+		const UnicodeString translation = ChatTranslationOfMessage(messageID);
+		if (!translation.isEmpty())
+			TheMouse->setCursorTooltip(translation, -1, nullptr);
+	}
 	Int left, top, width, height;
 	window->winGetScreenPosition(&left, &top);
 	window->winGetSize(&width, &height);
