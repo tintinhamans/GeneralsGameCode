@@ -927,6 +927,16 @@ void RegisterHandlers(HubSession& session)
 			{
 				HandleModerationKick(notice.reason.value_or(std::string()));
 			}
+			else if (notice.channel_id.has_value())
+			{
+				GenOnlineRoomsInterface* pRooms = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+				const std::string roomName = pRooms != nullptr ? ChannelNameOf(pRooms->GetRealtimeChannels(), *notice.channel_id) : *notice.channel_id;
+				const std::string text = RoomModerationNoticeText(notice, roomName, GenOnlineLocalTimeText);
+				if (!text.empty())
+				{
+					ShowRoomNotice(Wide(text), false);
+				}
+			}
 			else if (notice.action == "mute")
 			{
 				ApplyModerationNoticeToChatMute(notice);

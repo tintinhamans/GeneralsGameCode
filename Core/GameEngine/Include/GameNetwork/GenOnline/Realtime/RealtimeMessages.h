@@ -1528,6 +1528,10 @@ struct ChannelInfo : WireObject
 	// Null for a top level channel.
 	Nullable<int64_t> parent_id;
 	bool show_all_matches = false;
+	// A player who is not staff posts at most once per this many seconds. Absent while slow mode is off.
+	std::optional<int64_t> slow_mode_s;
+	// True while only staff may post. Absent while the room is open.
+	std::optional<bool> locked;
 
 	template <class V> void Fields(V& v)
 	{
@@ -1535,6 +1539,8 @@ struct ChannelInfo : WireObject
 		v("name", name);
 		v("parent_id", parent_id);
 		v("show_all_matches", show_all_matches);
+		v("slow_mode_s", slow_mode_s);
+		v("locked", locked);
 	}
 };
 
@@ -1714,6 +1720,8 @@ struct ModerationNoticeEvent : WireObject
 	std::optional<std::string> expires_at;
 	// Present only for a warning.
 	std::optional<int64_t> sanction_id;
+	// Present only for a mute in one chat room, which leaves every other chat open.
+	std::optional<std::string> channel_id;
 
 	template <class V> void Fields(V& v)
 	{
@@ -1721,6 +1729,7 @@ struct ModerationNoticeEvent : WireObject
 		v("reason", reason);
 		v("expires_at", expires_at);
 		v("sanction_id", sanction_id);
+		v("channel_id", channel_id);
 	}
 };
 

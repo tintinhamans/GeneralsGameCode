@@ -1616,9 +1616,26 @@ void GenOnlineRoomsInterface::SetRealtimeRooms(const std::vector<GenOnlineRealti
 	}
 }
 
+const GenOnlineRealtime::ChannelInfo* GenOnlineRoomsInterface::GetRealtimeChannel(int roomID) const
+{
+	const int index = GenOnlineRealtime::ChannelIndex(m_vecRealtimeChannels, roomID);
+	return index < 0 ? nullptr : &m_vecRealtimeChannels[index];
+}
+
 void GenOnlineRoomsInterface::OnRealtimeChannelsUpdate(const std::vector<GenOnlineRealtime::ChannelInfo>& rooms)
 {
+	const GenOnlineRealtime::ChannelInfo* pBefore = m_EffectiveRoomID.has_value() ? GetRealtimeChannel(*m_EffectiveRoomID) : nullptr;
+	const std::optional<GenOnlineRealtime::ChannelInfo> before = pBefore != nullptr ? std::make_optional(*pBefore) : std::nullopt;
 	SetRealtimeRooms(rooms);
+	const GenOnlineRealtime::ChannelInfo* pAfter = m_EffectiveRoomID.has_value() ? GetRealtimeChannel(*m_EffectiveRoomID) : nullptr;
+	if (before.has_value() && pAfter != nullptr)
+	{
+		const std::string rulesText = GenOnlineRealtime::RoomRulesChangeText(*before, *pAfter);
+		if (!rulesText.empty())
+		{
+			GenOnlineRealtimeBridge::ShowRoomNotice(from_utf8(rulesText), false);
+		}
+	}
 	// Only a room menu holds a room list.
 	if (m_vecRooms.empty())
 	{
