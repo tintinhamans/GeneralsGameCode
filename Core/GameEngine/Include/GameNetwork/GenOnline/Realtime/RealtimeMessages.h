@@ -681,6 +681,7 @@ struct Playlist : WireObject
 	bool allow_teams = false;
 	Nullable<int> team_size;
 	bool allow_army_selection = false;
+	bool require_easy_anticheat = false;
 	int64_t grace_period_s = 0;
 	std::vector<PlaylistMap> maps;
 
@@ -694,6 +695,7 @@ struct Playlist : WireObject
 		v("allow_teams", allow_teams);
 		v("team_size", team_size);
 		v("allow_army_selection", allow_army_selection);
+		v("require_easy_anticheat", require_easy_anticheat);
 		v("grace_period_s", grace_period_s);
 		v("maps", maps);
 	}

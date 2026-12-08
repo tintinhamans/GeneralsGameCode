@@ -83,6 +83,7 @@ static Bool s_inQM = FALSE;
 #endif // DEBUG_LOGGING
 
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
+#include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
 #include "GameNetwork/GenOnline/GenOnlineAuth.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 extern GenOnlineGame* TheGenOnlineGame;
@@ -1163,7 +1164,19 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 				for (PlaylistEntry& playlist : vecPlaylists)
 				{
 					s = UnicodeString(from_utf8(playlist.Name).c_str());
-					GadgetComboBoxAddEntry(comboBoxNumPlayers, s, GameSpyColor[GSCOLOR_DEFAULT]);
+					Color color = GameSpyColor[GSCOLOR_DEFAULT];
+					if (playlist.RequireEasyAnticheat)
+					{
+						s.concat(L" (");
+						s.concat(AnticheatKindText(EAnticheatKind::Eac));
+						s.concat(L")");
+						// The service refuses a client without Easy Anti-Cheat from this queue.
+						if (LocalAnticheatKind() != EAnticheatKind::Eac)
+						{
+							color = GameSpyColor[GSCOLOR_GAME_CRCMISMATCH];
+						}
+					}
+					GadgetComboBoxAddEntry(comboBoxNumPlayers, s, color);
 				}
 
 				GadgetComboBoxSetSelectedPos(comboBoxNumPlayers, 0);
