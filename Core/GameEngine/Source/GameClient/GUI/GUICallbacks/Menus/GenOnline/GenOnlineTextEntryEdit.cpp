@@ -25,6 +25,10 @@ UnsignedInt s_consumedKey = 0;
 // The field a press started in, so a drag over it carries its own selection and a drag over another field carries none.
 GameWindow *s_pressedWindow = nullptr;
 
+// The field that has the reset button and the text it puts back.
+GameWindow *s_resetWindow = nullptr;
+UnicodeString s_resetText;
+
 // A field that takes no input is never edited, because the chosen item of a plain drop down reaches this input too.
 Bool takesInput(GameWindow *window)
 {
@@ -418,6 +422,45 @@ Bool GenOnlineTextEntryHasClearButton(GameWindow *window)
 	return size >= GameWindowManager::winScaleLayoutSize(6) && width >= 4 * size;
 }
 
+void GenOnlineTextEntrySetResetButton(GameWindow *window, const UnicodeString &defaultText)
+{
+	const Bool remove = window == nullptr || defaultText.isEmpty();
+	s_resetWindow = remove ? nullptr : window;
+	s_resetText = remove ? UnicodeString::TheEmptyString : defaultText;
+}
+
+Bool GenOnlineTextEntryHasResetButton(GameWindow *window)
+{
+	if (window == nullptr || window != s_resetWindow || entryData(window) == nullptr)
+	{
+		return FALSE;
+	}
+	if (BitIsSet(window->winGetStatus(), WIN_STATUS_ENABLED) == FALSE || !takesInput(window))
+	{
+		return FALSE;
+	}
+	if (window->winGetInputFunc() != GadgetTextEntryInput)
+	{
+		return FALSE;
+	}
+	Int left, top, size;
+	GenOnlineTextEntryGetClearRect(window, left, top, size);
+	Int width, height;
+	window->winGetSize(&width, &height);
+	return size >= GameWindowManager::winScaleLayoutSize(6) && width >= 4 * size;
+}
+
+Bool GenOnlineTextEntryIsResetHit(GameWindow *window, Int mouseX, Int mouseY)
+{
+	if (!GenOnlineTextEntryHasResetButton(window))
+	{
+		return FALSE;
+	}
+	Int left, top, size;
+	GenOnlineTextEntryGetClearRect(window, left, top, size);
+	return mouseX >= left && mouseX < left + size && mouseY >= top && mouseY < top + size;
+}
+
 Bool GenOnlineTextEntryIsClearHit(GameWindow *window, Int mouseX, Int mouseY)
 {
 	if (!GenOnlineTextEntryHasClearButton(window))
@@ -540,6 +583,16 @@ void GenOnlineTextEntryMouseDown(GameWindow *window, Int mouseX, Int mouseY)
 	// A press that misses the button leaves no clearing press behind, because a release outside the field never arrives.
 	s_clearedWindow = nullptr;
 	s_pressedWindow = nullptr;
+
+	if (GenOnlineTextEntryIsResetHit(window, mouseX, mouseY))
+	{
+		GenOnlinePlayKitClick();
+		GadgetTextEntrySetText(window, s_resetText);
+		GenOnlineTextEntryClearSelection(window);
+		TheWindowManager->winSendSystemMsg(window->winGetOwner(), GEM_EDIT_DONE, (WindowMsgData)window, 0);
+		s_clearedWindow = window;
+		return;
+	}
 
 	if (GenOnlineTextEntryIsClearHit(window, mouseX, mouseY))
 	{

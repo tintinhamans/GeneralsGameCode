@@ -40,6 +40,7 @@
 #include "Common/GOUIColors.h"
 #include "Common/GameState.h"
 #include "Common/MultiplayerSettings.h"
+#include "GameClient/GenOnlineTextEntryEdit.h"
 #include "Common/OptionPreferences.h"
 #include "GameClient/Display.h"
 #include "GameClient/GameText.h"
@@ -993,18 +994,70 @@ static void handleTeamSelection(int index)
 	}
 }
 
+// The starting cash field holds a plain number, so the host can type any amount.
+static void showStartingCash(UnsignedInt value)
+{
+	UnicodeString text;
+	text.format(L"%u", value);
+	if (wcscmp(GadgetComboBoxGetText(comboBoxStartingCash).str(), text.str()) != 0)
+		GadgetComboBoxSetText(comboBoxStartingCash, text);
+}
+
+// Reads the digits of the field, so a preset entry such as "$10,000" reads as 10000, and rounds to the nearest 1000.
+static UnsignedInt parseStartingCash(const UnicodeString& text)
+{
+	UnsignedInt value = 0;
+	for (const WideChar* c = text.str(); *c != 0; ++c)
+	{
+		if (*c >= L'0' && *c <= L'9' && value < 100000000)
+			value = value * 10 + (UnsignedInt)(*c - L'0');
+	}
+	return ((value + 500) / 1000) * 1000;
+}
+
+static void setupStartingCashField()
+{
+	GadgetComboBoxSetIsEditable(comboBoxStartingCash, TRUE);
+	GameWindow* editBox = GadgetComboBoxGetEditBox(comboBoxStartingCash);
+	// The editable helper only ORs status flags in, so the NO_INPUT flag from the layout stays set unless it is cleared here.
+	if (editBox != nullptr)
+		editBox->winClearStatus(WIN_STATUS_NO_INPUT);
+	EntryData* entry = editBox ? (EntryData*)editBox->winGetUserData() : nullptr;
+	if (entry != nullptr)
+	{
+		entry->numericalOnly = TRUE;
+		entry->maxTextLen = 7;
+	}
+
+	GameWindow* arrow = GadgetComboBoxGetDropDownButton(comboBoxStartingCash);
+	if (arrow != nullptr && editBox != nullptr)
+	{
+		arrow->winHide(TRUE);
+		ICoord2D size;
+		comboBoxStartingCash->winGetSize(&size.x, &size.y);
+		editBox->winSetSize(size.x, size.y);
+		UnicodeString defaultText;
+		defaultText.format(L"%u", TheMultiplayerSettings->getDefaultStartingMoney().countMoney());
+		GenOnlineTextEntrySetResetButton(editBox, defaultText);
+	}
+}
+
 static void handleStartingCashSelection()
 {
 // update it on the service
-	Int selIndex;
-	GadgetComboBoxGetSelectedPos(comboBoxStartingCash, &selIndex);
-
-	UnsignedInt startingCashValue = (UnsignedInt)(uintptr_t)GadgetComboBoxGetItemData(comboBoxStartingCash, selIndex);
+	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	GenOnlineGame* game = pLobbyInterface == nullptr ? nullptr : pLobbyInterface->GetCurrentGame();
+	const UnsignedInt current = game == nullptr ? 0 : game->getStartingCash().countMoney();
+	UnsignedInt startingCashValue = parseStartingCash(GadgetComboBoxGetText(comboBoxStartingCash));
+	if (startingCashValue == 0)
+		startingCashValue = current;
+	showStartingCash(startingCashValue);
+	if (startingCashValue == 0 || startingCashValue == current)
+		return;
 
 	Money startingCash;
 	startingCash.deposit(startingCashValue, FALSE);
 
-	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	if (pLobbyInterface != nullptr)
 	{
 		// A new lobby starts with the host's last choice, as the other settings do.
@@ -1826,6 +1879,18 @@ static void updateCameraHeightFocus()
 	s_cameraEntryFocused = focused;
 }
 
+// A typed starting cash applies when the field loses focus, as Enter does.
+static void updateStartingCashFocus()
+{
+	static Bool s_cashEntryFocused = FALSE;
+	const Bool focused = comboBoxStartingCash != nullptr && TheWindowManager->winGetFocus() == GadgetComboBoxGetEditBox(comboBoxStartingCash);
+	if (s_cashEntryFocused && !focused && !syncingOptions)
+	{
+		handleStartingCashSelection();
+	}
+	s_cashEntryFocused = focused;
+}
+
 // The host changes the observer seat and the army limit in the lobby. A new lobby starts with the last army limit and always allows observers.
 static void handleObserversAndArmiesClick(GameWindow *checkBox)
 {
@@ -1972,24 +2037,9 @@ void GenOnlineDisplayGameOptions()
   if ( limitSuperweapons != GadgetCheckBoxIsChecked(checkBoxLimitSuperweapons))
     GadgetCheckBoxSetChecked( checkBoxLimitSuperweapons, limitSuperweapons );
 
-  Int itemCount = GadgetComboBoxGetLength(comboBoxStartingCash);
-  Int index = 0;
-  for ( ; index < itemCount; index++ )
-  {
-    Int value  = (Int)(intptr_t)GadgetComboBoxGetItemData(comboBoxStartingCash, index);
-    if ( value == theGame->getStartingCash().countMoney() )
-    {
-      // Note: must check if combobox is already correct to avoid infinite recursion
-      Int selectedIndex;
-      GadgetComboBoxGetSelectedPos( comboBoxStartingCash, &selectedIndex );
-      if ( index != selectedIndex )
-        GadgetComboBoxSetSelectedPos(comboBoxStartingCash, index, TRUE);
-
-      break;
-    }
-  }
-
-  DEBUG_ASSERTCRASH( index < itemCount, ("Could not find new starting cash amount %d in list", theGame->getStartingCash().countMoney() ) );
+  // The host keeps the amount being typed until it is entered.
+  if ( TheWindowManager->winGetFocus() != GadgetComboBoxGetEditBox(comboBoxStartingCash) )
+    showStartingCash( theGame->getStartingCash().countMoney() );
 
   syncCameraHeight();
   noticeSettingChanges(theGame, pLobbyInterface);
@@ -2586,6 +2636,8 @@ void GenOnlineInitGameGadgets()
   checkBoxLimitArmies = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, checkBoxLimitArmiesID );
   DEBUG_ASSERTCRASH(windowMap, ("Could not find the GameSpyGameOptionsMenu.wnd:CheckBoxLimitArmies" ));
   PopulateStartingCashComboBox(comboBoxStartingCash, theGameInfo);
+  setupStartingCashField();
+  showStartingCash(theGameInfo->getStartingCash().countMoney());
 #if !RTS_ZEROHOUR
   // Generals has no superweapon limits or armies to limit, so these controls stay hidden. Its starting cash choices come from the GenOnline data.
   checkBoxLimitSuperweapons->winHide( TRUE );
@@ -2834,6 +2886,7 @@ void GenOnlineDeinitGameGadgets()
 	}
 	checkBoxUseStats = NULL;
   checkBoxLimitSuperweapons = NULL;
+  GenOnlineTextEntrySetResetButton(nullptr, UnicodeString::TheEmptyString);
   comboBoxStartingCash = NULL;
 
 //	GameWindow *staticTextTitle = NULL;
@@ -3603,6 +3656,7 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 	// Refresh only the fast-changing connection indicators each frame.
 	WOLRefreshConnectionIndicators();
 	updateCameraHeightFocus();
+	updateStartingCashFocus();
 
 	GenOnlineLobbyInterface* pLobbyForOlderChat = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	if (pLobbyForOlderChat != nullptr && pLobbyForOlderChat->CanLoadOlderChat() && GenOnlineChatListWantsOlder(GenOnlineListboxGameSetupChat))

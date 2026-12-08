@@ -58,6 +58,7 @@
 #include "GameClient/Image.h"
 #include "GameClient/Mouse.h"
 #include <algorithm>
+#include <math.h>
 #endif
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/IMEManager.h"
@@ -113,15 +114,54 @@ static void drawSelection( GameWindow *window, DisplayString *text, Int textLeft
 	TheDisplay->drawFillRect( left, top, right - left, fontHeight, GameMakeColor( red, green, blue, 90 ) );
 }
 
+static void drawResetGlyph( Int left, Int top, Int size, Color color, Real thickness )
+{
+	// The glyph is a three quarter circle that runs clockwise and ends in an arrow head.
+	const Real pi = 3.14159265f;
+	const Real radius = (Real)size / 2.0f - (Real)(std::max)( 2, size / 5 );
+	const Real cx = (Real)left + (Real)size / 2.0f;
+	const Real cy = (Real)top + (Real)size / 2.0f;
+	const Int segments = 8;
+	const Real start = -pi / 4.0f;
+	const Real step = 1.5f * pi / (Real)segments;
+	Real px = cx + radius * cosf( start );
+	Real py = cy + radius * sinf( start );
+	for( Int i = 1; i <= segments; ++i )
+	{
+		const Real angle = start + step * (Real)i;
+		const Real nx = cx + radius * cosf( angle );
+		const Real ny = cy + radius * sinf( angle );
+		TheDisplay->drawLine( (Int)px, (Int)py, (Int)nx, (Int)ny, thickness, color );
+		px = nx;
+		py = ny;
+	}
+	const Real endAngle = start + step * (Real)segments;
+	const Real backX = sinf( endAngle );
+	const Real backY = -cosf( endAngle );
+	const Real head = (Real)size / 4.0f;
+	for( Int side = -1; side <= 1; side += 2 )
+	{
+		const Real turn = 0.7f * (Real)side;
+		const Real dx = backX * cosf( turn ) - backY * sinf( turn );
+		const Real dy = backX * sinf( turn ) + backY * cosf( turn );
+		TheDisplay->drawLine( (Int)px, (Int)py, (Int)(px + dx * head), (Int)(py + dy * head), thickness, color );
+	}
+}
+
 static void drawClearButton( GameWindow *window )
 {
 	Int left, top, size;
 	GenOnlineTextEntryGetClearRect( window, left, top, size );
 	const MouseIO *mouse = TheMouse->getMouseStatus();
+	const Real thickness = (Real)(std::max)( 1, GameWindowManager::winScaleLayoutSize( 1 ) );
+	if( GenOnlineTextEntryHasResetButton( window ) )
+	{
+		drawResetGlyph( left, top, size, GenOnlineKitTextColor( GenOnlineTextEntryIsResetHit( window, mouse->pos.x, mouse->pos.y ) ), thickness );
+		return;
+	}
 	const Bool lit = GenOnlineTextEntryIsClearHit( window, mouse->pos.x, mouse->pos.y );
 	const Color color = GenOnlineKitTextColor( lit );
 	const Int pad = size / 4;
-	const Real thickness = (Real)(std::max)( 1, GameWindowManager::winScaleLayoutSize( 1 ) );
 	TheDisplay->drawLine( left + pad, top + pad, left + size - pad, top + size - pad, thickness, color );
 	TheDisplay->drawLine( left + pad, top + size - pad, left + size - pad, top + pad, thickness, color );
 }
@@ -206,7 +246,7 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 #if defined(GENONLINE)
 	// The margin and the prefix icon move the text origin, so the start is kept to work out the room that is left.
 	const Int startX = x;
-	const Bool clearButton = GenOnlineTextEntryHasClearButton( window );
+	const Bool clearButton = GenOnlineTextEntryHasClearButton( window ) || GenOnlineTextEntryHasResetButton( window );
 	Int scroll = 0;
 #endif
 
@@ -608,7 +648,9 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 		}
 	}
 
-	if( kitField )
+	// GenOnline @bugfix arcticdolphin 08/12/2026 Without a visible arrow nothing closes the right side, so the field keeps its own right end.
+	GameWindow *kitArrow = kitField ? GadgetComboBoxGetDropDownButton( combo ) : nullptr;
+	if( kitField && ( kitArrow == nullptr || kitArrow->winIsHidden() == FALSE ) )
 		rightImage = smallCenterImage != nullptr ? smallCenterImage : centerImage;
 #else
 	// get image sizes for the ends
