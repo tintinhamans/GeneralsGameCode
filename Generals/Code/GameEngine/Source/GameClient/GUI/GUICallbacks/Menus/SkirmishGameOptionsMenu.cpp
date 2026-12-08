@@ -926,7 +926,11 @@ void updateMapStartSpots( GameInfo *myGame, GameWindow *buttonMapStartPositions[
 				GadgetButtonSetText(buttonMapStartPositions[gs->getApparentStartPos()], TheGameText->fetch(displayNumber));
 #if defined(GENONLINE)
 				// GenOnline @feature arcticdolphin 21/11/2026 Colour the start position number by team.
-				GadgetTextEntrySetTextColor(buttonMapStartPositions[gs->getApparentStartPos()], (gs->getTeamNumber() >= 0) ? GetTeamUiColor(gs->getTeamNumber()) : GameMakeColor(255, 255, 255, 255));
+				// GenOnline @bugfix arcticdolphin 08/12/2026 The load screen has 8 start position buttons, so a 12 player map start past them has no button to colour.
+				if (buttonMapStartPositions[gs->getApparentStartPos()] != nullptr)
+				{
+					GadgetTextEntrySetTextColor(buttonMapStartPositions[gs->getApparentStartPos()], (gs->getTeamNumber() >= 0) ? GetTeamUiColor(gs->getTeamNumber()) : GameMakeColor(255, 255, 255, 255));
+				}
 #endif
 			}
 		}
@@ -935,6 +939,11 @@ void updateMapStartSpots( GameInfo *myGame, GameWindow *buttonMapStartPositions[
 			if(gs->getStartPos() >=0 && gs->getStartPos() < mmd.m_numPlayers && gs->getPlayerTemplate() > PLAYERTEMPLATE_MIN )
 			{
 				AsciiString displayNumber;
+#if defined(GENONLINE)
+				// GenOnline @bugfix arcticdolphin 08/12/2026 A layout with fewer start position buttons than the map has starts skips the extra starts.
+				if (buttonMapStartPositions[gs->getStartPos()] == nullptr)
+					continue;
+#endif
 				displayNumber.format("NUMBER:%d",i + 1);
 				GadgetButtonSetText(buttonMapStartPositions[gs->getStartPos()], TheGameText->fetch(displayNumber));
 				//added start position tooltip
