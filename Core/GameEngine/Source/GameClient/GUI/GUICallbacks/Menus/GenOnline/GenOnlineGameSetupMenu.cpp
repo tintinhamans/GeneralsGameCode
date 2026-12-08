@@ -3472,9 +3472,14 @@ static void UpdateStartControls()
 	const bool accepted = !isHost && localSlot != nullptr && localSlot->isAccepted();
 	const UnicodeString readyLabel = isHost ? TheGameText->fetch("GUI:Start")
 		: accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"UNACCEPT") : TheGameText->fetch("GUI:Accept");
-	buttonStart->winSetText(failed ? UnicodeString(L"RETRY CONNECTIONS")
+	const UnicodeString startLabel = failed ? UnicodeString(L"RETRY CONNECTIONS")
 		: !peersConnected ? UnicodeString(L"CONNECTING...")
-		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"UPDATING PLAYERS...") : readyLabel);
+		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"UPDATING PLAYERS...") : readyLabel;
+	// Each text change builds new glyph surfaces that a button never releases, so the label is only set when it differs.
+	if (buttonStart->winGetText().compare(startLabel) != 0)
+	{
+		buttonStart->winSetText(startLabel);
+	}
 	const bool pressed = accepted && connected && !failed && phase == EStartPhase::Idle;
 	if (pressed)
 	{
