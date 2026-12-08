@@ -5,6 +5,7 @@
 #include "GameNetwork/GenOnline/WifiLowLatency.h"
 #include "GameNetwork/GenOnline/HTTP/HTTPManager.h"
 #include "GameNetwork/GenOnline/GenOnlineMatchUploads.h"
+#include "GameNetwork/GenOnline/GenOnlineModeration.h"
 #include "../json.hpp"
 #include "GameClient/MessageBox.h"
 #include "Common/FileSystem.h"
@@ -1955,6 +1956,8 @@ void GenOnlineServicesManager::Tick()
 	{
 		m_pSocialInterface->TickAutoAway();
 	}
+
+	TickModerationWarnings();
 
 	if (m_matchLoadedPendingID != 0 && TheGameLogic != nullptr && TheGameLogic->isInInternetGame() && !TheGameLogic->isLoadingMap())
 	{

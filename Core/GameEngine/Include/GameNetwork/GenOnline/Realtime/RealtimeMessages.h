@@ -1706,17 +1706,34 @@ struct ModerationNoticeEvent : WireObject
 {
 	static constexpr const char* EVENT = "ModerationNotice";
 
-	// "kick", "ban", "mute" or "unmute". An unmute lifts a mute early, a natural expiry sends nothing.
+	// "kick", "ban", "mute", "unmute" or "warn". An unmute lifts a mute early, a natural expiry sends nothing.
+	// A warning restricts nothing and arrives again at every sign-in until AcknowledgeWarning names its sanction_id.
 	std::string action;
 	// Absent when staff gave no reason.
 	std::optional<std::string> reason;
 	std::optional<std::string> expires_at;
+	// Present only for a warning.
+	std::optional<int64_t> sanction_id;
 
 	template <class V> void Fields(V& v)
 	{
 		v("action", action);
 		v("reason", reason);
 		v("expires_at", expires_at);
+		v("sanction_id", sanction_id);
+	}
+};
+
+struct AcknowledgeWarningRequest : WireObject
+{
+	static constexpr const char* METHOD = "AcknowledgeWarning";
+	static constexpr bool EXPECTS_RESULT = true;
+
+	int64_t sanction_id = 0;
+
+	template <class V> void Fields(V& v)
+	{
+		v("sanction_id", sanction_id);
 	}
 };
 

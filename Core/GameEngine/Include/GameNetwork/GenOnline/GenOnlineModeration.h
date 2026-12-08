@@ -26,6 +26,11 @@ void ShowChatRateLimitNotice(const std::string& reason, const std::string& scope
 void HandleModerationBan(const OnlineBanDetails& ban);
 // Ends the online session for a kick and shows the kick dialog, once per session.
 void HandleModerationKick(const std::string& reason);
+// Queues the warning dialog, which closing acknowledges.
+void HandleModerationWarning(int64_t sanctionID, const std::string& reason);
+// Shows the next queued warning once no match runs.
+void TickModerationWarnings();
+void ClearModerationWarnings();
 
 // Reads the chat mute of the local player from GET /api/v1/me, after a sign-in and a session renewal.
 void RefreshOwnChatMute();

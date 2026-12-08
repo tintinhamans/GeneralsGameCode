@@ -12,12 +12,14 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GenOnlineMenus.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/MessageBox.h"
 #include "GameClient/LanguageFilter.h"
 #include "GameNetwork/GenOnline/GenOnlineChatFilter.h"
 #include "GameNetwork/GenOnline/GenOnlineChatFilterList.h"
 #include "GameNetwork/GenOnline/GenOnlineClientFile.h"
 #include "GameNetwork/GenOnline/HTTP/HTTPManager.h"
 #include "GameLogic/GameLogic.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeModerationWarning.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeNoticeText.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeObserverChat.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
@@ -211,6 +213,54 @@ void HandleModerationKick(const std::string& reason)
 		from_utf8(GenOnlineRealtime::KickDialogText()),
 		reason,
 		EModerationDialogContext::ACTIVE_SESSION);
+}
+
+namespace
+{
+	GenOnlineRealtime::ModerationWarningQueue s_warnings;
+
+	void AcknowledgeClosedWarning()
+	{
+		const int64_t sanctionID = s_warnings.Close();
+		if (sanctionID <= 0)
+		{
+			return;
+		}
+		GenOnlineRealtime::AcknowledgeWarningRequest request;
+		request.sanction_id = sanctionID;
+		// A failed acknowledgement only means the warning shows again at the next sign-in.
+		InvokeRealtimeHub(request, [sanctionID](const GenOnlineRealtime::InvokeOutcome& outcome)
+			{
+				if (!outcome.Succeeded())
+				{
+					NetworkLog(ELogVerbosity::LOG_RELEASE, "[MODERATION]: AcknowledgeWarning for sanction %lld failed", static_cast<long long>(sanctionID));
+				}
+			});
+	}
+}
+
+void HandleModerationWarning(int64_t sanctionID, const std::string& reason)
+{
+	s_warnings.Add(sanctionID, reason);
+}
+
+void TickModerationWarnings()
+{
+	const bool bInMatch = TheGameLogic != nullptr && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame();
+	const GenOnlineRealtime::ModerationWarning* warning = s_warnings.Next(!bInMatch);
+	if (warning == nullptr)
+	{
+		return;
+	}
+	std::wstring message = from_utf8(GenOnlineRealtime::WarningDialogText());
+	AppendReason(message, warning->reason);
+	// The plain message box survives the GameSpy message boxes, which replace each other without calling back.
+	MessageBoxOk(UnicodeString(L"Warning"), UnicodeString(message.c_str()), AcknowledgeClosedWarning);
+}
+
+void ClearModerationWarnings()
+{
+	s_warnings.Clear();
 }
 
 namespace
