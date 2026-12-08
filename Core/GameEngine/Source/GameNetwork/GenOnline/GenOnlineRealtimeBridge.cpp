@@ -951,6 +951,10 @@ void RegisterHandlers(HubSession& session)
 				HandleModerationWarning(notice.sanction_id.value_or(0), notice.reason.value_or(std::string()));
 			}
 		});
+	session.On<ReportOutcomeEvent>([](const ReportOutcomeEvent& event)
+		{
+			HandleReportOutcome(event);
+		});
 	session.On<LobbyMemberMuteEvent>([](const LobbyMemberMuteEvent& event)
 		{
 			SetMemberChatMute(event.user_id, event.muted_until);

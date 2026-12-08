@@ -34,6 +34,7 @@
 #include "GameClient/GenOnlineDockChat.h"
 #include "GameClient/GenOnlineInGamePanel.h"
 #include "GameClient/GenOnlineMenus.h"
+#include "GameClient/GenOnlineMyReportsDialog.h"
 #include "GameClient/GenOnlineSanctionDialog.h"
 #include "GameClient/GenOnlineUserSection.h"
 #include "GameClient/InGameUI.h"
@@ -565,6 +566,7 @@ static NameKeyType buttonDeleteID = NAMEKEY_INVALID;
 static NameKeyType buttonPlayID = NAMEKEY_INVALID;
 static NameKeyType buttonIgnoreID = NAMEKEY_INVALID;
 static NameKeyType buttonStatsID = NAMEKEY_INVALID;
+static NameKeyType buttonReportsID = NAMEKEY_INVALID;
 // Window Pointers ------------------------------------------------------------------------
 //static GameWindow *rCparent = nullptr;
 
@@ -596,6 +598,8 @@ void GenOnlineBuddyOverlayRCMenuInit( WindowLayout *layout, void *userData )
 	buttonIgnoreID =  TheNameKeyGenerator->nameToKey( controlName );
 	controlName.format("%s:ButtonStats",rcWindowFile(layout).str());
 	buttonStatsID =  TheNameKeyGenerator->nameToKey( controlName );
+	controlName.format("%s:ButtonReports",rcWindowFile(layout).str());
+	buttonReportsID = TheNameKeyGenerator->nameToKey( controlName );
 }
 static void closeRightClickMenu(GameWindow *win)
 {
@@ -1043,6 +1047,10 @@ WindowMsgHandledType GenOnlineBuddyOverlayRCMenuSystem( GameWindow *window, Unsi
 					GenOnlineSetLookAtPlayer(profileID, UnicodeString(from_utf8(nick.str()).c_str()));
 					GameSpyOpenOverlay(GSOVERLAY_PLAYERINFO);
 				}
+				else if( controlID == buttonReportsID )
+				{
+					GenOnlineOpenMyReportsDialog();
+				}
 				else if (const std::optional<GenOnlineRealtime::SanctionType> staffAction = GenOnlineStaffMenuButtonType(control))
 				{
 					GenOnlineOpenPlaceSanctionDialog(*staffAction, profileID, UnicodeString(from_utf8(nick.str()).c_str()));
@@ -1080,6 +1088,7 @@ void GenOnlineSetPlayerMenuText( WindowLayout *layout, AsciiString nick, GPProfi
 	}
 
 	GenOnlinePlayerMenuSetText(layout, "ButtonStats", TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOProfile", L"Profile"));
+	GenOnlinePlayerMenuSetText(layout, "ButtonReports", TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineMyReports", L"My reports"));
 	if (rcWindowFile(layout).compareNoCase("RCNonBuddiesMenu.wnd") == 0)
 	{
 		GenOnlinePlayerMenuSetText(layout, "ButtonAdd", TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOAddFriend", L"Add friend"));

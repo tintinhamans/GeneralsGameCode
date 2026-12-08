@@ -225,6 +225,11 @@ FIXES = {
     "Window/Menus/LanMapSelectMenu.wnd": _map_source_tabs("LanMapSelectMenu"),
     "Window/Menus/RCBuddiesMenu.wnd": _staff_rows("RCBuddiesMenu", 324, 412, 228, (320, 148, 416)),
     "Window/Menus/RCNonBuddiesMenu.wnd": _staff_rows("RCNonBuddiesMenu", 332, 420, 236, (328, 156, 424)),
+    # the My reports row under Stats in the menu of the local player
+    "Window/Menus/RCLocalPlayerMenu.wnd": {
+        "RCLocalPlayerMenu.wnd:ParentRightClick": (320, 148, 416, 208),
+        "RCLocalPlayerMenu.wnd:ButtonReports": (324, 180, 412, 200),
+    },
     # the game speed slider rect reached 10 units below its row, centred on the row, its label and value box follow it
     "Window/Menus/SkirmishGameOptionsMenu.wnd": {
         "SkirmishGameOptionsMenu.wnd:SliderGameSpeed": (175, 335, 265, 362),

@@ -37,6 +37,7 @@ list(APPEND GAMEENGINE_SRC
     Include/GameClient/GenOnlineMotd.h
     Include/GameClient/GenOnlineMotdImages.h
     Include/GameClient/GenOnlineRankProgress.h
+    Include/GameClient/GenOnlineMyReportsDialog.h
     Include/GameClient/GenOnlineSanctionDialog.h
     Include/GameClient/GenOnlineScoreScreenActions.h
     Include/GameClient/GenOnlineUserSection.h
@@ -96,6 +97,7 @@ list(APPEND GAMEENGINE_SRC
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineUserSection.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineMapSelectMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineMiniProfile.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineMyReportsDialog.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineSanctionDialog.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineScoreScreenActions.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineOptionsMenu.cpp

@@ -46,6 +46,7 @@
 #include "GameClient/ShellHooks.h"
 #include "GameNetwork/GenOnline/GenOnlineMatchUploads.h"
 #include "GameClient/GenOnlineInGamePanel.h"
+#include "GameClient/GenOnlineMyReportsDialog.h"
 #include <steam/isteamnetworkingsockets.h>
 
 static bool g_bTearDownGenOnlineRequested = false;
@@ -187,6 +188,7 @@ void TearDownGenOnline()
 	}
 
 	GameSpyCloseAllOverlays();
+	GenOnlineCloseMyReportsDialog();
 	if (HasPendingMatchUploads())
 	{
 		StartUploadDrain();

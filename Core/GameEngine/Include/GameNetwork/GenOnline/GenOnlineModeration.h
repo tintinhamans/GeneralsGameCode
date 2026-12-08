@@ -31,6 +31,10 @@ void HandleModerationWarning(int64_t sanctionID, const std::string& reason);
 // Shows the next queued warning once no match runs.
 void TickModerationWarnings();
 void ClearModerationWarnings();
+// Queues the notice that staff decided a report of the local player, shown like a warning but acknowledged by nothing.
+void HandleReportOutcome(const GenOnlineRealtime::ReportOutcomeEvent& outcome);
+void TickReportOutcomes();
+void ClearReportOutcomes();
 
 // Reads the chat mute of the local player from GET /api/v1/me, after a sign-in and a session renewal.
 void RefreshOwnChatMute();

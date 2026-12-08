@@ -9,6 +9,7 @@
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameNetwork/GameSpy/MainMenuUtils.h"
 #include "GameNetwork/GenOnline/GenOnlineMainMenuUtils.h"
+#include "GameClient/GameText.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GenOnlineMenus.h"
 #include "GameClient/InGameUI.h"
@@ -22,6 +23,7 @@
 #include "GameNetwork/GenOnline/Realtime/RealtimeModerationWarning.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeNoticeText.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeObserverChat.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeReportOutcome.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 #include "GameNetwork/LANAPICallbacks.h"
@@ -261,6 +263,48 @@ void TickModerationWarnings()
 void ClearModerationWarnings()
 {
 	s_warnings.Clear();
+}
+
+namespace
+{
+	GenOnlineRealtime::ReportOutcomeQueue s_reportOutcomes;
+
+	void CloseReportOutcome()
+	{
+		s_reportOutcomes.Close();
+	}
+}
+
+void HandleReportOutcome(const GenOnlineRealtime::ReportOutcomeEvent& outcome)
+{
+	const GenOnlineRealtime::ReportOutcomeKind kind = GenOnlineRealtime::ReportOutcomeKindOf(outcome.outcome);
+	if (kind != GenOnlineRealtime::ReportOutcomeKind::ActionTaken && kind != GenOnlineRealtime::ReportOutcomeKind::NoAction)
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[MODERATION]: ReportOutcome for report %lld has the unknown outcome %s", static_cast<long long>(outcome.report_id), outcome.outcome.c_str());
+		return;
+	}
+	const std::wstring date = from_utf8(GenOnlineRealtime::ReportDateText(outcome.reported_at, GenOnlineLocalTimeText));
+	const std::wstring category = from_utf8(GenOnlineRealtime::ReportCategoryLabel(outcome.category));
+	const UnicodeString text = kind == GenOnlineRealtime::ReportOutcomeKind::ActionTaken
+		? TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:GenOnlineReportOutcomeActionTaken", L"A report you made on %ls about %ls: action was taken.", date.c_str(), category.c_str())
+		: TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:GenOnlineReportOutcomeNoAction", L"A report you made on %ls about %ls: no action was taken.", date.c_str(), category.c_str());
+	s_reportOutcomes.Add(outcome.report_id, to_utf8(text.str()));
+}
+
+void TickReportOutcomes()
+{
+	const bool bInMatch = TheGameLogic != nullptr && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame();
+	const GenOnlineRealtime::ModerationWarning* notice = s_reportOutcomes.Next(!bInMatch);
+	if (notice == nullptr)
+	{
+		return;
+	}
+	MessageBoxOk(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineReportOutcomeTitle", L"Report update"), UnicodeString(from_utf8(notice->reason).c_str()), CloseReportOutcome);
+}
+
+void ClearReportOutcomes()
+{
+	s_reportOutcomes.Clear();
 }
 
 namespace

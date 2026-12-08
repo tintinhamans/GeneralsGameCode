@@ -777,6 +777,7 @@ void GenOnlineAuthInterface::ClearSession()
 	m_userID = -1;
 	ClearChatMutes();
 	ClearModerationWarnings();
+	ClearReportOutcomes();
 	StopRefreshing();
 }
 

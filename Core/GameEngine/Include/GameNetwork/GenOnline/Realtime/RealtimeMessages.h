@@ -1746,6 +1746,29 @@ struct AcknowledgeWarningRequest : WireObject
 	}
 };
 
+// Staff decided a report of the local player. It never names the reported player or the sanction, and it is sent once,
+// live, so a player who is offline at the decision only sees it in GET /api/v1/me/reports.
+struct ReportOutcomeEvent : WireObject
+{
+	static constexpr const char* EVENT = "ReportOutcome";
+
+	int64_t report_id = 0;
+	std::string category;
+	std::string reported_at;
+	// "action_taken" or "no_action".
+	std::string outcome;
+	std::string decided_at;
+
+	template <class V> void Fields(V& v)
+	{
+		v("report_id", report_id);
+		v("category", category);
+		v("reported_at", reported_at);
+		v("outcome", outcome);
+		v("decided_at", decided_at);
+	}
+};
+
 // A planned handover to another service copy. A server.switching close follows.
 struct ServerSwitchingEvent : WireObject
 {
