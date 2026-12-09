@@ -472,7 +472,12 @@ void PhysicsBehavior::applyFrictionalForces()
 
 	if (getFlag(APPLY_FRICTION2D_WHEN_AIRBORNE) || !getObject()->isSignificantlyAboveTerrain() || deckTaxiing )
 	{
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The ground rotation damping is a factor per base frame applied every logic frame.
+		applyYPRDamping(ConvertBaseFrameFactorToFrameFactor(1.0f - DEFAULT_LATERAL_FRICTION));
+#else
 		applyYPRDamping(1.0f - DEFAULT_LATERAL_FRICTION);
+#endif
 
 		if (m_vel.x || m_vel.y)
 		{

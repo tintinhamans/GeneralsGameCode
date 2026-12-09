@@ -369,8 +369,17 @@ void RailroadBehavior::onCollide( Object *other, const Coord3D *loc, const Coord
 		if ( m_pullInfo.speed >= modData->m_killSpeedMin ) // they can grab on safely
 		{
 			other->kill();
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The train speed and the knock rates are kept per base frame, so they are halved where they become rates per logic frame.
+			theirPhys->setPitchRate(GameLogicRandomValueReal(-0.03f, 0.03f) / (Real)LOGICFRAMES_PER_BASEFRAME);
+#else
 			theirPhys->setPitchRate(GameLogicRandomValueReal(-0.03f, 0.03f));
+#endif
+#if defined(GENONLINE)
+			theirPhys->setRollRate(GameLogicRandomValueReal(-0.03f, 0.03f) / (Real)LOGICFRAMES_PER_BASEFRAME);
+#else
 			theirPhys->setRollRate(GameLogicRandomValueReal(-0.03f, 0.03f));
+#endif
 		}
 		else
 		{
@@ -390,11 +399,19 @@ void RailroadBehavior::onCollide( Object *other, const Coord3D *loc, const Coord
 	other->setPosition(&heft);
 
 	delta.z = GameLogicRandomValueReal(0.05f, m_pullInfo.speed/10);	// for some fake heft
+#if defined(GENONLINE)
+	delta.scale(dot / (Real)LOGICFRAMES_PER_BASEFRAME);
+#else
 	delta.scale(dot);
+#endif
 
 
 	// This is a special check so that it won't hurl infantry clear across the map!
+#if defined(GENONLINE)
+	if( ! ( victimIsInfantry && theirPhys->getVelocityMagnitude() > 5.0f / (Real)LOGICFRAMES_PER_BASEFRAME ) )
+#else
 	if( ! ( victimIsInfantry && theirPhys->getVelocityMagnitude() > 5.0f ) )
+#endif
 		theirPhys->addVelocityTo( &delta );
 
 
@@ -412,7 +429,11 @@ void RailroadBehavior::onCollide( Object *other, const Coord3D *loc, const Coord
 	Real deviationCOG = cross.x * delta.x + cross.y * delta.y + cross.z * delta.z;
 
 	if (dot > 0)
+#if defined(GENONLINE)
+		theirPhys->setYawRate( deviationCOG * -0.06f * m_pullInfo.speed / (Real)LOGICFRAMES_PER_BASEFRAME);
+#else
 		theirPhys->setYawRate( deviationCOG * -0.06f * m_pullInfo.speed);
+#endif
 
 
 

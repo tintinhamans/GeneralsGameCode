@@ -649,7 +649,12 @@ void WaveGuideUpdate::doDamage()
 					toppleVector.x = obj->getPosition()->x - m_transformedShapePoints[ i ].x;
 					toppleVector.y = obj->getPosition()->y - m_transformedShapePoints[ i ].y;
 					toppleVector.z = 0;
+#if defined(GENONLINE)
+					// GenOnline @bugfix arcticdolphin 09/12/2026 The wave topple force is authored per base frame.
+					obj->topple( &toppleVector, modData->m_toppleForce / (Real)LOGICFRAMES_PER_BASEFRAME, TOPPLE_OPTIONS_NO_BOUNCE |
+#else
 					obj->topple( &toppleVector, modData->m_toppleForce, TOPPLE_OPTIONS_NO_BOUNCE |
+#endif
 																															TOPPLE_OPTIONS_NO_FX );
 
 					// do a lot of water damage

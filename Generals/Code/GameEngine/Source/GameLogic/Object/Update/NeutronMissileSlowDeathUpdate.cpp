@@ -406,7 +406,12 @@ void NeutronMissileSlowDeathBehavior::doBlast( const BlastInfo *blastInfo )
 #endif
 
 			// try to topple other object
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The blast topple speed is authored per base frame.
+			other->topple( &forceVector, blastInfo->toppleSpeed / (Real)LOGICFRAMES_PER_BASEFRAME, TOPPLE_OPTIONS_NO_BOUNCE |
+#else
 			other->topple( &forceVector, blastInfo->toppleSpeed, TOPPLE_OPTIONS_NO_BOUNCE |
+#endif
 																													 TOPPLE_OPTIONS_NO_FX );
 
 			//

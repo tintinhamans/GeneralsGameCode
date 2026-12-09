@@ -501,7 +501,12 @@ void AIUpdateInterface::requestPath( Coord3D *destination, Bool isFinalGoal )
 		return;
 	}
 	m_waitingForPath = TRUE;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The repath throttle is authored in base frames.
+	if (m_pathTimestamp > TheGameLogic->getFrame()-ConvertBaseFramesToFrames(3)) {
+#else
 	if (m_pathTimestamp > TheGameLogic->getFrame()-3) {
+#endif
 		/* Requesting path very quickly.  Can cause a spin. */
 		//DEBUG_LOG(("%d Pathfind - repathing in less than 3 frames.  Waiting 1 second",
 			//TheGameLogic->getFrame()));
@@ -534,7 +539,11 @@ void AIUpdateInterface::requestAttackPath( ObjectID victimID, const Coord3D* vic
 	m_isApproachPath = FALSE;
 	m_isSafePath = FALSE;
 	m_waitingForPath = TRUE;
+#if defined(GENONLINE)
+	if (m_pathTimestamp > TheGameLogic->getFrame()-ConvertBaseFramesToFrames(3)) {
+#else
 	if (m_pathTimestamp > TheGameLogic->getFrame()-3) {
+#endif
 		/* Requesting path very quickly.  Can cause a spin. */
 		//DEBUG_LOG(("%d Pathfind - repathing in less than 3 frames.  Waiting 2 second",TheGameLogic->getFrame()));
 		setQueueForPathTime(2*LOGICFRAMES_PER_SECOND);
@@ -558,7 +567,11 @@ void AIUpdateInterface::requestApproachPath( Coord3D *destination )
 	m_isApproachPath = TRUE;
 	m_isSafePath = FALSE;
 	m_waitingForPath = TRUE;
+#if defined(GENONLINE)
+	if (m_pathTimestamp > TheGameLogic->getFrame()-ConvertBaseFramesToFrames(3)) {
+#else
 	if (m_pathTimestamp > TheGameLogic->getFrame()-3) {
+#endif
 		/* Requesting path very quickly.  Can cause a spin. */
 		//DEBUG_LOG(("%d Pathfind - repathing in less than 3 frames.  Waiting 2 second",TheGameLogic->getFrame()));
 		setQueueForPathTime(2*LOGICFRAMES_PER_SECOND);
@@ -582,7 +595,11 @@ void AIUpdateInterface::requestSafePath( ObjectID repulsor )
 	m_isApproachPath = FALSE;
 	m_isSafePath = TRUE;
 	m_waitingForPath = TRUE;
+#if defined(GENONLINE)
+	if (m_pathTimestamp > TheGameLogic->getFrame()-ConvertBaseFramesToFrames(3)) {
+#else
 	if (m_pathTimestamp > TheGameLogic->getFrame()-3) {
+#endif
 		/* Requesting path very quickly.  Can cause a spin. */
 		//DEBUG_LOG(("%d Pathfind - repathing in less than 3 frames.  Waiting 2 second",TheGameLogic->getFrame()));
 		setQueueForPathTime(2*LOGICFRAMES_PER_SECOND);
@@ -1797,7 +1814,12 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 {
 	//CRCDEBUG_LOG(("AIUpdateInterface::computeAttackPath() for object %d", getObject()->getID()));
 	// See if it has been too soon.
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The repath throttle is authored in base frames.
+	if (m_pathTimestamp >= TheGameLogic->getFrame()-ConvertBaseFramesToFrames(2))
+#else
 	if (m_pathTimestamp >= TheGameLogic->getFrame()-2)
+#endif
 	{
 		// jba intense debug
 		//CRCDEBUG_LOG(("Info - RePathing very quickly %d, %d.", m_pathTimestamp, TheGameLogic->getFrame()));
