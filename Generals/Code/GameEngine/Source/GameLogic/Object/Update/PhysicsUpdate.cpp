@@ -56,7 +56,12 @@ const Real DEFAULT_AERO_FRICTION = 0.0f;
 // Air friction used to be completely separate and unclamped, so this constant must be split.
 // The fact it defaults to 0 shows it.
 const Real MIN_AERO_FRICTION = 0.00f;
+#if defined(GENONLINE)
+// GenOnline @bugfix arcticdolphin 09/12/2026 The friction floor is a fraction per base frame.
+const Real MIN_NON_AERO_FRICTION = 0.01f / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 const Real MIN_NON_AERO_FRICTION = 0.01f;
+#endif
 const Real MAX_FRICTION = 0.99f;
 
 #include "Common/CRCDebug.h"
@@ -102,9 +107,24 @@ static Real heightToSpeed(Real height)
 PhysicsBehaviorModuleData::PhysicsBehaviorModuleData()
 {
 	m_mass = DEFAULT_MASS;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The default frictions are fractions per base frame.
+	m_forwardFriction = DEFAULT_FORWARD_FRICTION / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 	m_forwardFriction = DEFAULT_FORWARD_FRICTION;
+#endif
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The default frictions are fractions per base frame.
+	m_lateralFriction = DEFAULT_LATERAL_FRICTION / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 	m_lateralFriction = DEFAULT_LATERAL_FRICTION;
+#endif
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The default frictions are fractions per base frame.
+	m_ZFriction = DEFAULT_Z_FRICTION / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 	m_ZFriction = DEFAULT_Z_FRICTION;
+#endif
 	m_aerodynamicFriction = DEFAULT_AERO_FRICTION;
 	m_centerOfMassOffset = 0.0f;
 	m_allowBouncing = false;
@@ -452,7 +472,12 @@ Bool PhysicsBehavior::handleBounce(Real oldZ, Real newZ, Real groundZ, Coord3D* 
 		bounceForce->z = getMass() * desiredAccelZ;
 
 		const Real DAMPING = 0.7f;
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The ground damping applies once per base frame.
+		applyYPRDamping(ConvertBaseFrameFactorToFrameFactor(DAMPING));
+#else
 		applyYPRDamping(DAMPING);
+#endif
 
 		if (vz < 0.0f)
 		{
@@ -755,7 +780,12 @@ UpdateSleepTime PhysicsBehavior::update()
 			if ((WWMath::Fabs(m_vel.x) <= TINY_DELTA || WWMath::Fabs(activeVelZ / m_vel.x) >= MIN_ANGLE_TAN) &&
 				(WWMath::Fabs(m_vel.y) <= TINY_DELTA || WWMath::Fabs(activeVelZ / m_vel.y) >= MIN_ANGLE_TAN))
 			{
+#if defined(GENONLINE)
+				// GenOnline @bugfix arcticdolphin 09/12/2026 The fall damage factor is authored for speed per base frame.
+				Real damageAmt = netSpeed * (Real)LOGICFRAMES_PER_BASEFRAME * getMass() * d->m_fallHeightDamageFactor;
+#else
 				Real damageAmt = netSpeed * getMass() * d->m_fallHeightDamageFactor;
+#endif
 
 				DamageInfo damageInfo;
 				damageInfo.in.m_damageType = DAMAGE_FALLING;
@@ -1349,7 +1379,12 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 		{
 			if (overlap > 5.0f)
 				overlap = 5.0f;
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The push apart is an acceleration authored per base frame squared.
+			factor = -overlap / (Real)(LOGICFRAMES_PER_BASEFRAME * LOGICFRAMES_PER_BASEFRAME);
+#else
 			factor = -overlap;
+#endif
 		}
 
 		force.x = factor * delta.x / dist;
