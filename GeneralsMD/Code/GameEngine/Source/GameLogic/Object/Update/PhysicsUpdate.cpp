@@ -69,6 +69,14 @@ const Real MIN_NON_AERO_FRICTION = 0.01f / (Real)LOGICFRAMES_PER_BASEFRAME;
 const Real MIN_NON_AERO_FRICTION = 0.01f;
 #endif
 const Real MAX_FRICTION = 0.99f;
+#if defined(GENONLINE)
+// GenOnline @bugfix arcticdolphin 09/12/2026 The friction sources add up linearly per logic frame, so the retail clamp applies to the base frame sum and the decay compounds to it.
+static Real convertFrictionToLogicFrame(Real frictionPerFrame, Real minFrictionPerFrame)
+{
+	const Real f = clamp(minFrictionPerFrame * (Real)LOGICFRAMES_PER_BASEFRAME, frictionPerFrame * (Real)LOGICFRAMES_PER_BASEFRAME, MAX_FRICTION);
+	return 1.0f - ConvertBaseFrameFactorToFrameFactor(1.0f - f);
+}
+#endif
 
 #if defined(GENONLINE)
 // Velocity per base frame below which a stun ends.
@@ -297,37 +305,53 @@ Bool PhysicsBehavior::isIgnoringCollisionsWith(ObjectID id) const
 //-------------------------------------------------------------------------------------------------
 Real PhysicsBehavior::getAerodynamicFriction() const
 {
+#if defined(GENONLINE)
+	return convertFrictionToLogicFrame(getPhysicsBehaviorModuleData()->m_aerodynamicFriction + m_extraFriction, MIN_AERO_FRICTION);
+#else
 	Real f = getPhysicsBehaviorModuleData()->m_aerodynamicFriction + m_extraFriction;
 	if (f < MIN_AERO_FRICTION) f = MIN_AERO_FRICTION;
 	if (f > MAX_FRICTION) f = MAX_FRICTION;
 	return f;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
 Real PhysicsBehavior::getForwardFriction() const
 {
+#if defined(GENONLINE)
+	return convertFrictionToLogicFrame(getPhysicsBehaviorModuleData()->m_forwardFriction + m_extraFriction, MIN_NON_AERO_FRICTION);
+#else
 	Real f = getPhysicsBehaviorModuleData()->m_forwardFriction + m_extraFriction;
 	if (f < MIN_NON_AERO_FRICTION) f = MIN_NON_AERO_FRICTION;
 	if (f > MAX_FRICTION) f = MAX_FRICTION;
 	return f;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
 Real PhysicsBehavior::getLateralFriction() const
 {
+#if defined(GENONLINE)
+	return convertFrictionToLogicFrame(getPhysicsBehaviorModuleData()->m_lateralFriction + m_extraFriction, MIN_NON_AERO_FRICTION);
+#else
 	Real f = getPhysicsBehaviorModuleData()->m_lateralFriction + m_extraFriction;
 	if (f < MIN_NON_AERO_FRICTION) f = MIN_NON_AERO_FRICTION;
 	if (f > MAX_FRICTION) f = MAX_FRICTION;
 	return f;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
 Real PhysicsBehavior::getZFriction() const
 {
+#if defined(GENONLINE)
+	return convertFrictionToLogicFrame(getPhysicsBehaviorModuleData()->m_ZFriction + m_extraFriction, MIN_NON_AERO_FRICTION);
+#else
 	Real f = getPhysicsBehaviorModuleData()->m_ZFriction + m_extraFriction;
 	if (f < MIN_NON_AERO_FRICTION) f = MIN_NON_AERO_FRICTION;
 	if (f > MAX_FRICTION) f = MAX_FRICTION;
 	return f;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -602,7 +626,12 @@ Bool PhysicsBehavior::handleBounce(Real oldZ, Real newZ, Real groundZ, Coord3D* 
 //-------------------------------------------------------------------------------------------------
 inline Bool isVerySmall3D(const Coord3D& v)
 {
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The threshold is a speed per base frame.
+	const Real THRESH = 0.01f / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 	const Real THRESH = 0.01f;
+#endif
 	return (WWMath::Fabs(v.x) < THRESH && WWMath::Fabs(v.y) < THRESH && WWMath::Fabs(v.z) < THRESH);
 }
 
@@ -701,7 +730,12 @@ UpdateSleepTime PhysicsBehavior::update()
 		m_vel.z += m_accel.z;
 
 		// when vel gets tiny, just clamp to zero
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The threshold is a speed per base frame.
+		const Real THRESH = 0.001f / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		const Real THRESH = 0.001f;
+#endif
 #if defined(GENONLINE)
 		// Info: At 60Hz, motive acceleration can be smaller than THRESH and must accumulate across frames.
 		if (LOGICFRAMES_PER_BASEFRAME == 1 || !isMotive())

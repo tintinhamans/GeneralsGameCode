@@ -2128,10 +2128,19 @@ void Locomotor::moveTowardsPositionThrust(Object* obj, PhysicsBehavior *physics,
 		{
 			maxForwardSpeed = 0.01f; // In some cases, this is 0, hack for now.  jba.
 		}
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The damping and the thrust compound over one base frame to the retail values and keep the same top speed.
+		const Real damping = 1.0f - ConvertBaseFrameFactorToFrameFactor(1.0f - clamp(0.0f, maxAccel / maxForwardSpeed * (Real)LOGICFRAMES_PER_BASEFRAME, 1.0f));
+		const Real thrustAccel = damping * maxForwardSpeed;
+		Vector3 curVel(physics->getVelocity()->x, physics->getVelocity()->y, physics->getVelocity()->z);
+
+		Vector3 accelVec = thrustDir * thrustAccel - curVel * damping;
+#else
 		Real damping = clamp(0.0f, maxAccel / maxForwardSpeed, 1.0f);
 		Vector3 curVel(physics->getVelocity()->x, physics->getVelocity()->y, physics->getVelocity()->z);
 
 		Vector3 accelVec = thrustDir * maxAccel - curVel * damping;
+#endif
 		//DEBUG_LOG(("accel %f (max %f) vel %f (max %f) damping %f",accelVec.Length(),maxAccel,curVel.Length(),maxForwardSpeed,damping));
 
 		Real mass = physics->getMass();
@@ -2185,7 +2194,12 @@ Real Locomotor::calcLiftToUseAtPt(Object* obj, PhysicsBehavior *physics, Real cu
 		maxAccel = (curVelZ < 0) ? maxNetLift : TheGlobalData->m_gravity;
 	// see how far we need to slow to dead stop, given max braking
 	Real desiredAccel;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The threshold is an acceleration per base frame squared.
+	const Real TINY_ACCEL = 0.001f / (Real)(LOGICFRAMES_PER_BASEFRAME * LOGICFRAMES_PER_BASEFRAME);
+#else
 	const Real TINY_ACCEL = 0.001f;
+#endif
 	if (WWMath::Fabs(maxAccel) > TINY_ACCEL)
 	{
 		Real deltaZ = preferredHeight - curZ;

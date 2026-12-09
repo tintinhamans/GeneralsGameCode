@@ -410,7 +410,8 @@ void RailroadBehavior::onCollide( Object *other, const Coord3D *loc, const Coord
 
 	delta.z = GameLogicRandomValueReal(0.05f, m_pullInfo.speed/10);	// for some fake heft
 #if defined(GENONLINE)
-	delta.scale(dot / (Real)LOGICFRAMES_PER_BASEFRAME);
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The push repeats on every logic frame of contact, so it scales like an acceleration.
+	delta.scale(dot / (Real)(LOGICFRAMES_PER_BASEFRAME * LOGICFRAMES_PER_BASEFRAME));
 #else
 	delta.scale(dot);
 #endif
