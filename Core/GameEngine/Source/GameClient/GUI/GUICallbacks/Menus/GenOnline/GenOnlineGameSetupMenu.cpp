@@ -2188,6 +2188,55 @@ static void RowButtonDraw(GameWindow *window, WinInstanceData *instData)
 	TheDisplay->drawImage(image, left, top, left + size, top + size, enabled ? 0xFFFFFFFF : GameMakeColor(255, 255, 255, 90));
 }
 
+// The local slot and host flag the player combo boxes were last built for.
+static Int playerCombosLocalSlot = -1;
+static Bool playerCombosForHost = FALSE;
+
+// A selection reaches the slot handler, which kicks a player from a slot set to anything else.
+static void populatePlayerCombo(Int i, GenOnlineGame *game, Bool select)
+{
+	GadgetComboBoxReset(comboBoxPlayer[i]);
+	if (game->getLocalSlotNum() != i)
+	{
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:Open"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:Closed"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:EasyAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:MediumAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:HardAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		if (select)
+			GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
+	}
+	else
+	{
+		// Local player, so add the local player name
+		GenOnlineGameSlot* slot = game->getGameSpySlot(i);
+		if (slot)
+		{
+			GadgetComboBoxAddEntry(comboBoxPlayer[i], slot->getName(), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+			if (select)
+				GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
+		}
+	}
+}
+
+// Host migration and host transfer move the local player to another slot and change who may edit the slots.
+static void refreshPlayerCombos(GenOnlineGame *game, Bool isHost)
+{
+	const Int localSlot = game->getLocalSlotNum();
+	if (comboBoxPlayer[0] == nullptr || (localSlot == playerCombosLocalSlot && isHost == playerCombosForHost))
+		return;
+
+	playerCombosLocalSlot = localSlot;
+	playerCombosForHost = isHost;
+	for (Int i = 0; i < GenOnlineSetupSlots(); ++i)
+	{
+		populatePlayerCombo(i, game, FALSE);
+		// The name label lies over the combo box and takes its clicks.
+		staticTextPlayer[i]->winHide(isHost);
+		comboBoxPlayer[i]->winEnable(isHost && i != localSlot);
+	}
+}
+
 static void updateRowButtons(GenOnlineGame *game, Bool isHost)
 {
 	for (Int i = 0; i < GenOnlineSetupSlots(); ++i)
@@ -2399,6 +2448,7 @@ void GenOnlineDisplaySlotList(void)
 
     DEBUG_ASSERTCRASH(!game->getConstSlot(0)->isOpen(), ("Open host!"));
 
+    refreshPlayerCombos(game, pLobbyInterface->IsHost());
     UpdateSlotList(game, comboBoxPlayer, comboBoxColor,
         comboBoxPlayerTemplate, comboBoxTeam, buttonAccept, buttonStart, buttonMapStartPosition);
     savePendingChoices(game, pLobbyInterface);
@@ -2659,25 +2709,7 @@ void GenOnlineInitGameGadgets()
 		if (bIsHost)
 			staticTextPlayer[i]->winHide(TRUE);
 
-		if (theGameInfo->getLocalSlotNum() != i)
-		{
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:Open"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:Closed"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:EasyAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:MediumAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:HardAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
-		}
-		else
-		{
-			// Local player, so add the local player name
-			GenOnlineGameSlot* slot = theGameInfo->getGameSpySlot(i);
-			if (slot)
-			{
-				GadgetComboBoxAddEntry(comboBoxPlayer[i], slot->getName(), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-				GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
-			}
-		}
+		populatePlayerCombo(i, theGameInfo, TRUE);
 
 		tmpString.format("GameSpyGameOptionsMenu.wnd:ComboBoxColor%d", i);
 		comboBoxColorID[i] = TheNameKeyGenerator->nameToKey( tmpString );
@@ -2750,6 +2782,8 @@ void GenOnlineInitGameGadgets()
 		if(i !=0 && buttonAccept[i])
 			buttonAccept[i]->winHide(TRUE);
 	}
+	playerCombosLocalSlot = theGameInfo->getLocalSlotNum();
+	playerCombosForHost = pLobbyInterface->IsHost();
 
 	if( buttonAccept[0] )
 		buttonAccept[0]->winEnable(TRUE);
