@@ -2992,7 +2992,19 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 	setRadiusCursorNone();
   if ( TheGlobalData->m_doubleClickAttackMove )
   {
+#if defined(GENONLINE)
+    // GenOnline @bugfix arcticdolphin 09/12/2026 The hint length counts base frames, so it counts down once per base frame at any render rate.
+    static Real s_guardHintClock = 0.0f;
+    s_guardHintClock += TheFramePacer->getBaseOverUpdateFpsRatio();
+    if ( s_guardHintClock >= 1.0f )
+    {
+      s_guardHintClock = min( s_guardHintClock - 1.0f, 1.0f );
+      --m_duringDoubleClickAttackMoveGuardHintTimer;
+    }
+    if ( m_duringDoubleClickAttackMoveGuardHintTimer > 0 )
+#else
     if ( --m_duringDoubleClickAttackMoveGuardHintTimer > 0 )
+#endif
     {
       setMouseCursor(Mouse::FORCE_ATTACK_GROUND);
 		  setRadiusCursor(RADIUSCURSOR_GUARD_AREA,

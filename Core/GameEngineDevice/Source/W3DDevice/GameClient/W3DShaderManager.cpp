@@ -73,6 +73,19 @@
 #include "Common/GameLOD.h"
 #include "d3dx8tex.h"
 #include "WW3D2/dx8caps.h"
+#if defined(GENONLINE)
+#include "Common/FramePacer.h"
+
+// GenOnline @bugfix arcticdolphin 09/12/2026 Fade lengths count base frames, so the fade advances once per base frame at any render rate.
+static Int takeFadeStep(Real& clock)
+{
+	clock += TheFramePacer->getBaseOverUpdateFpsRatio();
+	if (clock < 1.0f)
+		return 0;
+	clock = min(clock - 1.0f, 1.0f);
+	return 1;
+}
+#endif
 
 
 // Turn this on to turn off pixel shaders. jba[4/3/2003]
@@ -372,7 +385,12 @@ Int ScreenBWFilter::set(FilterModes mode)
 		if (m_fadeDirection > 0)
 		{
 			//turning effect on
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 			Int fade = m_curFadeFrame;
 
 			if (fade<m_fadeFrames)
@@ -390,7 +408,12 @@ Int ScreenBWFilter::set(FilterModes mode)
 		if (m_fadeDirection < 0)
 		{
 			//turning effect off
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 			Int fade = m_curFadeFrame;
 			if (fade<m_fadeFrames)
 			{
@@ -572,7 +595,12 @@ Int ScreenBWFilterDOT3::set(FilterModes mode)
 		if (m_fadeDirection > 0)
 		{
 			//turning effect on
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 			Int fade = m_curFadeFrame;
 
 			if (fade<m_fadeFrames)
@@ -590,7 +618,12 @@ Int ScreenBWFilterDOT3::set(FilterModes mode)
 		if (m_fadeDirection < 0)
 		{
 			//turning effect off
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 			Int fade = m_curFadeFrame;
 			if (fade<m_fadeFrames)
 			{
@@ -681,7 +714,12 @@ Bool ScreenCrossFadeFilter::updateFadeLevel()
 	if (m_fadeDirection > 0)
 	{
 		//turning effect on
+#if defined(GENONLINE)
+		static Real s_fadeClock = 0.0f;
+		m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 		m_curFadeFrame++;
+#endif
 		Int fade = m_curFadeFrame;
 
 		if (fade<m_fadeFrames)
@@ -704,7 +742,12 @@ Bool ScreenCrossFadeFilter::updateFadeLevel()
 		if (fade<m_fadeFrames)
 		{
 			m_curFadeValue = 1.0f - (Real)fade/(Real)m_fadeFrames;
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 		}
 		else
 		{	m_curFadeValue = 0.0f;
