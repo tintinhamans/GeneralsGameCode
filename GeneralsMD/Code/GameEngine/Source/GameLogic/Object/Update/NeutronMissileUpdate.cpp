@@ -386,7 +386,12 @@ void NeutronMissileUpdate::doAttack()
 			//
 			// Orient toward destination
 			//
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The missile steers on base frames only, so each turn covers a whole base frame.
+			Real relAngle = calcTransform(getObject(), m_reachedIntermediatePos ? &m_targetPos : &m_intermedPos, getNeutronMissileUpdateModuleData()->m_maxTurnRate * (Real)LOGICFRAMES_PER_BASEFRAME, &mx);
+#else
 			Real relAngle = calcTransform(getObject(), m_reachedIntermediatePos ? &m_targetPos : &m_intermedPos, getNeutronMissileUpdateModuleData()->m_maxTurnRate, &mx);
+#endif
 
 			//
 			// Modulate speed according to turning. The more we have to turn, the slower we go

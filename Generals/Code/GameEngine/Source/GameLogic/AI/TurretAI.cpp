@@ -448,6 +448,10 @@ Bool TurretAI::friend_turnTowardsPitch(Real desiredPitch, Real rateModifier)
 	// rotate turret back to zero angle
 	Real actualPitch = getTurretPitch();
 	Real pitchRate = getPitchRate() * rateModifier;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The turret updates on base frames only, so the pitch step covers a whole base frame like the turn step.
+	pitchRate *= (Real)LOGICFRAMES_PER_BASEFRAME;
+#endif
 	Real pitchDiff = normalizeAngle(desiredPitch - actualPitch);
 
 	if (WWMath::Fabs(pitchDiff) < pitchRate)
@@ -720,7 +724,12 @@ UpdateSleepTime TurretAI::updateTurretAI()
 		if (m_didFire)
 		{
 			// if we fired, enable sweeping for a few frames.
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The sweep window is authored in base frames.
+			const Int ENABLE_SWEEP_FRAME_COUNT = ConvertBaseFramesToFrames(3);
+#else
 			const Int ENABLE_SWEEP_FRAME_COUNT = 3;
+#endif
 			m_enableSweepUntil = now + ENABLE_SWEEP_FRAME_COUNT;
 			m_continuousFireExpirationFrame = now + ENABLE_SWEEP_FRAME_COUNT;// so the recent firing will not interrupt the moving sound
 		}
