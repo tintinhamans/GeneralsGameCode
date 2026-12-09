@@ -785,7 +785,12 @@ UpdateSleepTime WaveGuideUpdate::update()
 		m_activeFrame = TheGameLogic->getFrame();
 
 	// if we're waiting for a delay check it and get out of here
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 Elapsed time counts whole base frames because the delay has fractional base frames.
+	if( (TheGameLogic->getFrame() - m_activeFrame) / LOGICFRAMES_PER_BASEFRAME < ConvertFramesToBaseFramesReal(modData->m_waveDelay) )
+#else
 	if( TheGameLogic->getFrame() - m_activeFrame < modData->m_waveDelay )
+#endif
 		return UPDATE_SLEEP_NONE;
 
 	// get our position
