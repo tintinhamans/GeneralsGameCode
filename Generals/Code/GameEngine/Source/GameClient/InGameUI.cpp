@@ -1974,7 +1974,12 @@ void InGameUI::update()
 		else
 		{
 			// trigger whether or not we should draw the block
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The caption cursor blink is authored in base frames.
+			if( m_militarySubtitle->blockBeginFrame + ConvertBaseFramesToFrames(9) < currLogicFrame )
+#else
 			if( m_militarySubtitle->blockBeginFrame + 9 < currLogicFrame )
+#endif
 			{
 				m_militarySubtitle->blockBeginFrame = currLogicFrame;
 				m_militarySubtitle->blockDrawn = !m_militarySubtitle->blockDrawn;
@@ -2025,9 +2030,18 @@ void InGameUI::update()
 					static AudioEventRTS click("MilitarySubtitlesTyping");
 					TheAudio->addAudioEvent(&click);
 					if(TheGlobalLanguageData)
+#if defined(GENONLINE)
+						// GenOnline @bugfix arcticdolphin 09/12/2026 The caption speed is authored in base frames.
+						m_militarySubtitle->incrementOnFrame = currLogicFrame + ConvertBaseFramesToFrames(TheGlobalLanguageData->m_militaryCaptionSpeed);
+#else
 						m_militarySubtitle->incrementOnFrame = currLogicFrame + TheGlobalLanguageData->m_militaryCaptionSpeed;
+#endif
 					else
+#if defined(GENONLINE)
+						m_militarySubtitle->incrementOnFrame = currLogicFrame + ConvertBaseFramesToFrames(m_militaryCaptionSpeed);
+#else
 						m_militarySubtitle->incrementOnFrame = currLogicFrame + m_militaryCaptionSpeed;
+#endif
 
 				}
 				// increment the index

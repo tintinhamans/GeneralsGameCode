@@ -927,7 +927,12 @@ Bool ScreenMotionBlurFilter::postRender(FilterModes mode, Coord2D &scrollDelta,B
 
 
 	m_skipRender = false;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The zoom steps are authored per base frame.
+	if (!pan && m_lastFrame != TheGameLogic->getFrameLegacy()) {
+#else
 	if (!pan && m_lastFrame != TheGameLogic->getFrame()) {
+#endif
 		if (m_decrement) {
 			m_maxCount-=COUNT_STEP;
 			if (m_maxCount<1) {
@@ -1008,7 +1013,11 @@ Bool ScreenMotionBlurFilter::postRender(FilterModes mode, Coord2D &scrollDelta,B
 
 		}
 	}
+#if defined(GENONLINE)
+	m_lastFrame = TheGameLogic->getFrameLegacy();
+#else
 	m_lastFrame = TheGameLogic->getFrame();
+#endif
 	if (pan){
 		m_skipRender = false;
 	}
