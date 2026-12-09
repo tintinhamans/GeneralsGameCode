@@ -470,7 +470,12 @@ Bool TransportContain::isSpecificRiderFreeToExit(Object* specificObject)
 #if !RETAIL_COMPATIBLE_CRC
 	// TheSuperHackers @bugfix Stubbjax/bobtista 01/08/2026 If our container is itself contained,
 	// then we are not free to exit.
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 Only an enclosing container blocks the exit, so a Battle Bunker on an Overlord still ejects its passengers when captured.
+	if (me->getEnclosingContainedBy() != nullptr)
+#else
 	if (me->isContained())
+#endif
 	{
 		return FALSE;
 	}
