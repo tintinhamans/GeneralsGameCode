@@ -76,6 +76,10 @@ enum
 #endif
 	MSEC_PER_SECOND = 1000
 };
+#if defined(GENONLINE)
+// GenOnline @fix arcticdolphin 09/12/2026 Base frame stepping and frame conversion need a whole number of logic frames per base frame.
+static_assert(LOGICFRAMES_PER_SECOND % BaseFps == 0, "The logic rate must be a whole multiple of the base frame rate");
+#endif
 const Real LOGICFRAMES_PER_MSEC_REAL = (((Real)LOGICFRAMES_PER_SECOND) / ((Real)MSEC_PER_SECOND));
 const Real MSEC_PER_LOGICFRAME_REAL = (((Real)MSEC_PER_SECOND) / ((Real)LOGICFRAMES_PER_SECOND));
 const Real LOGICFRAMES_PER_SECONDS_REAL = (Real)LOGICFRAMES_PER_SECOND;

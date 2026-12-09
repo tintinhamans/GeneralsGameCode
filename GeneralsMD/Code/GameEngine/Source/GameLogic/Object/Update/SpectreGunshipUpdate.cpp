@@ -89,7 +89,12 @@ SpectreGunshipUpdateModuleData::SpectreGunshipUpdateModuleData()
 /*************/  m_gunshipOrbitRadius           = 250.0f;
   m_strafingIncrement = 20.0f;
   m_orbitInsertionSlope = 0.7f;
+#if defined(GENONLINE)
+  // GenOnline @bugfix arcticdolphin 09/12/2026 The default is given in base frames.
+  m_howitzerFiringRate = ConvertBaseFramesToFrames(10);
+#else
   m_howitzerFiringRate = 10;
+#endif
   m_howitzerFollowLag = 0;
   m_randomOffsetForHowitzer = 20.0f;
 }

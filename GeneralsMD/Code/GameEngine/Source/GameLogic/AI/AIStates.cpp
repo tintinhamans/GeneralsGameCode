@@ -1337,7 +1337,12 @@ StateReturnType AIIdleState::onEnter()
 
 	// reset the idle countdown so that we don't do expensive checks too often,
 	// randomized so we avoid spikes
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The random delay keeps the retail base frame steps.
+	m_initialSleepOffset = (UnsignedShort)GameLogicRandomFramesInBaseFrames(0, IDLE_COUNTDOWN_DELAY);
+#else
 	m_initialSleepOffset = (UnsignedShort)GameLogicRandomValue(0, IDLE_COUNTDOWN_DELAY);
+#endif
 
 	// never sleep at the start, since we have to do checkGoalPos first time thru
 	return STATE_CONTINUE;
@@ -7235,7 +7240,12 @@ StateReturnType AIHuntState::onEnter()
 
 	// first time thru, use a random amount so that everyone doesn't scan on the same frame,
 	// to avoid "spikes".
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The random delay keeps the retail base frame steps.
+	UnsignedInt sleepTime = GameLogicRandomFramesInBaseFrames(0, ENEMY_SCAN_RATE);
+#else
 	UnsignedInt sleepTime = GameLogicRandomValue(0, ENEMY_SCAN_RATE);
+#endif
 	UnsignedInt now = TheGameLogic->getFrame();
 	m_nextEnemyScanTime = now + sleepTime;
 
@@ -7441,7 +7451,12 @@ StateReturnType AIAttackAreaState::onEnter()
 	// first time thru, use a random amount so that everyone doesn't scan on the same frame,
 	// to avoid "spikes".
 	UnsignedInt now = TheGameLogic->getFrame();
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The random delay keeps the retail base frame steps.
+	m_nextEnemyScanTime = now + GameLogicRandomFramesInBaseFrames(0, ENEMY_SCAN_RATE);
+#else
 	m_nextEnemyScanTime = now + GameLogicRandomValue(0, ENEMY_SCAN_RATE);
+#endif
 
 	// initial state of hunt state machine
 	return m_attackMachine->initDefaultState();

@@ -6464,7 +6464,12 @@ void ScriptEngine::setSway( ScriptAction *pAction )
 	m_breezeInfo.m_directionVec.y = Cos(m_breezeInfo.m_direction);
 	m_breezeInfo.m_intensity = pAction->getParameter(1)->getReal();
 	m_breezeInfo.m_lean = pAction->getParameter(2)->getReal();
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The script gives the period in base frames.
+	m_breezeInfo.m_breezePeriod = (Short)min(ConvertBaseFramesToFrames(pAction->getParameter(3)->getInt()), 32767);
+#else
 	m_breezeInfo.m_breezePeriod = pAction->getParameter(3)->getInt();
+#endif
 	if (m_breezeInfo.m_breezePeriod<1)
 		m_breezeInfo.m_breezePeriod = 1;
 	m_breezeInfo.m_randomness = pAction->getParameter(4)->getReal();
@@ -6949,7 +6954,12 @@ void ScriptEngine::checkConditionsForTeamNames(Script *pScript)
 
 	if (pScript->getDelayEvalSeconds()>0) {
 		// Offset by a random number of frames
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The random delay keeps the retail base frame steps.
+		pScript->setFrameToEvaluate(GameLogicRandomFramesInBaseFrames(0,2*LOGICFRAMES_PER_SECOND));
+#else
 		pScript->setFrameToEvaluate(GameLogicRandomValue(0,2*LOGICFRAMES_PER_SECOND));
+#endif
 	} else {
 		pScript->setFrameToEvaluate(0);
 	}

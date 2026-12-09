@@ -91,7 +91,12 @@ RailroadBehaviorModuleData::RailroadBehaviorModuleData()
 	m_acceleration = 1.01f;
 	m_braking = 0.99f;
 	m_friction = 0.97f;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The default is given in base frames.
+	m_waitAtStationTime = ConvertBaseFramesToFrames(150);
+#else
 	m_waitAtStationTime = 150;
+#endif
 }
 
 
@@ -389,7 +394,12 @@ void RailroadBehavior::onCollide( Object *other, const Coord3D *loc, const Coord
 			damageInfo.in.m_damageType = DAMAGE_CRUSH;
 			damageInfo.in.m_deathType = DEATH_CRUSHED;
 			damageInfo.in.m_sourceID = getObject()->getID();
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The train hits every logic frame of contact and the damage is authored per base frame.
+			damageInfo.in.m_amount = m_pullInfo.speed * 10 / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 			damageInfo.in.m_amount = m_pullInfo.speed * 10;			// hurt!
+#endif
 			other->attemptDamage( &damageInfo );
 		}
 	}

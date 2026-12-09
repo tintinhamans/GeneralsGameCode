@@ -4400,8 +4400,14 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		m_nextMoodCheckTime = now + checkRate;
 		if (m_randomlyOffsetMoodCheck)
 		{
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The random offset keeps the retail base frame steps.
+			const Int halfBaseRate = ConvertFramesToBaseFrames(checkRate) >> 1;
+			m_nextMoodCheckTime = (UnsignedInt)((Int)m_nextMoodCheckTime + ConvertBaseFramesToFrames(GameLogicRandomValue(-halfBaseRate, halfBaseRate)));
+#else
 			Int halfRate = checkRate >> 1;
 			m_nextMoodCheckTime = (UnsignedInt)((Int)m_nextMoodCheckTime + GameLogicRandomValue(-halfRate, halfRate));
+#endif
 			m_randomlyOffsetMoodCheck = FALSE;
 		}
 	}
