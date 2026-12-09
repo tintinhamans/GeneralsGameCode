@@ -192,8 +192,8 @@ void OpenALAudioManager::openDevice()
         setOn(false, AudioAffect_All);
         return;
     }
-    // OutputRate stays the decode rate of streams and movies, while the device mixes at the rate of the endpoint.
-    if (!m_device.open(0)) {
+    // GenOnline @bugfix arcticdolphin 09/12/2026 Mixing at OutputRate resamples 22050 Hz effects at the exact 2x ratio Miles used, which avoids the aliasing of a 48000 Hz mix.
+    if (!m_device.open(m_audioSettings->m_outputRate)) {
         DEBUG_LOG(("OpenAL audio device initialization failed: 0x%x", m_device.getLastError()));
         setOn(false, AudioAffect_All);
         m_provider = PROVIDER_ERROR;
