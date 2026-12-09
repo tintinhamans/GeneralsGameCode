@@ -1912,20 +1912,36 @@ void InGameUI::update()
 #endif
 	UnsignedByte r, g, b, a;
 	Int amount;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The fades are authored per base frame, so they step once per base frame of real time, also while the logic is frozen.
+	static Real s_fadeClock = 0.0f;
+	s_fadeClock += TheFramePacer->getBaseOverUpdateFpsRatio();
+	const Bool fadeStep = s_fadeClock >= 1.0f;
+	if (fadeStep)
+		s_fadeClock = min(s_fadeClock - 1.0f, 1.0f);
+#endif
 	for( i = MAX_UI_MESSAGES - 1; i >= 0; i-- )
 	{
 #if defined(GENONLINE)
 		const int messageTimeout = (m_uiMessages[ i ].isChat && messageTimeoutChat >= 0) ? messageTimeoutChat : messageTimeoutStandard;
 #endif
 
+#if defined(GENONLINE)
+		if( fadeStep && currLogicFrame - m_uiMessages[ i ].timestamp > messageTimeout )
+#else
 		if( currLogicFrame - m_uiMessages[ i ].timestamp > messageTimeout )
+#endif
 		{
 
 			// get the current color of this text
 			GameGetColorComponents( m_uiMessages[ i ].color, &r, &g, &b, &a );
 
 			// start fading the alpha on this color down
+#if defined(GENONLINE)
+			amount = REAL_TO_INT( ((currLogicFrame - m_uiMessages[ i ].timestamp) / LOGICFRAMES_PER_BASEFRAME * 0.01f) );
+#else
 			amount = REAL_TO_INT( ((currLogicFrame - m_uiMessages[ i ].timestamp) * 0.01f) );
+#endif
 			if( a - amount < 0 )
 				a = 0;
 			else
@@ -1948,19 +1964,32 @@ void InGameUI::update()
 	if( m_militarySubtitle )		// if we have a subtitle, work on it
 	{
 		// if the timeis frozen by a script, then we still want the text to display
+#if defined(GENONLINE)
+		if(TheScriptEngine->isTimeFrozenScript() && fadeStep)
+		{
+			m_militarySubtitle->lifetime -= LOGICFRAMES_PER_BASEFRAME;
+			m_militarySubtitle->blockBeginFrame -= LOGICFRAMES_PER_BASEFRAME;
+			m_militarySubtitle->incrementOnFrame -= LOGICFRAMES_PER_BASEFRAME;
+		}
+#else
 		if(TheScriptEngine->isTimeFrozenScript())
 		{
 			m_militarySubtitle->lifetime--;
 			m_militarySubtitle->blockBeginFrame--;
 			m_militarySubtitle->incrementOnFrame--;
 		}
+#endif
 		// if it's time to remove the subtitle, Then remove it
 		if((Int)m_militarySubtitle->lifetime < (Int)currLogicFrame)
 		{
 			//steal colins fade from above :)
 			GameGetColorComponents( m_militarySubtitle->color, &r, &g, &b, &a );
 			// start fading the alpha on this color down
+#if defined(GENONLINE)
+			amount = fadeStep ? REAL_TO_INT( ((currLogicFrame - m_militarySubtitle->lifetime ) / LOGICFRAMES_PER_BASEFRAME * 0.1f) ) : 0;
+#else
 			amount = REAL_TO_INT( ((currLogicFrame - m_militarySubtitle->lifetime ) * 0.1f) );
+#endif
 			if( a - amount < 0 )
 			{
 				removeMilitarySubtitle();
