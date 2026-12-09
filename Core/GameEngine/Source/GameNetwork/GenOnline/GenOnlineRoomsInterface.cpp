@@ -557,6 +557,13 @@ void WebSocket::OnHubDisconnected(GenOnlineRealtime::DisconnectAction action, co
 	case GenOnlineRealtime::DisconnectAction::StopSignedInElsewhere:
 	case GenOnlineRealtime::DisconnectAction::ReturnToLogin:
 	default:
+		// A match needs the hub for its connection repairs, so the session ends only after the match.
+		if (TheGameLogic != nullptr && TheGameLogic->isInInternetGame() && GenOnlineRealtime::ReconnectsDuringMatch(action, reason))
+		{
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[Realtime] Connection ended during a match with %s, reconnecting", reason.c_str());
+			BeginReconnect();
+			break;
+		}
 		EndReconnect();
 		if (reason == "moderation.kicked")
 		{

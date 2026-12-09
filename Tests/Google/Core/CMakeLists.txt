@@ -73,6 +73,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/GameNetwork/GenOnline/GenOnlineMenuTextColorTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineHoverCardRuleTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineRealtimeEventLogTest.cpp
+    GameEngine/GameNetwork/GenOnline/GenOnlineRealtimeReadyOrderTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineLobbyGameTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineCreateLobbySettingsTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineSlotsTest.cpp
