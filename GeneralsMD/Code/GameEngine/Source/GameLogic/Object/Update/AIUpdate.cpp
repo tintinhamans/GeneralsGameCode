@@ -2242,7 +2242,12 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 							if (m_bumpSpeedLimit>speed) {
 								m_bumpSpeedLimit = speed;
 							}
+#if defined(GENONLINE)
+							// GenOnline @bugfix arcticdolphin 09/12/2026 The bump speed factors are authored per base frame and apply every logic frame.
+							m_bumpSpeedLimit *= ConvertBaseFrameFactorToFrameFactor(0.95f);
+#else
 							m_bumpSpeedLimit *= 0.95f;
+#endif
 							speed = m_bumpSpeedLimit;
 						}
 						else
@@ -2252,7 +2257,11 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 								if (m_bumpSpeedLimit<speed*0.2f) {
 									m_bumpSpeedLimit = speed*0.2f;
 								}
+#if defined(GENONLINE)
+								m_bumpSpeedLimit *= ConvertBaseFrameFactorToFrameFactor(1.05f);
+#else
 								m_bumpSpeedLimit *= 1.05f;
+#endif
 							}
 							if (speed>m_bumpSpeedLimit) {
 								speed = m_bumpSpeedLimit;

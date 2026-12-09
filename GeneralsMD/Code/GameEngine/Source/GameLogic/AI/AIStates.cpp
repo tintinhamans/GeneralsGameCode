@@ -3204,7 +3204,12 @@ StateReturnType AIPickUpCrateState::onEnter()
 	}
 	setAdjustsDestination(true);
 	m_goalPosition = *goalObj->getPosition();
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The crate pickup delay is authored in base frames.
+	m_delayCounter = ConvertBaseFramesToFrames(3);
+#else
 	m_delayCounter = 3;
+#endif
 	return STATE_CONTINUE;
 
 }
@@ -4596,7 +4601,12 @@ StateReturnType AIWanderState::onEnter()
 		m_groupOffset.y = GameLogicRandomValue(-delta, delta)*PATHFIND_CELL_SIZE_F;
 	}
 	m_timer = 0;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The wander scan interval is authored in base frames.
+	m_waitFrames = ConvertBaseFramesToFrames(10 + (getMachineOwner()->getID() & 0x7));
+#else
 	m_waitFrames = 10 + (getMachineOwner()->getID() & 0x7);
+#endif
 	// set initial movement goal
 	computeGoal(false);
 	StateReturnType ret = AIInternalMoveToState::onEnter();
@@ -4721,7 +4731,11 @@ StateReturnType AIWanderInPlaceState::onEnter()
 	m_goalPosition.x += offset.x;
 	m_goalPosition.y += offset.y;
 	m_timer = 0;
+#if defined(GENONLINE)
+	m_waitFrames = ConvertBaseFramesToFrames(10 + (getMachineOwner()->getID() & 0x7));
+#else
 	m_waitFrames = 10 + (getMachineOwner()->getID() & 0x7);
+#endif
 	StateReturnType ret = AIInternalMoveToState::onEnter();
 	return ret;
 }
@@ -4832,7 +4846,11 @@ StateReturnType AIPanicState::onEnter()
 	StateReturnType ret = AIInternalMoveToState::onEnter();
 
 	m_timer = 0;
+#if defined(GENONLINE)
+	m_waitFrames = ConvertBaseFramesToFrames(10 + (getMachineOwner()->getID() & 0x7));
+#else
 	m_waitFrames = 10 + (getMachineOwner()->getID() & 0x7);
+#endif
 	// Update the extra path distance.   AIInternalMoveToState::onEnter resets it.
 	ai->setPathExtraDistance(calcExtraPathDistance());
 	if (obj)

@@ -675,7 +675,12 @@ UpdateSleepTime RailroadBehavior::update()
 
 		if ( m_conductorState == APPLY_BRAKES )
 		{
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The speed is kept in base frame units, so every change per logic frame covers half a base frame.
+			conductorPullInfo.speed *= ConvertBaseFrameFactorToFrameFactor(modData->m_braking);
+#else
 			conductorPullInfo.speed *= modData->m_braking;
+#endif
 			if (WWMath::Fabs(conductorPullInfo.speed) < 0.01f)
 			{
 				conductorPullInfo.speed = 0;
@@ -709,8 +714,16 @@ UpdateSleepTime RailroadBehavior::update()
 		}
 		else if ( m_conductorState == ACCELERATE )
 		{
+#if defined(GENONLINE)
+			conductorPullInfo.speed += 0.02f * conductorPullInfo.m_direction / (Real)LOGICFRAMES_PER_BASEFRAME; // push start multiplier
+#else
 			conductorPullInfo.speed += 0.02f * conductorPullInfo.m_direction; // push start multiplier
+#endif
+#if defined(GENONLINE)
+			conductorPullInfo.speed *= ConvertBaseFrameFactorToFrameFactor(modData->m_acceleration);
+#else
 			conductorPullInfo.speed *= modData->m_acceleration;
+#endif
 			if ( conductorPullInfo.speed > modData->m_speedMax)
 			{
 				conductorPullInfo.speed = modData->m_speedMax;

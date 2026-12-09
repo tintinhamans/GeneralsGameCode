@@ -633,7 +633,12 @@ UpdateSleepTime SpectreGunshipUpdate::update()
             Coord3D delta = m_positionToShootAt;
             delta.sub( m_gattlingTargetPosition );
             Real dist = delta.length();
+#if defined(GENONLINE)
+            // GenOnline @bugfix arcticdolphin 09/12/2026 The strafing step is authored per base frame and applies every logic frame.
+            if ( dist < data->m_strafingIncrement / (Real)LOGICFRAMES_PER_BASEFRAME )
+#else
             if ( dist < data->m_strafingIncrement )
+#endif
             {
               m_gattlingTargetPosition = m_positionToShootAt;
               ++m_okToFireHowitzerCounter;
@@ -642,7 +647,11 @@ UpdateSleepTime SpectreGunshipUpdate::update()
             {
               m_okToFireHowitzerCounter = ZERO;
               delta.normalize();
+#if defined(GENONLINE)
+              delta.scale( data->m_strafingIncrement / (Real)LOGICFRAMES_PER_BASEFRAME );
+#else
               delta.scale( data->m_strafingIncrement );
+#endif
               m_gattlingTargetPosition.add( delta );
             }
 
