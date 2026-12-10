@@ -2175,7 +2175,19 @@ void ControlBar::switchToContext( ControlBarContext context, Drawable *draw )
 	// save a pointer for the currently selected drawable
 	m_currentSelectedDrawable = draw;
 
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 10/12/2026 A selection change leaves the keyboard with a focused text field so typed letters never reach the hotkeys.
+	GameWindow *focus = TheWindowManager->winGetFocus();
+	Bool typing = focus != nullptr && BitIsSet( focus->winGetStyle(), GWS_ENTRY_FIELD );
+	// GenOnline @bugfix arcticdolphin 10/12/2026 A field inside a context parent is hidden by the switch without a focus loss message so it releases focus here.
+	for( GameWindow *owner = focus; typing && owner; owner = owner->winGetParent() )
+		for( Int i = 0; i < NUM_CONTEXT_PARENTS; ++i )
+			if( m_contextParent[ i ] == owner )
+				typing = FALSE;
+	if (!typing && IsInGameChatActive() == FALSE && TheGameLogic && !TheGameLogic->isInShellGame()) {
+#else
 	if (IsInGameChatActive() == FALSE && TheGameLogic && !TheGameLogic->isInShellGame()) {
+#endif
 		TheWindowManager->winSetFocus( nullptr );
 	}
 
