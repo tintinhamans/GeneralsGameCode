@@ -310,6 +310,8 @@ public:
 	static bool Is_GenOnline_Shader_Gamma();
 	// GenOnline @feature arcticdolphin 03/12/2026 Presents wait for the vertical blank in every display mode, the next device reset applies it to a running device.
 	static void Set_GenOnline_VSync(bool vsync);
+	// GenOnline @feature arcticdolphin 09/12/2026 The antialiasing level reaches a running device through the next reset, an unsupported level turns it off.
+	static void Set_GenOnline_MSAA(D3DMULTISAMPLE_TYPE mode);
 
 	typedef void (*GenOnlineLogFunction)(const char *line);
 	// GenOnline @feature arcticdolphin 02/12/2026 Sends render lines to the release log of the engine, which WW3D2 cannot call itself.

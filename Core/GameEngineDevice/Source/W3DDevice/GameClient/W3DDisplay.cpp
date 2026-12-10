@@ -774,6 +774,9 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	DX8Wrapper::Set_GenOnline_Borderless(GenOnlineServicesManager::Settings.Render_UseBorderless());
 	// GenOnline @feature arcticdolphin 03/12/2026 A change of the vsync setting reaches the running device through this reset.
 	DX8Wrapper::Set_GenOnline_VSync(GenOnlineServicesManager::Settings.Graphics_VSync());
+	// GenOnline @feature arcticdolphin 09/12/2026 A change of the antialiasing level reaches the running device through this reset.
+	DX8Wrapper::Set_GenOnline_MSAA(static_cast<D3DMULTISAMPLE_TYPE>(TheGlobalData->m_antiAliasLevel));
+	TheWritableGlobalData->m_antiAliasLevel = static_cast<UnsignedInt>(WW3D::Get_MSAA_Mode());
 #endif
 
 #if defined(SAGE_USE_SDL3)

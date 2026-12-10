@@ -293,8 +293,8 @@ bool DX8Wrapper::Is_GenOnline_Shader_Gamma()
 
 void DX8Wrapper::Apply_GenOnline_VSync()
 {
-	// Windowed D3D8 only waits for the vertical blank with the copy swap, which cannot multisample, so antialiasing keeps the immediate present.
-	if (GenOnlineVSync && IsWindowed && _PresentParameters.MultiSampleType == D3DMULTISAMPLE_NONE)
+	// Windowed D3D8 only waits for the vertical blank with the copy swap, which cannot multisample, while the D3D9Ex backend multisamples into a target of its own.
+	if (GenOnlineVSync && IsWindowed && (_PresentParameters.MultiSampleType == D3DMULTISAMPLE_NONE || GenOnlineD3D8To9IsEnabled()))
 	{
 		_PresentParameters.SwapEffect = D3DSWAPEFFECT_COPY_VSYNC;
 		_PresentParameters.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT;
@@ -302,6 +302,21 @@ void DX8Wrapper::Apply_GenOnline_VSync()
 	}
 	_PresentParameters.SwapEffect = D3DSWAPEFFECT_DISCARD;
 	_PresentParameters.FullScreen_PresentationInterval = (GenOnlineVSync && !IsWindowed) ? D3DPRESENT_INTERVAL_DEFAULT : D3DPRESENT_INTERVAL_IMMEDIATE;
+}
+
+void DX8Wrapper::Set_GenOnline_MSAA(D3DMULTISAMPLE_TYPE mode)
+{
+	MultiSampleAntiAliasing = mode;
+	if (D3DInterface != nullptr && mode > D3DMULTISAMPLE_NONE)
+	{
+		if (FAILED(D3DInterface->CheckDeviceMultiSampleType(CurRenderDevice, D3DDEVTYPE_HAL, _PresentParameters.BackBufferFormat, IsWindowed, mode))
+			|| FAILED(D3DInterface->CheckDeviceMultiSampleType(CurRenderDevice, D3DDEVTYPE_HAL, _PresentParameters.AutoDepthStencilFormat, IsWindowed, mode)))
+		{
+			MultiSampleAntiAliasing = D3DMULTISAMPLE_NONE;
+		}
+	}
+	_PresentParameters.MultiSampleType = MultiSampleAntiAliasing;
+	Apply_GenOnline_VSync();
 }
 
 void DX8Wrapper::Set_GenOnline_VSync(bool vsync)
@@ -1604,6 +1619,9 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 			// IF we fail then disable MSAA entirely.
 			// External code needs to retrieve the configured MSAA mode after device creation
 			WWDEBUG_SAY(("Requested MSAA Mode Not Supported"));
+#if defined(GENONLINE)
+			GenOnline_Log("[RENDER] antialiasing with %d samples is not supported back=0x%08lX depth=0x%08lX", static_cast<int>(MultiSampleAntiAliasing), static_cast<unsigned long>(hrBack), static_cast<unsigned long>(hrDepth));
+#endif
 			MultiSampleAntiAliasing = D3DMULTISAMPLE_NONE;
 		}
 	}
