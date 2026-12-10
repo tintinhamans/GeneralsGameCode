@@ -1741,11 +1741,21 @@ struct ChannelMembersEvent : WireObject
 
 	int64_t channel_id = 0;
 	std::vector<Member> members;
+	// A snapshot in parts numbers them from 0 and sets more on every part except the last, while a whole snapshot leaves both out.
+	std::optional<int> part;
+	std::optional<bool> more;
 
 	template <class V> void Fields(V& v)
 	{
 		v("channel_id", channel_id);
 		v("members", members);
+		v("part", part);
+		v("more", more);
+	}
+
+	void Append(const ChannelMembersEvent& next)
+	{
+		members.insert(members.end(), next.members.begin(), next.members.end());
 	}
 };
 
@@ -1869,12 +1879,31 @@ struct ConversationsEvent : WireObject
 	std::vector<Group> groups;
 	// Open clan invites of the user, left out by a service without clans.
 	std::optional<std::vector<GroupInvite> > invites;
+	// A snapshot in parts numbers them from 0 and sets more on every part except the last, while a whole snapshot leaves both out.
+	std::optional<int> part;
+	std::optional<bool> more;
 
 	template <class V> void Fields(V& v)
 	{
 		v("conversations", conversations);
 		v("groups", groups);
 		v("invites", invites);
+		v("part", part);
+		v("more", more);
+	}
+
+	void Append(const ConversationsEvent& next)
+	{
+		conversations.insert(conversations.end(), next.conversations.begin(), next.conversations.end());
+		groups.insert(groups.end(), next.groups.begin(), next.groups.end());
+		if (next.invites.has_value())
+		{
+			if (!invites.has_value())
+			{
+				invites.emplace();
+			}
+			invites->insert(invites->end(), next.invites->begin(), next.invites->end());
+		}
 	}
 };
 
@@ -2221,6 +2250,9 @@ struct FriendsEvent : WireObject
 	std::vector<Member> incoming;
 	std::vector<Member> outgoing;
 	std::vector<Member> blocked;
+	// A snapshot in parts numbers them from 0 and sets more on every part except the last, while a whole snapshot leaves both out.
+	std::optional<int> part;
+	std::optional<bool> more;
 
 	template <class V> void Fields(V& v)
 	{
@@ -2228,6 +2260,16 @@ struct FriendsEvent : WireObject
 		v("incoming", incoming);
 		v("outgoing", outgoing);
 		v("blocked", blocked);
+		v("part", part);
+		v("more", more);
+	}
+
+	void Append(const FriendsEvent& next)
+	{
+		friends.insert(friends.end(), next.friends.begin(), next.friends.end());
+		incoming.insert(incoming.end(), next.incoming.begin(), next.incoming.end());
+		outgoing.insert(outgoing.end(), next.outgoing.begin(), next.outgoing.end());
+		blocked.insert(blocked.end(), next.blocked.begin(), next.blocked.end());
 	}
 };
 
@@ -2723,6 +2765,47 @@ struct ModuleScanRequestEvent : WireObject
 	{
 		v("scan_id", scan_id);
 	}
+};
+
+// The client sends this header at connect so the service may split a snapshot into parts.
+constexpr const char* JOINS_SNAPSHOT_PARTS_HEADER = "X-GenOnline-Chunked-Snapshots: 1";
+
+// Joins the parts of a snapshot event because a snapshot list has no size limit and the service sends a long one in several events.
+template <class E>
+class SnapshotJoiner
+{
+public:
+	// Returns the whole snapshot once its last part arrives and drops one with a missing part, since it would show fewer entries than the service holds.
+	const E* Offer(const E& part)
+	{
+		const int index = part.part.value_or(0);
+		if (index == 0)
+		{
+			m_whole = part;
+			m_next = 1;
+		}
+		else if (index == m_next)
+		{
+			m_whole.Append(part);
+			++m_next;
+		}
+		else
+		{
+			m_next = -1;
+			return nullptr;
+		}
+
+		if (part.more.value_or(false))
+		{
+			return nullptr;
+		}
+		m_next = -1;
+		return &m_whole;
+	}
+
+private:
+	E m_whole;
+	int m_next = -1;
 };
 
 } // namespace GenOnlineRealtime
