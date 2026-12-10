@@ -243,6 +243,7 @@ public:
 		bool notConnected;	///< Else the connection is up but the keys are not exchanged with everyone yet.
 	};
 	void GetLobbyStartBlockers(std::vector<LobbyStartBlocker>& blockers);
+	bool HasMatchKeysOf(const std::vector<int64_t>& userIDs);	///< True when a key of every listed user came in.
 	const MatchKeys& GetMatchKeys() const { return m_matchKeys; }
 	MatchKeys& GetMatchKeys() { return m_matchKeys; }
 

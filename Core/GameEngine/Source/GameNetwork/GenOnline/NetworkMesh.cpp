@@ -965,6 +965,19 @@ void NetworkMesh::EndMatchKeys()
 	m_matchKeys.EndMatch();
 }
 
+bool NetworkMesh::HasMatchKeysOf(const std::vector<int64_t>& userIDs)
+{
+	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+	for (int64_t userID : userIDs)
+	{
+		if (!m_matchKeys.HasPeerKey(userID))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 void NetworkMesh::GetLobbyStartBlockers(std::vector<LobbyStartBlocker>& blockers)
 {
 	blockers.clear();

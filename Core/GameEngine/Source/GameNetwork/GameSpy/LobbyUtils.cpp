@@ -548,7 +548,7 @@ static GameWinDrawFunc s_gameListDraw = nullptr;
 #if defined(GENONLINE)
 static Int LatencyBars(Int ms)
 {
-	return ms < 50 ? 5 : ms < 90 ? 4 : ms < 130 ? 3 : ms < 200 ? 2 : 1;
+	return ms < 80 ? 5 : ms < 150 ? 4 : ms < 250 ? 3 : ms < 400 ? 2 : 1;
 }
 #endif
 

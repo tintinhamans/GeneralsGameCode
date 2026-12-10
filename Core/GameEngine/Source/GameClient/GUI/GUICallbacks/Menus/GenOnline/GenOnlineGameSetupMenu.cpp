@@ -40,6 +40,7 @@
 #include "Common/GOUIColors.h"
 #include "Common/GameState.h"
 #include "Common/MultiplayerSettings.h"
+#include "GameClient/GenOnlineTextEntryEdit.h"
 #include "Common/OptionPreferences.h"
 #include "GameClient/Display.h"
 #include "GameClient/GameText.h"
@@ -993,18 +994,70 @@ static void handleTeamSelection(int index)
 	}
 }
 
+// The starting cash field holds a plain number, so the host can type any amount.
+static void showStartingCash(UnsignedInt value)
+{
+	UnicodeString text;
+	text.format(L"%u", value);
+	if (wcscmp(GadgetComboBoxGetText(comboBoxStartingCash).str(), text.str()) != 0)
+		GadgetComboBoxSetText(comboBoxStartingCash, text);
+}
+
+// Reads the digits of the field, so a preset entry such as "$10,000" reads as 10000, and rounds to the nearest 1000.
+static UnsignedInt parseStartingCash(const UnicodeString& text)
+{
+	UnsignedInt value = 0;
+	for (const WideChar* c = text.str(); *c != 0; ++c)
+	{
+		if (*c >= L'0' && *c <= L'9' && value < 100000000)
+			value = value * 10 + (UnsignedInt)(*c - L'0');
+	}
+	return ((value + 500) / 1000) * 1000;
+}
+
+static void setupStartingCashField()
+{
+	GadgetComboBoxSetIsEditable(comboBoxStartingCash, TRUE);
+	GameWindow* editBox = GadgetComboBoxGetEditBox(comboBoxStartingCash);
+	// The editable helper only ORs status flags in, so the NO_INPUT flag from the layout stays set unless it is cleared here.
+	if (editBox != nullptr)
+		editBox->winClearStatus(WIN_STATUS_NO_INPUT);
+	EntryData* entry = editBox ? (EntryData*)editBox->winGetUserData() : nullptr;
+	if (entry != nullptr)
+	{
+		entry->numericalOnly = TRUE;
+		entry->maxTextLen = 7;
+	}
+
+	GameWindow* arrow = GadgetComboBoxGetDropDownButton(comboBoxStartingCash);
+	if (arrow != nullptr && editBox != nullptr)
+	{
+		arrow->winHide(TRUE);
+		ICoord2D size;
+		comboBoxStartingCash->winGetSize(&size.x, &size.y);
+		editBox->winSetSize(size.x, size.y);
+		UnicodeString defaultText;
+		defaultText.format(L"%u", TheMultiplayerSettings->getDefaultStartingMoney().countMoney());
+		GenOnlineTextEntrySetResetButton(editBox, defaultText);
+	}
+}
+
 static void handleStartingCashSelection()
 {
 // update it on the service
-	Int selIndex;
-	GadgetComboBoxGetSelectedPos(comboBoxStartingCash, &selIndex);
-
-	UnsignedInt startingCashValue = (UnsignedInt)(uintptr_t)GadgetComboBoxGetItemData(comboBoxStartingCash, selIndex);
+	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	GenOnlineGame* game = pLobbyInterface == nullptr ? nullptr : pLobbyInterface->GetCurrentGame();
+	const UnsignedInt current = game == nullptr ? 0 : game->getStartingCash().countMoney();
+	UnsignedInt startingCashValue = parseStartingCash(GadgetComboBoxGetText(comboBoxStartingCash));
+	if (startingCashValue == 0)
+		startingCashValue = current;
+	showStartingCash(startingCashValue);
+	if (startingCashValue == 0 || startingCashValue == current)
+		return;
 
 	Money startingCash;
 	startingCash.deposit(startingCashValue, FALSE);
 
-	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	if (pLobbyInterface != nullptr)
 	{
 		// A new lobby starts with the host's last choice, as the other settings do.
@@ -1609,10 +1662,25 @@ static Bool applyLobbyAccess(Bool friendsOnly)
 	return GenOnlineApplyLobbyDetails(nullptr, &friendsOnly);
 }
 
+// The service refuses a lobby change once the start passed the last second of the countdown.
+static bool lobbySettingsOpen()
+{
+	if (TheGenOnlineGame == nullptr)
+	{
+		return false;
+	}
+	const EStartPhase phase = TheGenOnlineGame->GetStartPhase();
+	if (phase == EStartPhase::Countdown)
+	{
+		return TheGenOnlineGame->GetCountdownRemainingMs() > 1000;
+	}
+	return phase == EStartPhase::Idle;
+}
+
 static Bool applyMaxCameraHeight(Int height)
 {
 	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-	if (lobby == nullptr || !lobby->IsInLobby() || !lobby->IsHost() || height < GENONLINE_MIN_LOBBY_CAMERA_ZOOM || height > GENONLINE_MAX_LOBBY_CAMERA_ZOOM)
+	if (lobby == nullptr || !lobby->IsInLobby() || !lobby->IsHost() || !lobbySettingsOpen() || height < GENONLINE_MIN_LOBBY_CAMERA_ZOOM || height > GENONLINE_MAX_LOBBY_CAMERA_ZOOM)
 	{
 		return FALSE;
 	}
@@ -1793,9 +1861,9 @@ static void commitCameraHeight()
 	if (!typed.isEmpty())
 	{
 		height = GenOnlineLobbyCameraHeightInRange(_wtoi(typed.str()));
-		if (height != currentCameraHeight())
+		if (height != currentCameraHeight() && !applyMaxCameraHeight(height))
 		{
-			applyMaxCameraHeight(height);
+			height = currentCameraHeight();
 		}
 	}
 	showCameraHeight(height);
@@ -1809,6 +1877,18 @@ static void updateCameraHeightFocus()
 		commitCameraHeight();
 	}
 	s_cameraEntryFocused = focused;
+}
+
+// A typed starting cash applies when the field loses focus, as Enter does.
+static void updateStartingCashFocus()
+{
+	static Bool s_cashEntryFocused = FALSE;
+	const Bool focused = comboBoxStartingCash != nullptr && TheWindowManager->winGetFocus() == GadgetComboBoxGetEditBox(comboBoxStartingCash);
+	if (s_cashEntryFocused && !focused && !syncingOptions)
+	{
+		handleStartingCashSelection();
+	}
+	s_cashEntryFocused = focused;
 }
 
 // The host changes the observer seat and the army limit in the lobby. A new lobby starts with the last army limit and always allows observers.
@@ -1957,24 +2037,9 @@ void GenOnlineDisplayGameOptions()
   if ( limitSuperweapons != GadgetCheckBoxIsChecked(checkBoxLimitSuperweapons))
     GadgetCheckBoxSetChecked( checkBoxLimitSuperweapons, limitSuperweapons );
 
-  Int itemCount = GadgetComboBoxGetLength(comboBoxStartingCash);
-  Int index = 0;
-  for ( ; index < itemCount; index++ )
-  {
-    Int value  = (Int)(intptr_t)GadgetComboBoxGetItemData(comboBoxStartingCash, index);
-    if ( value == theGame->getStartingCash().countMoney() )
-    {
-      // Note: must check if combobox is already correct to avoid infinite recursion
-      Int selectedIndex;
-      GadgetComboBoxGetSelectedPos( comboBoxStartingCash, &selectedIndex );
-      if ( index != selectedIndex )
-        GadgetComboBoxSetSelectedPos(comboBoxStartingCash, index, TRUE);
-
-      break;
-    }
-  }
-
-  DEBUG_ASSERTCRASH( index < itemCount, ("Could not find new starting cash amount %d in list", theGame->getStartingCash().countMoney() ) );
+  // The host keeps the amount being typed until it is entered.
+  if ( TheWindowManager->winGetFocus() != GadgetComboBoxGetEditBox(comboBoxStartingCash) )
+    showStartingCash( theGame->getStartingCash().countMoney() );
 
   syncCameraHeight();
   noticeSettingChanges(theGame, pLobbyInterface);
@@ -2171,6 +2236,55 @@ static void RowButtonDraw(GameWindow *window, WinInstanceData *instData)
 	const Int left = x + (width - size) / 2;
 	const Int top = y + (height - size) / 2;
 	TheDisplay->drawImage(image, left, top, left + size, top + size, enabled ? 0xFFFFFFFF : GameMakeColor(255, 255, 255, 90));
+}
+
+// The local slot and host flag the player combo boxes were last built for.
+static Int playerCombosLocalSlot = -1;
+static Bool playerCombosForHost = FALSE;
+
+// A selection reaches the slot handler, which kicks a player from a slot set to anything else.
+static void populatePlayerCombo(Int i, GenOnlineGame *game, Bool select)
+{
+	GadgetComboBoxReset(comboBoxPlayer[i]);
+	if (game->getLocalSlotNum() != i)
+	{
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:Open"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:Closed"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:EasyAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:MediumAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:HardAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+		if (select)
+			GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
+	}
+	else
+	{
+		// Local player, so add the local player name
+		GenOnlineGameSlot* slot = game->getGameSpySlot(i);
+		if (slot)
+		{
+			GadgetComboBoxAddEntry(comboBoxPlayer[i], slot->getName(), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
+			if (select)
+				GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
+		}
+	}
+}
+
+// Host migration and host transfer move the local player to another slot and change who may edit the slots.
+static void refreshPlayerCombos(GenOnlineGame *game, Bool isHost)
+{
+	const Int localSlot = game->getLocalSlotNum();
+	if (comboBoxPlayer[0] == nullptr || (localSlot == playerCombosLocalSlot && isHost == playerCombosForHost))
+		return;
+
+	playerCombosLocalSlot = localSlot;
+	playerCombosForHost = isHost;
+	for (Int i = 0; i < GenOnlineSetupSlots(); ++i)
+	{
+		populatePlayerCombo(i, game, FALSE);
+		// The name label lies over the combo box and takes its clicks.
+		staticTextPlayer[i]->winHide(isHost);
+		comboBoxPlayer[i]->winEnable(isHost && i != localSlot);
+	}
 }
 
 static void updateRowButtons(GenOnlineGame *game, Bool isHost)
@@ -2384,6 +2498,7 @@ void GenOnlineDisplaySlotList(void)
 
     DEBUG_ASSERTCRASH(!game->getConstSlot(0)->isOpen(), ("Open host!"));
 
+    refreshPlayerCombos(game, pLobbyInterface->IsHost());
     UpdateSlotList(game, comboBoxPlayer, comboBoxColor,
         comboBoxPlayerTemplate, comboBoxTeam, buttonAccept, buttonStart, buttonMapStartPosition);
     savePendingChoices(game, pLobbyInterface);
@@ -2521,6 +2636,8 @@ void GenOnlineInitGameGadgets()
   checkBoxLimitArmies = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, checkBoxLimitArmiesID );
   DEBUG_ASSERTCRASH(windowMap, ("Could not find the GameSpyGameOptionsMenu.wnd:CheckBoxLimitArmies" ));
   PopulateStartingCashComboBox(comboBoxStartingCash, theGameInfo);
+  setupStartingCashField();
+  showStartingCash(theGameInfo->getStartingCash().countMoney());
 #if !RTS_ZEROHOUR
   // Generals has no superweapon limits or armies to limit, so these controls stay hidden. Its starting cash choices come from the GenOnline data.
   checkBoxLimitSuperweapons->winHide( TRUE );
@@ -2644,25 +2761,7 @@ void GenOnlineInitGameGadgets()
 		if (bIsHost)
 			staticTextPlayer[i]->winHide(TRUE);
 
-		if (theGameInfo->getLocalSlotNum() != i)
-		{
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:Open"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:Closed"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:EasyAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:MediumAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch("GUI:HardAI"), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-			GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
-		}
-		else
-		{
-			// Local player, so add the local player name
-			GenOnlineGameSlot* slot = theGameInfo->getGameSpySlot(i);
-			if (slot)
-			{
-				GadgetComboBoxAddEntry(comboBoxPlayer[i], slot->getName(), GameSpyColor[GSCOLOR_PLAYER_NORMAL]);
-				GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
-			}
-		}
+		populatePlayerCombo(i, theGameInfo, TRUE);
 
 		tmpString.format("GameSpyGameOptionsMenu.wnd:ComboBoxColor%d", i);
 		comboBoxColorID[i] = TheNameKeyGenerator->nameToKey( tmpString );
@@ -2735,6 +2834,8 @@ void GenOnlineInitGameGadgets()
 		if(i !=0 && buttonAccept[i])
 			buttonAccept[i]->winHide(TRUE);
 	}
+	playerCombosLocalSlot = theGameInfo->getLocalSlotNum();
+	playerCombosForHost = pLobbyInterface->IsHost();
 
 	if( buttonAccept[0] )
 		buttonAccept[0]->winEnable(TRUE);
@@ -2785,6 +2886,7 @@ void GenOnlineDeinitGameGadgets()
 	}
 	checkBoxUseStats = NULL;
   checkBoxLimitSuperweapons = NULL;
+  GenOnlineTextEntrySetResetButton(nullptr, UnicodeString::TheEmptyString);
   comboBoxStartingCash = NULL;
 
 //	GameWindow *staticTextTitle = NULL;
@@ -3450,20 +3552,21 @@ static void UpdateStartControls()
 		GenOnlineInitialAcceptEnable = TRUE;
 	}
 
-	bool settingsOpen = phase == EStartPhase::Idle;
-	if (phase == EStartPhase::Countdown)
-	{
-		settingsOpen = TheGenOnlineGame->GetCountdownRemainingMs() > 1000;
-	}
+	const bool settingsOpen = lobbySettingsOpen();
 
 	// A client toggles its ready state with this button: the label names what the next click does and the button stays pressed while the client is ready.
 	const GameSlot *localSlot = TheGenOnlineGame->getConstSlot(TheGenOnlineGame->getLocalSlotNum());
 	const bool accepted = !isHost && localSlot != nullptr && localSlot->isAccepted();
 	const UnicodeString readyLabel = isHost ? TheGameText->fetch("GUI:Start")
 		: accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"UNACCEPT") : TheGameText->fetch("GUI:Accept");
-	buttonStart->winSetText(failed ? UnicodeString(L"RETRY CONNECTIONS")
+	const UnicodeString startLabel = failed ? UnicodeString(L"RETRY CONNECTIONS")
 		: !peersConnected ? UnicodeString(L"CONNECTING...")
-		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"UPDATING PLAYERS...") : readyLabel);
+		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"UPDATING PLAYERS...") : readyLabel;
+	// Each text change builds new glyph surfaces that a button never releases, so the label is only set when it differs.
+	if (buttonStart->winGetText().compare(startLabel) != 0)
+	{
+		buttonStart->winSetText(startLabel);
+	}
 	const bool pressed = accepted && connected && !failed && phase == EStartPhase::Idle;
 	if (pressed)
 	{
@@ -3553,6 +3656,7 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 	// Refresh only the fast-changing connection indicators each frame.
 	WOLRefreshConnectionIndicators();
 	updateCameraHeightFocus();
+	updateStartingCashFocus();
 
 	GenOnlineLobbyInterface* pLobbyForOlderChat = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	if (pLobbyForOlderChat != nullptr && pLobbyForOlderChat->CanLoadOlderChat() && GenOnlineChatListWantsOlder(GenOnlineListboxGameSetupChat))
@@ -3841,6 +3945,11 @@ Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText)
 			if (!pLobbyInterface->IsHost())
 			{
 				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Camera height: Only the host can change it."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
+				return TRUE; // was a slash command
+			}
+			if (!lobbySettingsOpen())
+			{
+				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Camera height: The game is starting, so it cannot change now."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
 				return TRUE; // was a slash command
 			}
 

@@ -216,6 +216,57 @@ static const Int defaultMatchStartCountdownMs = 5000;
 static Int matchStartCountdownDurationMs = defaultMatchStartCountdownMs;
 static Int matchStartCountdownLastSecond = 0;
 
+// The service starts the match on its own clock, so a key still on its way gets this long before the launch goes ahead.
+static const UnsignedInt keyWaitMs = 5000;
+static UnsignedInt s_keyWaitStart = 0;
+static void (*s_startQuickMatch)() = nullptr;
+
+static Bool quickMatchKeysReady()
+{
+	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	GenOnlineAuthInterface* pAuth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+	NetworkMesh* pMesh = GenOnlineServicesManager::GetNetworkMesh();
+	GenOnlineGame* pGame = pLobbyInterface == nullptr ? nullptr : pLobbyInterface->GetCurrentGame();
+	if (pAuth == nullptr || pMesh == nullptr || pGame == nullptr)
+	{
+		return TRUE;
+	}
+
+	std::vector<int64_t> peers;
+	for (Int slot = 0; slot < MAX_SLOTS; ++slot)
+	{
+		const int64_t userID = pGame->getUserOfSlot(slot);
+		if (userID >= 0 && userID != pAuth->GetUserID())
+		{
+			peers.push_back(userID);
+		}
+	}
+	return pMesh->HasMatchKeysOf(peers);
+}
+
+static void tryQuickMatchStart()
+{
+	if (s_keyWaitStart == 0)
+	{
+		return;
+	}
+	const Bool ready = quickMatchKeysReady();
+	const UnsignedInt waitedMs = timeGetTime() - s_keyWaitStart;
+	if (!ready && waitedMs < keyWaitMs)
+	{
+		return;
+	}
+	if (!ready)
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[QUICKMATCH] Starting without every match key after %u ms", waitedMs);
+	}
+	s_keyWaitStart = 0;
+	if (s_startQuickMatch != nullptr)
+	{
+		s_startQuickMatch();
+	}
+}
+
 static const LadderInfo * getLadderInfo();
 static Bool selectedPlaylistLocksArmy();
 
@@ -841,6 +892,7 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 	matchFoundTimeoutStart = 0;
 	matchFoundTimeoutDurationMs = lobbyTimeoutMs;
 	matchStartCountdownLastSecond = 0;
+	s_keyWaitStart = 0;
 
 	delete TheNAT;
 	TheNAT = nullptr;
@@ -1199,7 +1251,13 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 				matchFoundTimeoutStart = 0;
 				matchStartCountdownLastSecond = 0;
 				NetworkLog(ELogVerbosity::LOG_DEBUG, "[QUICKMATCH] GOT START GAME EVENT");
+				const UnsignedInt now = timeGetTime();
+				s_keyWaitStart = now != 0 ? now : 1;
+				tryQuickMatchStart();
+			});
 
+		static auto startMatch = []()
+			{
 				if (!TheGenOnlineGame)
 				{
 					NetworkLog(ELogVerbosity::LOG_DEBUG, "[QUICKMATCH] NO GenOnline GAME INSTANCE");
@@ -1238,7 +1296,8 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 
 				*TheGenOnlineGame = *myGame;
 				TheGenOnlineGame->startGame(0);
-			});
+			};
+		s_startQuickMatch = startMatch;
 
 		pLobbyInterface->RegisterForJoinLobbyCallback([](EJoinLobbyResult result)
 			{
@@ -1465,6 +1524,7 @@ void GenOnlineQuickMatchMenuShutdown( WindowLayout *layout, void *userData )
 	selectedImage = unselectedImage = nullptr;
 	matchFoundTimeoutStart = 0;
 	matchStartCountdownLastSecond = 0;
+	s_keyWaitStart = 0;
 
 	isShuttingDown = true;
 
@@ -1607,6 +1667,7 @@ void GenOnlineQuickMatchMenuUpdate( WindowLayout * layout, void *userData)
 
 	/// @todo: MDC handle disconnects in-game the same way as Custom Match!
 
+	tryQuickMatchStart();
 	pollQueue();
 
 }

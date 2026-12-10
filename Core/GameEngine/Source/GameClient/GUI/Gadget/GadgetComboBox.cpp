@@ -699,7 +699,13 @@ WindowMsgHandledType GadgetComboBoxSystem( GameWindow *window, UnsignedInt msg,
 				if( comboData->editBox )
 				{
 					comboData->editBox->winSetPosition(  0,  0 );
+#if defined(GENONLINE)
+					// GenOnline @bugfix arcticdolphin 08/12/2026 A hidden drop-down button reserves no width, so the edit box closes the right side of the field.
+					const Bool arrowHidden = comboData->dropDownButton != nullptr && comboData->dropDownButton->winIsHidden();
+					comboData->editBox->winSetSize( arrowHidden ? width : width - dropDownSize.x, height );
+#else
 					comboData->editBox->winSetSize( width - dropDownSize.x, height );
+#endif
 				}
 			}
 			break;
