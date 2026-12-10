@@ -996,6 +996,28 @@ static Int optionAspectRatioOf(Int width, Int height)
 
 static void optionDesktopSize(Int &width, Int &height)
 {
+#if defined(SAGE_USE_SDL3)
+	// The GetMonitorInfo shim off Windows always reports 1920x1080. The SDL display mode list ends at the
+	// desktop size, so its largest entry is the desktop.
+	width = 0;
+	height = 0;
+	for (Int mode = 0; mode < TheDisplay->getDisplayModeCount(); ++mode)
+	{
+		Int xres = 0;
+		Int yres = 0;
+		Int bitDepth = 0;
+		TheDisplay->getDisplayModeDescription(mode, &xres, &yres, &bitDepth);
+		if (xres * yres > width * height)
+		{
+			width = xres;
+			height = yres;
+		}
+	}
+	if (width > 0 && height > 0)
+	{
+		return;
+	}
+#endif
 	MONITORINFO monitor = {sizeof(MONITORINFO)};
 	::GetMonitorInfo(::MonitorFromWindow(ApplicationHWnd, MONITOR_DEFAULTTOPRIMARY), &monitor);
 	width = monitor.rcMonitor.right - monitor.rcMonitor.left;
