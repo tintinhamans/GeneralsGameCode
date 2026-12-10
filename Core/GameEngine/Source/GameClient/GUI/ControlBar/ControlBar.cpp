@@ -1484,6 +1484,14 @@ void ControlBar::update()
 
 
 	// check flashing
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The update runs every render, so each flash frame of 10 base frames steps only once.
+	static UnsignedInt s_lastFlashFrame = ~0u;
+	const UnsignedInt flashFrame = TheGameClient->getFrame();
+	const Bool flashStep = flashFrame % ConvertBaseFramesToFrames(10) == 0 && flashFrame != s_lastFlashFrame;
+	if (flashStep)
+		s_lastFlashFrame = flashFrame;
+#endif
 	if( m_flash )
 	{
 		// go through all the command buttons to see which one needs to flash
@@ -1495,7 +1503,11 @@ void ControlBar::update()
 				const CommandButton *commandButton = (const CommandButton *)GadgetButtonGetData(button);
 				if( commandButton != nullptr )
 				{
+#if defined(GENONLINE)
+					if( commandButton->getFlashCount() > 0 && flashStep )
+#else
 					if( commandButton->getFlashCount() > 0 && TheGameClient->getFrame() % 10 == 0 )
+#endif
 					{
 						if( commandButton->getFlashCount() % 2 == 0 )
 						{

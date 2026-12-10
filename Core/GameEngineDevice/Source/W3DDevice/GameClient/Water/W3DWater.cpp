@@ -1267,7 +1267,12 @@ void WaterRenderObjClass::enableWaterGrid(Bool state)
 void WaterRenderObjClass::update()
 {
 	// TheSuperHackers @tweak The water movement time step is now decoupled from the render update.
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The water steps are authored per base frame.
+	const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio() / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 	const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+#endif
 
 	{
 		constexpr const Real MagicOffset = 0.0125f * 33 / 5000; ///< the work of top Munkees; do not question it

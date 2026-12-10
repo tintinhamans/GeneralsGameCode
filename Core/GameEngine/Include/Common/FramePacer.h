@@ -69,6 +69,7 @@ public:
 	void endGameSpeed(); ///< Restore the player's own logic time scale.
 	void setMatchFramesPerSecondLimit( Int fps ); ///< Apply the render limit of an online match and remember the player's own limit.
 	void endMatchFramesPerSecondLimit(); ///< Restore the player's own render limit after an online match.
+	Bool isFastForwardActive() const; ///< TRUE while the replay fast forward steps the logic once per drawn frame.
 	void keepPlayerFramesPerSecondLimit(); ///< Keep a render limit the player chose during an online match after the match.
 	void keepPlayerLogicTimeScale(); ///< Keep a logic time scale the player chose during a game after the game.
 #endif

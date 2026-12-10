@@ -332,7 +332,7 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 	m_createTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-	m_createTimestamp = TheGameClient->getFrameLegacy();
+	m_createTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 	m_createTimestamp = TheGameClient->getFrame();
 #endif
@@ -710,7 +710,8 @@ UnsignedInt Particle::getElapsedFrames() const
 	return TheGameLogic->getFrame() - m_createTimestamp;
 #else
 #if defined(GENONLINE)
-	return TheGameClient->getFrameLegacy() - m_createTimestamp;
+	// GenOnline @bugfix arcticdolphin 08/12/2026 Particle ages count the particle steps taken, so fast forward and catch up keep colour and alpha on their key frames.
+	return TheParticleSystemManager->getParticleStepFrame() - m_createTimestamp;
 #else
 	return TheGameClient->getFrame() - m_createTimestamp;
 #endif
@@ -1354,7 +1355,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	m_startTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-	m_startTimestamp = TheGameClient->getFrameLegacy();
+	m_startTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 	m_startTimestamp = TheGameClient->getFrame();
 #endif
@@ -2196,7 +2197,7 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 			m_startTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-			m_startTimestamp = TheGameClient->getFrameLegacy();
+			m_startTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 			m_startTimestamp = TheGameClient->getFrame();
 #endif
@@ -3280,6 +3281,7 @@ ParticleSystemManager::ParticleSystemManager()
 #if defined(GENONLINE)
 	m_particleBaseFrame = 0;
 	m_hasParticleBaseFrame = FALSE;
+	m_skippedBaseFrames = 0;
 #endif
 
 	m_particleCount = 0;
@@ -3369,7 +3371,9 @@ void ParticleSystemManager::reset()
 
 	m_drawnLogicFramePhase = 1.0f;
 #if defined(GENONLINE)
+	m_particleBaseFrame = 0;
 	m_hasParticleBaseFrame = FALSE;
+	m_skippedBaseFrames = 0;
 #endif
 
 	// leave templates as-is
@@ -3388,6 +3392,11 @@ void ParticleSystemManager::update()
 	if (m_hasParticleBaseFrame && baseFrame == m_particleBaseFrame)
 	{
 		return;
+	}
+	// GenOnline @bugfix arcticdolphin 10/12/2026 Base frames the logic ran ahead during catch up are not particle steps, so ages skip them.
+	if (m_hasParticleBaseFrame && baseFrame > m_particleBaseFrame + 1)
+	{
+		m_skippedBaseFrames += baseFrame - m_particleBaseFrame - 1;
 	}
 	m_particleBaseFrame = baseFrame;
 	m_hasParticleBaseFrame = TRUE;
