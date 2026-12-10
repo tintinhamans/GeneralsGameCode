@@ -1627,7 +1627,8 @@ FontCharsClass::Free_Glyph_Cache ()
 const FontCharsClassCharDataStruct *
 FontCharsClass::Get_Char_Data (WCHAR ch)
 {
-#if defined(__APPLE__)
+#if !defined(_WIN32)
+	// a 32-bit wchar_t can hold a character past the 16-bit tables below
 	if (ch < 0 || ch > 0xFFFF) {
 		ch = '?';
 	}
@@ -1668,6 +1669,12 @@ FontCharsClass::Get_Char_Data (WCHAR ch)
 const FontCharsClass *
 FontCharsClass::Get_Char_Font (WCHAR ch) const
 {
+#if !defined(_WIN32)
+	// same clamp as Get_Char_Data, so a substituted '?' is placed with the font that draws it
+	if (ch < 0 || ch > 0xFFFF) {
+		ch = '?';
+	}
+#endif
 	//
 	//	Characters outside the first 256 come from the alternate Unicode font, if there is one
 	//
