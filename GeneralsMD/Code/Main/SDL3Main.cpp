@@ -352,6 +352,11 @@ int main(int argc, char **argv)
 	{
 		windowFlags |= SDL_WINDOW_HIDDEN;
 	}
+#if defined(__linux__)
+	// On a scaled desktop the window is otherwise drawn at its size in points and the compositor stretches it.
+	// The game resolution then follows the window size in pixels, see W3DDisplay.
+	windowFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
 	GGC_TRACE("calling SDL_CreateWindow");
 	TheSDL3Window = SDL_CreateWindow(kWindowTitle, windowW, windowH, windowFlags);
 	if (TheSDL3Window == NULL)
@@ -373,7 +378,11 @@ int main(int argc, char **argv)
 	// TheSuperHackers @feature bobtista 08/06/2026 Enforce a minimum content size so a drag
 	// cannot shrink the window below what the fixed-resolution UI can lay out. SDL_SetWindowAspectRatio
 	// is avoided: on macOS its windowWillResize: delegate traps AppKit's live-resize loop.
+#if defined(__APPLE__)
+	// Only the macOS window can be dragged to a new size. Elsewhere the minimum, in points, would clamp the
+	// game's own windowed sizes on a scaled desktop, where 800x600 pixels is fewer than 800x600 points.
 	SDL_SetWindowMinimumSize(TheSDL3Window, kMinWindowWidth, kMinWindowHeight);
+#endif
 
 #if defined(_WIN32)
 	// TheSuperHackers @bugfix bobtista 04/12/2026 Engine and GenOnline code call Win32 window functions on ApplicationHWnd, so it holds the native window.

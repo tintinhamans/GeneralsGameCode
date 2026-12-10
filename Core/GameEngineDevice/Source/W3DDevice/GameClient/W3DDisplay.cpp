@@ -34,6 +34,7 @@
 static void drawFramerateBar();
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
+#include <cmath>
 #include <numeric>
 #include <algorithm>
 #include <functional>
@@ -621,19 +622,101 @@ inline Bool isResolutionSupported(const ResolutionDescClass &res)
 // setDisplayMode already snaps requests to the nearest real fullscreen mode.
 struct OptionsResolution { int w; int h; };
 
+extern SDL_Window *TheSDL3Window;
+
+// Sizes a window in game resolution units. On Linux the window has SDL_WINDOW_HIGH_PIXEL_DENSITY, so on a scaled
+// desktop the game resolution is the window size in pixels and SDL takes the size in points: divide by the density.
+// Elsewhere everything stays in points. SDL rounds, so read the real size back with GetGameWindowSize.
+static void SetGameWindowSize(int pixelW, int pixelH)
+{
+	float density = 1.0f;
+#if defined(__linux__)
+	const float windowDensity = SDL_GetWindowPixelDensity(TheSDL3Window);
+	if (windowDensity > 0.0f)
+	{
+		density = windowDensity;
+	}
+#endif
+	SDL_SetWindowSize(TheSDL3Window, (int)std::lround(pixelW / density), (int)std::lround(pixelH / density));
+}
+
+static void GetGameWindowSize(int *w, int *h)
+{
+#if defined(__linux__)
+	SDL_GetWindowSizeInPixels(TheSDL3Window, w, h);
+#else
+	SDL_GetWindowSize(TheSDL3Window, w, h);
+#endif
+}
+
+// One release log line with the window size in points and pixels next to what the game uses.
+static void LogGameWindow(const char *what, int gameW, int gameH)
+{
+	int pointW = 0, pointH = 0, pixelW = 0, pixelH = 0;
+	SDL_GetWindowSize(TheSDL3Window, &pointW, &pointH);
+	SDL_GetWindowSizeInPixels(TheSDL3Window, &pixelW, &pixelH);
+	DX8Wrapper::GenOnline_Log("[DISPLAY] %s: game %dx%d, window %dx%d points, %dx%d pixels, density %.2f, fullscreen %d",
+		what, gameW, gameH, pointW, pointH, pixelW, pixelH, SDL_GetWindowPixelDensity(TheSDL3Window),
+		(SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_FULLSCREEN) != 0 ? 1 : 0);
+}
+
+// The desktop size in game resolution units (pixels on Linux, points elsewhere).
+static bool GetGameDesktopSize(int *w, int *h)
+{
+	const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(TheSDL3Window));
+	if (desktop == nullptr || desktop->w <= 0 || desktop->h <= 0)
+	{
+		return false;
+	}
+	float density = 1.0f;
+#if defined(__linux__)
+	density = desktop->pixel_density > 0.0f ? desktop->pixel_density : 1.0f;
+#endif
+	*w = (int)std::lround(desktop->w * density);
+	*h = (int)std::lround(desktop->h * density);
+	return true;
+}
+
+// Exclusive fullscreen at the closest mode to a game size; the desktop size itself uses the desktop mode. Returns the
+// size the chosen mode gives, which a size that is not a real mode snaps to. It is known before the window applies the
+// mode: a hidden window, or Wayland, applies it later, so reading the window back right away gets the old size.
+static void SetGameFullscreenMode(int &xres, int &yres)
+{
+	const SDL_DisplayID display = SDL_GetDisplayForWindow(TheSDL3Window);
+	SDL_DisplayMode mode;
+	bool isDesktopSize = false;
+#if defined(__linux__)
+	// The native size in pixels is the desktop itself; a mode search would match it in points. The other
+	// modes report a density of 1 (Wayland emulates them), so they are searched with the size as it is.
+	int desktopW = 0;
+	int desktopH = 0;
+	isDesktopSize = GetGameDesktopSize(&desktopW, &desktopH) && desktopW == xres && desktopH == yres;
+#endif
+	if (isDesktopSize)
+	{
+		SDL_SetWindowFullscreenMode(TheSDL3Window, nullptr);
+	}
+	else if (SDL_GetClosestFullscreenDisplayMode(display, xres, yres, 0.0f, false, &mode))
+	{
+		SDL_SetWindowFullscreenMode(TheSDL3Window, &mode);
+		xres = (int)std::lround(mode.w * mode.pixel_density);
+		yres = (int)std::lround(mode.h * mode.pixel_density);
+	}
+	else
+	{
+		SDL_SetWindowFullscreenMode(TheSDL3Window, nullptr);
+	}
+	SDL_SetWindowFullscreen(TheSDL3Window, true);
+	SDL_SyncWindow(TheSDL3Window);
+}
+
 static int Build_Options_Resolution_List(OptionsResolution * out, int cap)
 {
-	extern SDL_Window *TheSDL3Window;
 	int maxW = 1920;
 	int maxH = 1080;
 	if (TheSDL3Window != nullptr)
 	{
-		const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(TheSDL3Window));
-		if (desktop != nullptr)
-		{
-			maxW = desktop->w;
-			maxH = desktop->h;
-		}
+		GetGameDesktopSize(&maxW, &maxH);
 	}
 	static const OptionsResolution standard[] = {
 		{ 800, 600 }, { 1024, 768 }, { 1152, 864 }, { 1280, 720 }, { 1280, 800 },
@@ -664,6 +747,14 @@ static int Build_Options_Resolution_List(OptionsResolution * out, int cap)
 		++n;
 	}
 	DEBUG_LOG(("Options resolution list: %d entries (desktop %dx%d)", n, maxW, maxH));
+	static int loggedW = 0;
+	static int loggedH = 0;
+	if (maxW != loggedW || maxH != loggedH)  // the menus ask for this list often, log it once per desktop size
+	{
+		DX8Wrapper::GenOnline_Log("[DISPLAY] resolution list: %d entries, largest %dx%d (the desktop)", n, maxW, maxH);
+		loggedW = maxW;
+		loggedH = maxH;
+	}
 	return n;
 }
 #endif
@@ -783,8 +874,19 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 		if (windowed)
 		{
 			SDL_SetWindowFullscreen(TheSDL3Window, false);
-			SDL_SetWindowSize(TheSDL3Window, xres, yres);
+			SetGameWindowSize((int)xres, (int)yres);
 			SDL_SyncWindow(TheSDL3Window);
+#if defined(__linux__)
+			// the pixel size after rounding through points is the size bgfx renders, so the game uses it
+			int realW = 0;
+			int realH = 0;
+			GetGameWindowSize(&realW, &realH);
+			if (realW > 0 && realH > 0)
+			{
+				xres = (UnsignedInt)realW;
+				yres = (UnsignedInt)realH;
+			}
+#endif
 		}
 		else
 		{
@@ -793,19 +895,16 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 			// with nullptr (desktop fullscreen), which forces native resolution. Select the
 			// closest real fullscreen mode for the requested size and switch to exclusive
 			// fullscreen so non-native resolutions actually mode-switch and fill the screen.
-			const SDL_DisplayID display = SDL_GetDisplayForWindow(TheSDL3Window);
-			SDL_DisplayMode mode;
-			if (SDL_GetClosestFullscreenDisplayMode(display, (int)xres, (int)yres, 0.0f, false, &mode))
-			{
-				SDL_SetWindowFullscreenMode(TheSDL3Window, &mode);
-			}
-			else
-			{
-				SDL_SetWindowFullscreenMode(TheSDL3Window, nullptr);
-			}
-			SDL_SetWindowFullscreen(TheSDL3Window, true);
-			SDL_SyncWindow(TheSDL3Window);
+			int modeW = (int)xres;
+			int modeH = (int)yres;
+			SetGameFullscreenMode(modeW, modeH);
+#if defined(__linux__)
+			// the size of the mode SDL switches to is the size bgfx renders, so the game uses it
+			xres = (UnsignedInt)modeW;
+			yres = (UnsignedInt)modeH;
+#endif
 		}
+		LogGameWindow(windowed ? "mode change, windowed" : "mode change, fullscreen", (int)xres, (int)yres);
 	}
 #endif
 	if (WW3D_ERROR_OK == WW3D::Set_Device_Resolution(xres,yres,bitdepth,windowed,true))
@@ -1224,25 +1323,52 @@ void W3DDisplay::init()
 						SDL_SetWindowFullscreen(TheSDL3Window, false);
 						SDL_SyncWindow(TheSDL3Window);
 					}
-					SDL_SetWindowSize(TheSDL3Window, getWidth(), getHeight());
+					SetGameWindowSize((int)getWidth(), (int)getHeight());
 					// TheSuperHackers @bugfix bobtista 25/06/2026 Re-center after resizing: SDL_SetWindowSize
 					// keeps the top-left corner, so growing from the default window size leaves the window
 					// off-center (and partly off-screen at larger resolutions).
 					SDL_SetWindowPosition(TheSDL3Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 					SDL_SyncWindow(TheSDL3Window);
 				}
+#if !defined(__linux__)
 				else
+#endif
 				{
-					int wPts = 0, hPts = 0;
-					SDL_GetWindowSize(TheSDL3Window, &wPts, &hPts);
-					if (wPts > 0 && hPts > 0)
+#if defined(__linux__)
+					// Fullscreen starts at the desktop size; switch to the saved resolution when it is another one,
+					// or the choice from the options never survives a restart.
+					int startW = 0, startH = 0;
+					GetGameWindowSize(&startW, &startH);
+					bool switched = false;
+					if (!TheGlobalData->m_windowed && getWidth() > 0 && getHeight() > 0
+						&& ((int)getWidth() != startW || (int)getHeight() != startH))
 					{
-						setWidth(wPts);
-						setHeight(hPts);
-						TheWritableGlobalData->m_xResolution = wPts;
-						TheWritableGlobalData->m_yResolution = hPts;
+						int modeW = (int)getWidth();
+						int modeH = (int)getHeight();
+						SetGameFullscreenMode(modeW, modeH);
+						// the window is still hidden and applies the mode when shown, so take the mode's size now
+						setWidth(modeW);
+						setHeight(modeH);
+						TheWritableGlobalData->m_xResolution = modeW;
+						TheWritableGlobalData->m_yResolution = modeH;
+						switched = true;
+					}
+					if (!switched)
+#endif
+					{
+						// Linux takes the real pixel size in windowed mode too: sizing through points can round it
+						int wPts = 0, hPts = 0;
+						GetGameWindowSize(&wPts, &hPts);
+						if (wPts > 0 && hPts > 0)
+						{
+							setWidth(wPts);
+							setHeight(hPts);
+							TheWritableGlobalData->m_xResolution = wPts;
+							TheWritableGlobalData->m_yResolution = hPts;
+						}
 					}
 				}
+				LogGameWindow("startup", (int)getWidth(), (int)getHeight());
 			}
 #endif
 #if defined(GENONLINE)

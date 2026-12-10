@@ -53,9 +53,11 @@ private:
 	void handleMouseWheelEvent(const SDL_MouseWheelEvent &event);
 	void handleWindowEvent(const SDL_WindowEvent &event);
 	void updateTextInputState();
+	void rebuildLayoutsWhenIdle();
 
 	SDL_Window *m_sdlWindow;
 	Bool m_textInputActive;
+	bool m_layoutsNeedRebuild; ///< the resolution followed the window; the menus rebuild once the shell is idle
 };
 
 #endif

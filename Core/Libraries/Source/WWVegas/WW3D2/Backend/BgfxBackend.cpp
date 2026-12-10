@@ -61,6 +61,7 @@
 #include <filesystem>
 #include <string>
 
+#include <chrono>
 #include <unordered_map>
 
 #include "Lib/Profile.h"
@@ -2327,7 +2328,12 @@ static bool GetBackendWindowSize(void *window, int &width, int &height)
     if (window != nullptr)
     {
         SDL_Window *sdlWindow = static_cast<SDL_Window *>(window);
+#if defined(__linux__)
+        // The Linux window has SDL_WINDOW_HIGH_PIXEL_DENSITY, so the swapchain is the window size in pixels.
+        SDL_GetWindowSizeInPixels(sdlWindow, &width, &height);
+#else
         SDL_GetWindowSize(sdlWindow, &width, &height);
+#endif
         if (width <= 0 || height <= 0)
         {
             SDL_GetWindowSizeInPixels(sdlWindow, &width, &height);
@@ -4272,6 +4278,7 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     g_device.presentOffsetX = 0;
     g_device.presentOffsetY = 0;
     g_device.letterboxActive = false;
+    DX8Wrapper::GenOnline_Log("[DISPLAY] bgfx starts at %dx%d", g_device.width, g_device.height);
     WWDEBUG_SAY(("[BgfxBackend] Using main game window %p (%dx%d) for bgfx.",
                  g_device.window, g_device.width, g_device.height));
 
@@ -5914,6 +5921,15 @@ void BgfxBackend::Begin_Scene()
                 WWDEBUG_SAY(("[BgfxBackend] Present resize: swap %dx%d -> %dx%d, content %dx%d -> %dx%d, letterbox=%d.",
                              g_device.swapWidth, g_device.swapHeight, sw, sh,
                              g_device.width, g_device.height, cw, ch, (int)active));
+                // the real rendered size, for checking the resolution on scaled desktops from a release log;
+                // at most once a second, as a live window drag on macOS changes the size every frame
+                static std::chrono::steady_clock::time_point s_lastSizeLog;
+                const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+                if (now - s_lastSizeLog >= std::chrono::seconds(1))
+                {
+                    s_lastSizeLog = now;
+                    DX8Wrapper::GenOnline_Log("[DISPLAY] bgfx renders %dx%d (swapchain %dx%d, letterbox %d)", cw, ch, sw, sh, (int)active);
+                }
                 if (contentChanged)
                 {
                     DestroySceneFramebuffer();
