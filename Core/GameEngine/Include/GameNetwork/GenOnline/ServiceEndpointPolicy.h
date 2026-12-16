@@ -30,9 +30,9 @@ std::vector<std::string> MatchDataProxyHosts();
 std::string ThroughMatchDataProxy(const std::string& signedURL, const std::string& proxyHost);
 // The token issuer the service at origin must announce, without a trailing slash
 std::string SignInIssuer(const std::string& origin);
-// The hosts the sign-in of the service at origin is tried on in order: the sign-in mirror of a mirror route, then the issuer
+// The bases the game reaches the sign-in of the service at origin on, in order: the mirror route's own sign-in base, then the issuer
 std::vector<std::string> SignInHosts(const std::string& origin);
-// The discovery document on a host from SignInHosts
+// The discovery document on a base from SignInHosts
 std::string SignInDiscoveryURL(const std::string& signInHost);
 // An endpoint of the discovery document on the issuer moved to signInHost, any other endpoint unchanged
 std::string ThroughSignInHost(const std::string& endpoint, const std::string& issuer, const std::string& signInHost);

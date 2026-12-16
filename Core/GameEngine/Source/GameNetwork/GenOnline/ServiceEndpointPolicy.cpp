@@ -161,14 +161,13 @@ std::string SignInIssuer(const std::string& origin)
 std::vector<std::string> SignInHosts(const std::string& origin)
 {
 	const std::string issuer = SignInIssuer(origin);
-	// A mirror route tries the sign-in on its own network first, live as login.go.example for api.go.example.
+	// A mirror route tries the sign-in through its own host first. A live mirror forwards /login to the live sign-in host.
 	std::string mirror;
 	if (issuer == LIVE_SIGN_IN_HOST)
 	{
 		static const std::string livePrefix = "api.go.";
-		const std::string host = RouteHost(origin);
-		if (host.compare(0, livePrefix.size(), livePrefix) == 0)
-			mirror = "https://login." + host.substr(4);
+		if (RouteHost(origin).compare(0, livePrefix.size(), livePrefix) == 0)
+			mirror = origin + "/login";
 	}
 	else if (issuer != origin)
 		mirror = origin;

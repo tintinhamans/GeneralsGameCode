@@ -440,8 +440,7 @@ void GenOnlineSignIn::Discover(const std::string& origin, const std::vector<std:
 			}
 			else if (ParseOpenIdConfiguration(strBody, issuer, issuer, configuration, result.error))
 			{
-				// A mirror route calls the sign-in service on the host that answered, since the issuer host may be blocked on its network.
-				configuration.authorization_endpoint = ServiceConnection::ThroughSignInHost(configuration.authorization_endpoint, issuer, host);
+				// Only the game calls through the base that answered, the browser keeps the issuer host where the providers send the player back.
 				configuration.token_endpoint = ServiceConnection::ThroughSignInHost(configuration.token_endpoint, issuer, host);
 				configuration.revocation_endpoint = ServiceConnection::ThroughSignInHost(configuration.revocation_endpoint, issuer, host);
 				m_discovery = configuration;
