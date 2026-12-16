@@ -1442,13 +1442,16 @@ void SkirmishGameOptionsMenuInit( WindowLayout *layout, void *userData )
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 11/12/2026 The game has the slots of the layout the shell opened.
 	const Int layoutSlots = GenOnlineLayoutSlotCount(layout->getFilename().str());
-	TheSkirmishGameInfo->setSlotCount(layoutSlots);
 	s_skirmishLayout = layout;
 #endif
   Int localIP = TheSkirmishGameInfo->getSlot(0)->getIP();
 	TheSkirmishGameInfo->setLocalIP(localIP);
 
   TheSkirmishGameInfo->enterGame();
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 16/12/2026 The slot count is set after entering the game, whose reset sets it back to 8.
+	TheSkirmishGameInfo->setSlotCount(layoutSlots);
+#endif
 
   EnableSlotListUpdates(FALSE);
 	//initialize the gadgets
