@@ -416,32 +416,45 @@ void GenOnlineSignIn::WithDiscovery(const std::string& origin, int attempt, std:
 		return;
 	}
 
-	const std::string url = ServiceConnection::SignInDiscoveryURL(origin);
+	Discover(origin, ServiceConnection::SignInHosts(origin), 0, attempt, next);
+}
+
+void GenOnlineSignIn::Discover(const std::string& origin, const std::vector<std::string>& hosts, size_t index, int attempt, std::function<void()> next)
+{
+	const std::string host = hosts[index];
+	const std::string url = ServiceConnection::SignInDiscoveryURL(host);
 	std::map<std::string, std::string> headers;
 	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendGETRequest(url.c_str(), EIPProtocolVersion::DONT_CARE, headers,
-		[this, attempt, origin, next](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
+		[this, attempt, origin, hosts, index, host, next](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
 		{
 			if (attempt != m_attempt)
 			{
 				return;
 			}
 			Result result;
+			const std::string issuer = ServiceConnection::SignInIssuer(origin);
+			OpenIdConfiguration configuration;
 			if (!bSuccess || statusCode != 200)
 			{
-				result.error = "the discovery document answered " + std::to_string(statusCode);
-				Finish(attempt, result);
-				return;
+				result.error = "the discovery document on " + host + " answered " + std::to_string(statusCode);
 			}
-			OpenIdConfiguration configuration;
-			const std::string issuer = ServiceConnection::SignInIssuer(origin);
-			if (!ParseOpenIdConfiguration(strBody, issuer, issuer, configuration, result.error))
+			else if (ParseOpenIdConfiguration(strBody, issuer, issuer, configuration, result.error))
 			{
-				Finish(attempt, result);
+				// A mirror route calls the sign-in service on the host that answered, since the issuer host may be blocked on its network.
+				configuration.authorization_endpoint = ServiceConnection::ThroughSignInHost(configuration.authorization_endpoint, issuer, host);
+				configuration.token_endpoint = ServiceConnection::ThroughSignInHost(configuration.token_endpoint, issuer, host);
+				configuration.revocation_endpoint = ServiceConnection::ThroughSignInHost(configuration.revocation_endpoint, issuer, host);
+				m_discovery = configuration;
+				m_discoveredOrigin = origin;
+				next();
 				return;
 			}
-			m_discovery = configuration;
-			m_discoveredOrigin = origin;
-			next();
+			if (index + 1 < hosts.size())
+			{
+				Discover(origin, hosts, index + 1, attempt, next);
+				return;
+			}
+			Finish(attempt, result);
 		});
 }
 

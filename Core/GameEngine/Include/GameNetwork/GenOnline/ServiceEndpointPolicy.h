@@ -30,8 +30,12 @@ std::vector<std::string> MatchDataProxyHosts();
 std::string ThroughMatchDataProxy(const std::string& signedURL, const std::string& proxyHost);
 // The token issuer the service at origin must announce, without a trailing slash
 std::string SignInIssuer(const std::string& origin);
-// The discovery document of the service at origin, read from its issuer so the browser sign-in runs on the host the providers know
-std::string SignInDiscoveryURL(const std::string& origin);
+// The hosts the sign-in of the service at origin is tried on in order: the sign-in mirror of a mirror route, then the issuer
+std::vector<std::string> SignInHosts(const std::string& origin);
+// The discovery document on a host from SignInHosts
+std::string SignInDiscoveryURL(const std::string& signInHost);
+// An endpoint of the discovery document on the issuer moved to signInHost, any other endpoint unchanged
+std::string ThroughSignInHost(const std::string& endpoint, const std::string& issuer, const std::string& signInHost);
 std::string RouteHost(const std::string& route);
 // https and wss on the base host and port, http and ws instead when the base is http on a loopback host
 bool IsTrustedServiceURL(const std::string& url, const std::string& base, bool websocket);

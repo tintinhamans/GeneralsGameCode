@@ -26,6 +26,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 class LoopbackListener;
 
@@ -74,6 +75,7 @@ public:
 
 private:
 	void WithDiscovery(const std::string& origin, int attempt, std::function<void()> next);
+	void Discover(const std::string& origin, const std::vector<std::string>& hosts, size_t index, int attempt, std::function<void()> next);
 	void OpenBrowser(int attempt);
 	void ExchangeCode(const std::string& code, int attempt);
 	void PostTokenForm(const GenOnlineRealtime::FormFields& form, int attempt);

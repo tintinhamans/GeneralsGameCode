@@ -143,21 +143,50 @@ std::string ThroughMatchDataProxy(const std::string& signedURL, const std::strin
 	return scheme + proxyHost + path;
 }
 
+static const char* const LIVE_SIGN_IN_HOST = "https://login.generals.online";
+
 std::string SignInIssuer(const std::string& origin)
 {
-	// Live issues its tokens from its sign-in host, every other service issues them from its own origin.
+	// Live issues its tokens from its sign-in host, test from its main route, every other service from its own origin.
 	ServiceConnectionSettings automatic;
-	for (const std::string& route : BootstrapRoutes("live", automatic))
+	for (const std::string environment : {"live", "test"})
 	{
-		if (route == origin)
-			return "https://login.generals.online";
+		const std::vector<std::string> routes = BootstrapRoutes(environment, automatic);
+		if (std::find(routes.begin(), routes.end(), origin) != routes.end())
+			return environment == "live" ? LIVE_SIGN_IN_HOST : routes.front();
 	}
 	return origin;
 }
 
-std::string SignInDiscoveryURL(const std::string& origin)
+std::vector<std::string> SignInHosts(const std::string& origin)
 {
-	return SignInIssuer(origin) + "/.well-known/openid-configuration";
+	const std::string issuer = SignInIssuer(origin);
+	// A mirror route tries the sign-in on its own network first, live as login.go.example for api.go.example.
+	std::string mirror;
+	if (issuer == LIVE_SIGN_IN_HOST)
+	{
+		static const std::string livePrefix = "api.go.";
+		const std::string host = RouteHost(origin);
+		if (host.compare(0, livePrefix.size(), livePrefix) == 0)
+			mirror = "https://login." + host.substr(4);
+	}
+	else if (issuer != origin)
+		mirror = origin;
+	if (mirror.empty())
+		return {issuer};
+	return {mirror, issuer};
+}
+
+std::string SignInDiscoveryURL(const std::string& signInHost)
+{
+	return signInHost + "/.well-known/openid-configuration";
+}
+
+std::string ThroughSignInHost(const std::string& endpoint, const std::string& issuer, const std::string& signInHost)
+{
+	if (endpoint.compare(0, issuer.size() + 1, issuer + "/") != 0)
+		return endpoint;
+	return signInHost + endpoint.substr(issuer.size());
 }
 
 std::string RouteHost(const std::string& route)
