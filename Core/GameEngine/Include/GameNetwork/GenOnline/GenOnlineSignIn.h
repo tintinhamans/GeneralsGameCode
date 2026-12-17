@@ -40,6 +40,12 @@ public:
 		InvalidGrant,
 		// The player cancelled, or the browser reported access_denied.
 		Cancelled,
+		// The player declined the sign-in on the other device.
+		Denied,
+		// The code for the other device ran out before the player confirmed it.
+		Expired,
+		// The server offers no sign-in on another device.
+		Unsupported,
 		Failed,
 	};
 
@@ -52,6 +58,18 @@ public:
 
 	typedef std::function<void(const Result& result)> DoneFn;
 
+	// What the player needs to confirm the sign-in on another device.
+	struct DeviceCode
+	{
+		std::string userCode;
+		std::string verificationUri;
+		// The address with the user code in it, for the QR code. Equal to verificationUri when the server sends none.
+		std::string verificationUriComplete;
+		int64_t expiresInSeconds = 0;
+	};
+
+	typedef std::function<void(const DeviceCode& code)> DeviceCodeFn;
+
 	GenOnlineSignIn();
 	~GenOnlineSignIn();
 
@@ -60,6 +78,10 @@ public:
 	// promptLogin shows the sign-in form even when the browser is still signed in, for another account.
 	void Start(const std::string& origin, DoneFn done, bool promptLogin = false);
 
+	// Signs in on another device with the device authorization grant (RFC 8628). codeReady runs once with the code to show,
+	// then the game polls the token endpoint until the player confirmed, declined or the code ran out.
+	void StartOnDevice(const std::string& origin, DeviceCodeFn codeReady, DoneFn done);
+
 	// Exchanges a refresh token for new tokens. The refresh token rotates on every use.
 	void Refresh(const std::string& origin, const std::string& refreshToken, DoneFn done);
 
@@ -67,7 +89,7 @@ public:
 	// A standby answer sends the request again. The send callback runs before each send.
 	void Revoke(const std::string& origin, const std::string& refreshToken, std::function<void()> done = nullptr, std::function<void()> onSend = nullptr);
 
-	// Drops the running sign-in or refresh. Its callback never runs.
+	// Drops the running sign-in, device poll or refresh. Its callback never runs.
 	void Cancel();
 
 
@@ -77,6 +99,9 @@ private:
 	void WithDiscovery(const std::string& origin, int attempt, std::function<void()> next);
 	void Discover(const std::string& origin, const std::vector<std::string>& hosts, size_t index, int attempt, std::function<void()> next);
 	void OpenBrowser(int attempt);
+	void RequestDeviceCode(int attempt, DeviceCodeFn codeReady);
+	void PollDevice(int attempt);
+	void TickDevice();
 	void ExchangeCode(const std::string& code, int attempt);
 	void PostTokenForm(const GenOnlineRealtime::FormFields& form, int attempt);
 	void Finish(int attempt, const Result& result);
@@ -93,4 +118,9 @@ private:
 	// The running sign-in went through the browser, so a success brings the game window back to the front.
 	bool m_viaBrowser = false;
 	bool m_promptLogin = false;
+	std::string m_deviceCode;
+	int m_deviceIntervalSeconds = 0;
+	int64_t m_deviceNextPoll = -1;
+	int64_t m_deviceDeadline = -1;
+	bool m_devicePollInFlight = false;
 };
