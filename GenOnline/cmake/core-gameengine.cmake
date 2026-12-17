@@ -214,6 +214,7 @@ list(APPEND GAMEENGINE_SRC
     Include/GameNetwork/GenOnline/Realtime/RealtimeProtocol.h
     Include/GameNetwork/GenOnline/Realtime/RealtimeSignIn.h
     Include/GameNetwork/GenOnline/GenOnlineSignIn.h
+    Include/GameNetwork/GenOnline/GenOnlineQRCode.h
     Include/GameNetwork/GenOnline/GenOnlineRealtimeBridge.h
     Include/GameNetwork/GenOnline/WifiLowLatency.h
     Include/GameNetwork/GenOnline/GenOnlineSlots.h
@@ -251,6 +252,9 @@ list(APPEND GAMEENGINE_SRC
     Source/GameNetwork/GenOnline/GenOnlineAnticheatKind.cpp
     Source/GameNetwork/GenOnline/GenOnlineAuth.cpp
     Source/GameNetwork/GenOnline/GenOnlineSignIn.cpp
+    Source/GameNetwork/GenOnline/GenOnlineQRCode.cpp
+    Source/GameNetwork/GenOnline/Vendor/qrcodegen/qrcodegen.cpp
+    Source/GameNetwork/GenOnline/Vendor/qrcodegen/qrcodegen.hpp
     Source/GameNetwork/GenOnline/GenOnlineRealtimeBridge.cpp
     Source/GameNetwork/GenOnline/GenOnlineLobbyInterface.cpp
     Source/GameNetwork/GenOnline/GenOnlineMainMenuUtils.cpp
