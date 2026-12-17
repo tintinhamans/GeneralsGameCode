@@ -121,7 +121,6 @@ struct Dialog
 
 	// Connection page
 	Page connectionReturn = Page::Accounts;
-	Bool serverEditable = FALSE;
 	Bool showServer = FALSE;
 	Bool connectionTested = FALSE;
 	// The address entries show what the choice resolves to while they cannot be edited, what was typed for Custom is kept meanwhile.
@@ -801,10 +800,10 @@ void refreshConnection()
 	{
 		s_dialog.serverCustomText = narrow(GadgetTextEntryGetText(s_dialog.serverAddress));
 	}
-	s_dialog.serverEntryCustom = s_dialog.serverEditable && server == 1;
+	s_dialog.serverEntryCustom = s_dialog.showServer && server == 1;
 	GadgetTextEntrySetText(s_dialog.serverAddress, wide(server == 1 ? s_dialog.serverCustomText : automaticServerHost()));
-	s_dialog.server->winEnable(s_dialog.serverEditable);
-	s_dialog.serverAddress->winEnable(s_dialog.serverEditable && server == 1);
+	s_dialog.server->winEnable(s_dialog.showServer);
+	s_dialog.serverAddress->winEnable(s_dialog.showServer && server == 1);
 }
 
 // the Windows proxy policy is looked up on a worker thread, pollSystemProxy picks the result up
@@ -843,8 +842,6 @@ void openConnection(Page returnTo)
 	const GenOnlineAccounts::SavedAccount *account = selectedAccount();
 	// The account cards stand for several servers, so only the proxy shows there.
 	s_dialog.showServer = returnTo != Page::Accounts;
-	// A saved account keeps the server its login belongs to, only a new account picks one.
-	s_dialog.serverEditable = s_dialog.showServer && account == nullptr;
 	const GenOnlineAccounts::ServerChoice server = account != nullptr ? account->server : pAuth->GetNewAccountServer();
 
 	GadgetStaticTextSetText(s_dialog.status, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSignInConnectionTitle", L"Connection"));
@@ -861,15 +858,12 @@ void openConnection(Page returnTo)
 	setCancelText("GUI:Back", L"Back");
 
 	UnicodeString note = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSignInProxyNote", L"The proxy applies to every account on this PC.");
-	if (s_dialog.showServer && !s_dialog.serverEditable)
+	if (s_dialog.showServer)
 	{
 		note.concat(L" ");
-		note.concat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSignInServerNote", L"This account keeps the server it was added with. Add an account to sign in on another server."));
-	}
-	else if (s_dialog.serverEditable)
-	{
-		note.concat(L" ");
-		note.concat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSignInNewServerNote", L"The new account keeps this server."));
+		note.concat(account != nullptr
+			? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSignInServerNote", L"Each account keeps its own server. After a change of server the account signs in again.")
+			: TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSignInNewServerNote", L"The new account keeps this server."));
 	}
 	GadgetStaticTextSetText(s_dialog.connectionNote, note);
 
@@ -921,7 +915,7 @@ bool readConnection(ServiceConnectionSettings &settings, std::string &error)
 		settings.proxyURL.clear();
 		error.clear();
 	}
-	if (!s_dialog.serverEditable)
+	if (!s_dialog.showServer)
 	{
 		return true;
 	}
@@ -996,8 +990,9 @@ void saveConnection(Bool test)
 		return;
 	}
 	s_dialog.connectionTested = FALSE;
-	if (!GenOnlineServicesManager::Settings.Network_SaveConnectionSettings(edited, error)
-		|| (s_dialog.serverEditable && !pAuth->SetNewAccountServer(GenOnlineAccounts::ServerOf(edited), error)))
+	// The server goes first, so a login of the old server is revoked while the route still leads there.
+	if ((s_dialog.showServer && !pAuth->SetSelectedServer(GenOnlineAccounts::ServerOf(edited), error))
+		|| !GenOnlineServicesManager::Settings.Network_SaveConnectionSettings(edited, error))
 	{
 		GadgetStaticTextSetText(s_dialog.connectionNote, wide(error));
 		return;

@@ -125,7 +125,7 @@ TEST(GenOnlineAccounts, RoundTripsThroughJson)
 
 TEST(GenOnlineAccounts, ReadingDropsBrokenEntries)
 {
-	const AccountList read = FromJson(R"({"default":9,"accounts":[{"id":1,"user_id":1,"refresh_token":"","server_mode":"automatic"},)"
+	const AccountList read = FromJson(R"({"default":9,"accounts":[{"id":1,"user_id":0,"refresh_token":"","server_mode":"automatic"},)"
 		R"({"id":2,"user_id":2,"refresh_token":"t","server_mode":"other"},{"id":3,"user_id":3,"refresh_token":"t","server_mode":"automatic"},)"
 		R"({"id":3,"user_id":4,"refresh_token":"t","server_mode":"automatic"},{"id":5,"user_id":5,"refresh_token":"t","server_mode":"automatic"},)"
 		R"({"id":6,"user_id":6,"refresh_token":"t","server_mode":"automatic"}]})");
@@ -133,6 +133,37 @@ TEST(GenOnlineAccounts, ReadingDropsBrokenEntries)
 	EXPECT_NE(read.accounts[0].id, read.accounts[1].id);
 	EXPECT_EQ(read.defaultId, 0);
 	EXPECT_TRUE(FromJson("not json").accounts.empty());
+}
+
+TEST(GenOnlineAccounts, ChangingTheServerDropsTheLoginButKeepsTheAccount)
+{
+	AccountList list;
+	SavedAccount account = Account(1, "One", 100, "t1");
+	account.permissionTicket = "ticket";
+	const int id = Upsert(list, account, 0);
+	SetDefault(list, id);
+
+	EXPECT_FALSE(ChangeServer(list, id, ServerChoice()));
+	EXPECT_EQ(Find(list, id)->refreshToken, "t1");
+	ASSERT_TRUE(ChangeServer(list, id, Custom("https://server.example")));
+	EXPECT_EQ(Find(list, id)->server, Custom("https://server.example"));
+	EXPECT_TRUE(Find(list, id)->refreshToken.empty());
+	EXPECT_TRUE(Find(list, id)->permissionTicket.empty());
+	EXPECT_FALSE(ChangeServer(list, 99, ServerChoice()));
+
+	const AccountList read = FromJson(ToJson(list));
+	ASSERT_EQ(read.accounts.size(), 1u);
+	EXPECT_EQ(DefaultAccount(read)->displayName, "One");
+	EXPECT_EQ(DefaultAccount(read)->server, Custom("https://server.example"));
+}
+
+TEST(GenOnlineAccounts, AnAutomaticAccountKeepsNoServerAddress)
+{
+	SavedAccount account = Account(1, "One", 100, "t1");
+	account.server.address = "https://api.mirror.example";
+	AccountList list;
+	Upsert(list, account, 0);
+	EXPECT_TRUE(FromJson(ToJson(list)).accounts[0].server.address.empty());
 }
 
 #if defined(_WIN32)

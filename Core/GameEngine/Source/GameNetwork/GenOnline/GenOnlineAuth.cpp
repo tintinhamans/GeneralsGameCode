@@ -256,7 +256,7 @@ void GenOnlineAuthInterface::SelectDefaultAccount()
 	}
 }
 
-bool GenOnlineAuthInterface::SetNewAccountServer(const GenOnlineAccounts::ServerChoice& server, std::string& error)
+bool GenOnlineAuthInterface::SetSelectedServer(const GenOnlineAccounts::ServerChoice& server, std::string& error)
 {
 	error.clear();
 	GenOnlineAccounts::ServerChoice normalized = server;
@@ -268,12 +268,41 @@ bool GenOnlineAuthInterface::SetNewAccountServer(const GenOnlineAccounts::Server
 	{
 		normalized = GenOnlineAccounts::ServerChoice();
 	}
-	if (m_selectedAccountId == 0 && !ApplyServer(normalized, error))
+	if (m_selectedAccountId == 0)
 	{
+		if (!ApplyServer(normalized, error))
+		{
+			return false;
+		}
+		m_newAccountServer = normalized;
+		return true;
+	}
+	const GenOnlineAccounts::SavedAccount* account = GenOnlineAccounts::Find(m_accounts, m_selectedAccountId);
+	if (account == nullptr)
+	{
+		error = "The account is no longer saved.";
 		return false;
 	}
-	m_newAccountServer = normalized;
-	return true;
+	if (account->server == normalized)
+	{
+		return ApplyServer(normalized, error);
+	}
+	if (IsLoggedIn())
+	{
+		error = "Sign out before you change the server of this account.";
+		return false;
+	}
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "LOGIN: Moving a saved account to another server, it signs in again there");
+	const std::string strRefreshToken = account->refreshToken;
+	const bool bRevoke = account->server == GenOnlineAccounts::ServerOf(GenOnlineServicesManager::Settings.Network_GetConnectionSettings())
+		&& !ServiceOrigin().empty() && !strRefreshToken.empty();
+	if (bRevoke)
+	{
+		m_pSignIn->Revoke(ServiceOrigin(), strRefreshToken);
+	}
+	GenOnlineAccounts::ChangeServer(m_accounts, m_selectedAccountId, normalized);
+	SaveAccounts();
+	return ApplyServer(normalized, error);
 }
 
 void GenOnlineAuthInterface::ForgetSavedAccount(int accountId)

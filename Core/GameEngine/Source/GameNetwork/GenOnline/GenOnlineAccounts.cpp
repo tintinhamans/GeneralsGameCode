@@ -172,6 +172,19 @@ void SetDefault(AccountList& list, int id)
 	}
 }
 
+bool ChangeServer(AccountList& list, int id, const ServerChoice& server)
+{
+	SavedAccount* account = Find(list, id);
+	if (account == nullptr || account->server == server)
+	{
+		return false;
+	}
+	account->server = server;
+	account->refreshToken.clear();
+	account->permissionTicket.clear();
+	return true;
+}
+
 std::string ToJson(const AccountList& list)
 {
 	Json accounts = Json::array();
@@ -224,7 +237,7 @@ AccountList FromJson(const std::string& text)
 		account.permissionTicket = Text(entry, "permission_ticket");
 		account.server.mode = Text(entry, "server_mode");
 		account.server.address = Text(entry, "server_address");
-		if (account.refreshToken.empty() || (account.server.mode != "automatic" && account.server.mode != "custom"))
+		if ((account.refreshToken.empty() && account.userId == 0) || (account.server.mode != "automatic" && account.server.mode != "custom"))
 		{
 			continue;
 		}

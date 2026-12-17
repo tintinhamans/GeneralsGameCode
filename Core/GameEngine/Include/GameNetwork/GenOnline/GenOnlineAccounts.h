@@ -54,6 +54,7 @@ struct SavedAccount
 	std::string displayName;
 	// Unix seconds of the last sign-in.
 	int64_t lastUsed = 0;
+	// Empty after a change of server until the next sign-in.
 	std::string refreshToken;
 	std::string permissionTicket;
 	ServerChoice server;
@@ -79,9 +80,12 @@ int Upsert(AccountList& list, const SavedAccount& account, int intoId);
 // A removed default passes to the most recently used account left.
 void Remove(AccountList& list, int id);
 void SetDefault(AccountList& list, int id);
+// Moves an account to another server and drops its refresh token and permission ticket, which only the old server accepts.
+// False when the account is missing or already on that server.
+bool ChangeServer(AccountList& list, int id, const ServerChoice& server);
 
 std::string ToJson(const AccountList& list);
-// Entries without a refresh token, with an unknown server mode or past the limit are dropped.
+// Entries without a refresh token or a user, with an unknown server mode or past the limit are dropped.
 AccountList FromJson(const std::string& text);
 
 ServerChoice ServerOf(const ServiceConnectionSettings& settings);

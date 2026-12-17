@@ -45,13 +45,14 @@ public:
 	const GenOnlineAccounts::AccountList& GetSavedAccounts() const { return m_accounts; }
 	// The account the next login signs in with, 0 for a new account.
 	int GetSelectedAccountId() const { return m_selectedAccountId; }
-	// Picks the account of the next login and applies its server, 0 for a new account on the server of SetNewAccountServer.
+	// Picks the account of the next login and applies its server, 0 for a new account on the server of SetSelectedServer.
 	// False with a reason when the server could not be applied.
 	bool SelectAccount(int accountId, std::string& error);
 	// Loads the saved accounts and selects the default one, or a new account when there is none.
 	void SelectDefaultAccount();
 	const GenOnlineAccounts::ServerChoice& GetNewAccountServer() const { return m_newAccountServer; }
-	bool SetNewAccountServer(const GenOnlineAccounts::ServerChoice& server, std::string& error);
+	// Sets and applies the server of the selected account, or of a new account. A saved account on another server signs in again.
+	bool SetSelectedServer(const GenOnlineAccounts::ServerChoice& server, std::string& error);
 	// Removes a saved account and revokes its login when the service of this session issued it.
 	void ForgetSavedAccount(int accountId);
 
