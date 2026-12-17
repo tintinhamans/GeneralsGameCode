@@ -491,9 +491,18 @@ static std::vector<int> optionTextureFilterValues()
 #if defined(GGC_RENDER_BACKEND_BGFX)
 	return { TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale, TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale, anisotropic };
 #else
-	return { TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale, TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale,
-		anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_4X,
-		anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_8X, anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X };
+	std::vector<int> values = { TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale, TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale };
+	// The anisotropy levels above the maximum of the device are left out.
+	const int maximum = static_cast<int>(TheDisplay->getMaxAnisotropy());
+	for (int level : { TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_4X,
+		TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_8X, TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X })
+	{
+		if (level <= maximum)
+		{
+			values.push_back(anisotropic + level);
+		}
+	}
+	return values;
 #endif
 }
 
@@ -503,7 +512,21 @@ static int optionTextureFilterSaved(const OptionPreferences &pref)
 #if defined(GGC_RENDER_BACKEND_BGFX)
 	return mode * optionTextureFilterScale;
 #else
-	const int level = mode == TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC ? static_cast<int>(pref.getTextureAnisotropyLevel()) : 0;
+	if (mode != TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC)
+	{
+		return mode * optionTextureFilterScale;
+	}
+	// A saved level above the maximum of the device shows as the highest level the device takes.
+	int level = static_cast<int>(pref.getTextureAnisotropyLevel());
+	const int maximum = static_cast<int>(TheDisplay->getMaxAnisotropy());
+	while (level > TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X && level > maximum)
+	{
+		level /= 2;
+	}
+	if (level > maximum)
+	{
+		return TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale;
+	}
 	return mode * optionTextureFilterScale + level;
 #endif
 }
@@ -800,7 +823,7 @@ enum OptionDisplayMode
 static const Real optionAspectRatios[] = { 4.0f / 3.0f, 16.0f / 9.0f, 16.0f / 10.0f };
 
 static Int optionDisplayModeShown = OptionDisplayMode_Fullscreen;
-// Upstream locks the resolution in a match and while logged in.
+// The resolution is locked in a match.
 static Bool optionResolutionChangeable = FALSE;
 
 static Int optionDisplayModeOf(Bool windowed, Bool borderless)
@@ -1589,6 +1612,151 @@ static void optionInfoInit()
 	optionInfoDefault();
 }
 
+static Int optionSelectedDisplayMode()
+{
+	Int mode = optionDisplayModeShown;
+	if (GameWindow *combo = optionControl("ComboBoxDisplayMode"))
+	{
+		GadgetComboBoxGetSelectedPos(combo, &mode);
+	}
+	return mode;
+}
+
+// The antialiasing levels the device does not take in the selected display mode are left out, the entry position stays the level.
+static void optionAntiAliasingShow()
+{
+	GameWindow *combo = optionControl("ComboBoxAntiAliasing");
+	if (combo == nullptr)
+	{
+		return;
+	}
+	static const wchar_t *const names[] = { L"Off", L"Low", L"High", L"Very high" };
+	const UnsignedInt maximum = TheDisplay->getMaxAntiAliasLevel(optionSelectedDisplayMode() == OptionDisplayMode_Windowed);
+	std::vector<std::wstring> entries;
+	for (Int i = 0; i < static_cast<Int>(ARRAY_SIZE(names)); ++i)
+	{
+		const UnsignedInt level = i > 0 ? 1u << i : 0u;
+		if (level > maximum)
+		{
+			break;
+		}
+		AsciiString key;
+		key.format("GUI:AntiAliasing%d", i);
+		entries.push_back(TheGameText->FETCH_OR_SUBSTITUTE(key.str(), names[i]).str());
+	}
+	Int selected = 0;
+	GadgetComboBoxGetSelectedPos(combo, &selected);
+	if (static_cast<size_t>(GadgetComboBoxGetLength(combo)) == entries.size())
+	{
+		return;
+	}
+	OptionUpdateScope scope;
+	networkFillCombo(combo, entries, std::clamp<Int>(selected, 0, static_cast<Int>(entries.size()) - 1));
+}
+
+static Bool optionSunShadowsReplace()
+{
+#if defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR
+	return optionChecked("CheckSunShadows", FALSE);
+#else
+	return FALSE;
+#endif
+}
+
+static Bool optionWindowedWithoutShader()
+{
+	return optionSelectedDisplayMode() == OptionDisplayMode_Windowed && !TheDisplay->presentsThroughShader();
+}
+
+static Bool optionWindowedVSyncOff()
+{
+	Int level = 0;
+	if (GameWindow *combo = optionControl("ComboBoxAntiAliasing"))
+	{
+		GadgetComboBoxGetSelectedPos(combo, &level);
+	}
+	return level > 0 && optionWindowedWithoutShader();
+}
+
+static Bool optionAlternateMouseOff()
+{
+	return !optionChecked("CheckAlternateMouse", TRUE);
+}
+
+static Bool optionCursorFullscreenGameOff()
+{
+	return !optionChecked("CheckCursorFullscreenGame", TRUE);
+}
+
+static Bool optionCursorWindowedGameOff()
+{
+	return !optionChecked("CheckCursorWindowedGame", TRUE);
+}
+
+// A setting that does nothing while another one is off or replaces it is greyed out, and its label says why.
+struct OptionRule
+{
+	const char *control;
+	const char *label;
+	const char *reasonKey;
+	const wchar_t *reason;
+	Bool (*inactive)();
+};
+
+static const OptionRule optionRules[] =
+{
+	{ "Check3DShadows", "Check3DShadowsLabel", "GUI:GenOnlineReplacedBySunShadows", L"Off while sun shadows are on, which replace it.", optionSunShadowsReplace },
+	{ "Check2DShadows", "Check2DShadowsLabel", "GUI:GenOnlineReplacedBySunShadows", L"Off while sun shadows are on, which replace it.", optionSunShadowsReplace },
+	{ "SliderGamma", "GammaLabel", "GUI:GenOnlineGammaNotWindowed", L"Works in fullscreen and borderless only, in a window it would change the brightness of the desktop.", optionWindowedWithoutShader },
+	{ "CheckVSync", "CheckVSyncLabel", "GUI:GenOnlineVSyncNotWindowedAntiAliasing", L"Stays off in a window while antialiasing is on.", optionWindowedVSyncOff },
+	{ "CheckRightMouseScroll", "CheckRightMouseScrollLabel", "GUI:GenOnlineNeedsAlternateMouse", L"Needs the alternate mouse mode.", optionAlternateMouseOff },
+	{ "CheckEdgeScrollFullscreen", "CheckEdgeScrollFullscreenLabel", "GUI:GenOnlineNeedsCursorFullscreenGame", L"Needs the cursor kept in the window in game in fullscreen.", optionCursorFullscreenGameOff },
+	{ "CheckEdgeScrollWindowed", "CheckEdgeScrollWindowedLabel", "GUI:GenOnlineNeedsCursorWindowedGame", L"Needs the cursor kept in the window in game in a window.", optionCursorWindowedGameOff },
+};
+
+// The text color of each label before it was greyed out.
+static std::map<std::string, Color> optionRuleColors;
+
+static void optionRulesShow()
+{
+	for (const OptionRule &rule : optionRules)
+	{
+		GameWindow *control = optionControl(rule.control);
+		if (control == nullptr || control->winIsHidden())
+		{
+			continue;
+		}
+		const Bool inactive = rule.inactive();
+		control->winEnable(!inactive);
+		GameWindow *label = optionControl(rule.label);
+		if (label == nullptr)
+		{
+			continue;
+		}
+		if (optionRuleColors.find(rule.label) == optionRuleColors.end())
+		{
+			optionRuleColors[rule.label] = label->winGetEnabledTextColor();
+		}
+		// A disabled window takes no tooltip, so the label keeps its own and carries the reason.
+		label->winSetEnabledTextColors(inactive ? control->winGetDisabledTextColor() : optionRuleColors[rule.label], label->winGetEnabledTextBorderColor());
+		const UnicodeString old = label->winGetInstanceData()->getTooltipText();
+		UnicodeString tip = control->winGetInstanceData()->getTooltipText();
+		if (inactive)
+		{
+			if (tip.getLength() > 0)
+			{
+				tip.concat(L" ");
+			}
+			tip.concat(TheGameText->FETCH_OR_SUBSTITUTE(rule.reasonKey, rule.reason));
+		}
+		label->winSetTooltip(tip);
+		if (optionInfoShown.compare(old) == 0)
+		{
+			optionInfoShow(tip);
+		}
+	}
+}
+
 void GenOnlineOptionsMenuInit( Bool, OptionPreferences &pref )
 {
 	OptionUpdateScope scope;
@@ -1609,6 +1777,9 @@ void GenOnlineOptionsMenuInit( Bool, OptionPreferences &pref )
 	optionJoinTabs();
 	optionSliderValuesShow();
 	optionInfoInit();
+	optionAntiAliasingShow();
+	optionRuleColors.clear();
+	optionRulesShow();
 	optionShowTab(0);
 }
 
@@ -1620,6 +1791,8 @@ Bool GenOnlineOptionsMenuComboSelected( GameWindow *control )
 		GadgetComboBoxGetSelectedPos(control, &mode);
 		optionDisplayModeShow(mode);
 		optionDisplayTipsShow();
+		optionAntiAliasingShow();
+		optionRulesShow();
 		return TRUE;
 	}
 	if (!optionUpdating && isNetworkControl(control, "OptionsMenu.wnd:ComboBoxAspectRatio"))
@@ -1640,6 +1813,10 @@ Bool GenOnlineOptionsMenuComboSelected( GameWindow *control )
 		optionShowPreset(level);
 		optionSliderValuesShow();
 	}
+	if (isNetworkControl(control, "OptionsMenu.wnd:ComboBoxAntiAliasing"))
+	{
+		optionRulesShow();
+	}
 	return FALSE;
 }
 
@@ -1654,6 +1831,8 @@ void GenOnlineOptionsMenuSliderMoved( GameWindow *control )
 
 Bool GenOnlineOptionsMenuButtonSelected( GameWindow *control )
 {
+	// A check box can switch another setting on or off, so every click updates the greyed out rows.
+	optionRulesShow();
 	const Int tab = optionTabOf(control);
 	if (tab >= 0)
 	{
@@ -1664,6 +1843,7 @@ Bool GenOnlineOptionsMenuButtonSelected( GameWindow *control )
 	if (isNetworkControl(control, "OptionsMenu.wnd:CheckVSync"))
 	{
 		optionDisplayTipsShow();
+		optionRulesShow();
 		return TRUE;
 	}
 	if (isNetworkControl(control, "OptionsMenu.wnd:CheckSunShadows"))
@@ -1710,4 +1890,6 @@ void GenOnlineOptionsMenuDefaults()
 	networkDefaults();
 	optionDefaults();
 	optionSliderValuesShow();
+	optionAntiAliasingShow();
+	optionRulesShow();
 }

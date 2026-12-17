@@ -147,6 +147,10 @@ public:
 	virtual void	enableClipping(Bool onoff) override { m_isClippedEnabled = onoff; }
 	// GenOnline @feature arcticdolphin 08/11/2026 Read back the clip rectangle so a draw can restore it.
 	virtual Bool	getClipRegion(IRegion2D* region) override { *region = m_clipRegion; return TRUE; }	///< Fill the clip rectangle.
+	// GenOnline @feature arcticdolphin 17/12/2026 The device limits the options menu offers.
+	virtual UnsignedInt getMaxAntiAliasLevel(Bool windowed) override;
+	virtual UnsignedInt getMaxAnisotropy() override;
+	virtual Bool presentsThroughShader() override;
 #else
 	virtual void	enableClipping( Bool onoff ) override { m_isClippedEnabled = onoff; }
 #endif

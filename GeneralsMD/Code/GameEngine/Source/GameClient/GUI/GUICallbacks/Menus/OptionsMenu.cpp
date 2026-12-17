@@ -1578,7 +1578,12 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 #endif
 			comboBoxDetail->winEnable(FALSE);
 
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 17/12/2026 Signed in on the menus the resolution changes as offline, only a game locks it.
+		if (comboBoxResolution && inMatch)
+#else
 		if (comboBoxResolution)
+#endif
 			comboBoxResolution->winEnable(FALSE);
 
 		if (textEntryFirewallPortOverride)

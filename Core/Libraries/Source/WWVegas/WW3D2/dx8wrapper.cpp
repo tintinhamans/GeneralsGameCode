@@ -319,6 +319,31 @@ void DX8Wrapper::Set_GenOnline_MSAA(D3DMULTISAMPLE_TYPE mode)
 	Apply_GenOnline_VSync();
 }
 
+unsigned int DX8Wrapper::Get_GenOnline_Max_MSAA(bool windowed)
+{
+	unsigned int level = 0;
+	if (D3DInterface == nullptr)
+	{
+		return level;
+	}
+	for (unsigned int samples = 2; samples <= 8; samples *= 2)
+	{
+		const D3DMULTISAMPLE_TYPE type = static_cast<D3DMULTISAMPLE_TYPE>(samples);
+		if (FAILED(D3DInterface->CheckDeviceMultiSampleType(CurRenderDevice, D3DDEVTYPE_HAL, _PresentParameters.BackBufferFormat, windowed, type))
+			|| FAILED(D3DInterface->CheckDeviceMultiSampleType(CurRenderDevice, D3DDEVTYPE_HAL, _PresentParameters.AutoDepthStencilFormat, windowed, type)))
+		{
+			break;
+		}
+		level = samples;
+	}
+	return level;
+}
+
+unsigned int DX8Wrapper::Get_GenOnline_Max_Anisotropy()
+{
+	return CurrentCaps != nullptr ? static_cast<unsigned int>(CurrentCaps->Get_DX8_Caps().MaxAnisotropy) : 16u;
+}
+
 void DX8Wrapper::Set_GenOnline_VSync(bool vsync)
 {
 	if (GenOnlineVSync == vsync)

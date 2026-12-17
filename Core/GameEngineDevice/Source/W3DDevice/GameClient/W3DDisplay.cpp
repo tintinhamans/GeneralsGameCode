@@ -877,6 +877,37 @@ void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate
 	Renderer::Set_Gamma(gamma,bright,contrast,calibrate, false);
 }
 
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 17/12/2026 The bgfx backend takes every level of the menu, the D3D8 device is asked.
+UnsignedInt W3DDisplay::getMaxAntiAliasLevel(Bool windowed)
+{
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	(void)windowed;
+	return 8;
+#else
+	return DX8Wrapper::Get_GenOnline_Max_MSAA(windowed != FALSE);
+#endif
+}
+
+UnsignedInt W3DDisplay::getMaxAnisotropy()
+{
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	return 16;
+#else
+	return DX8Wrapper::Get_GenOnline_Max_Anisotropy();
+#endif
+}
+
+Bool W3DDisplay::presentsThroughShader()
+{
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	return TRUE;
+#else
+	return DX8Wrapper::Is_GenOnline_Shader_Gamma();
+#endif
+}
+#endif
+
 /** Set resolution of display */
 //=============================================================================
 Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed )

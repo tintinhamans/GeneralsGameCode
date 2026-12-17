@@ -312,6 +312,9 @@ public:
 	static void Set_GenOnline_VSync(bool vsync);
 	// GenOnline @feature arcticdolphin 09/12/2026 The antialiasing level reaches a running device through the next reset, an unsupported level turns it off.
 	static void Set_GenOnline_MSAA(D3DMULTISAMPLE_TYPE mode);
+	// GenOnline @feature arcticdolphin 17/12/2026 The options menu lists only the antialiasing and anisotropy levels the device takes.
+	static unsigned int Get_GenOnline_Max_MSAA(bool windowed);
+	static unsigned int Get_GenOnline_Max_Anisotropy();
 
 	typedef void (*GenOnlineLogFunction)(const char *line);
 	// GenOnline @feature arcticdolphin 02/12/2026 Sends render lines to the release log of the engine, which WW3D2 cannot call itself.

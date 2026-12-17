@@ -130,6 +130,10 @@ public:
 	virtual	void enableClipping(Bool onoff) = 0;
 	// GenOnline @feature arcticdolphin 08/11/2026 Read back the clip rectangle so a draw can restore it.
 	virtual Bool getClipRegion(IRegion2D* /*region*/) { return FALSE; }	///< Fill the clip rectangle, FALSE when the display does not track one.
+	// GenOnline @feature arcticdolphin 17/12/2026 The options menu asks the display what the device takes before it offers a setting.
+	virtual UnsignedInt getMaxAntiAliasLevel(Bool /*windowed*/) { return 8; }	///< The highest multisample level, 0 for none.
+	virtual UnsignedInt getMaxAnisotropy() { return 16; }	///< The highest anisotropy level of texture filtering.
+	virtual Bool presentsThroughShader() { return TRUE; }	///< FALSE when a window keeps the brightness and the vsync with antialiasing off.
 #else
 	virtual	void enableClipping( Bool onoff ) = 0;
 #endif
