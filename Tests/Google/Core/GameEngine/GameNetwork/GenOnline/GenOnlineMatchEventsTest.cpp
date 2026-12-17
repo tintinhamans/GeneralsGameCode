@@ -75,3 +75,20 @@ TEST(GenOnlineMatchEvents, ANewMatchStartsEmpty)
 	EXPECT_EQ(log.Size(), 0u);
 	EXPECT_TRUE(log.AddDesync(10));
 }
+
+TEST(GenOnlineMatchEvents, LocalApiUseIsReportedOnce)
+{
+	GenOnlineMatchEventLog log;
+	log.Reset(7);
+	GenOnlineLocalApiReport report;
+	report.observerSeconds = 1520;
+	report.maxReaders = 1;
+	report.uses["local_api.stats"] = 9000;
+	EXPECT_TRUE(log.AddLocalApi(36000, report));
+	EXPECT_FALSE(log.AddLocalApi(36001, report));
+	const std::vector<GenOnlineMatchEvent> events = log.TakeUnsent();
+	ASSERT_EQ(events.size(), 1u);
+	EXPECT_EQ(events[0].type, "local_api");
+	EXPECT_EQ(events[0].localApi.observerSeconds, 1520u);
+	EXPECT_EQ(events[0].localApi.uses.at("local_api.stats"), 9000u);
+}

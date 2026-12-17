@@ -197,6 +197,8 @@ A reader can steer the local client's view. These commands change **client-side 
 
 `Hello`, `Response`, `ResyncQuery` and `FeedConfigQuery` need no permission. A frame type without its permission is not sent, and a query without its permission is answered `NOT_ALLOWED` with a message that names the permission.
 
+**Reporting.** In a Generals Online match the client tells the service what its readers used: the seconds a reader was connected in player mode and with the full view, the most readers at once, the frames or requests per permission and the refused requests. It goes out with the match result as a `local_api` match event (GenOnline/docs/match-events.md) and only when a reader was connected or refused.
+
 ## In-view statistics
 
 `ViewStats` (frame type 0x0B) describes, per exported player, what is inside the **four ground corners of the local camera** (`Camera.view_*`, at the map's average terrain height). It is built in the render loop, on a wall-clock cadence (`view_stats_interval_ms`, default 250), read-only, from the live objects: infantry, vehicles, aircraft and structures that are not effectively dead; projectiles and other objects are ignored. A structure under construction counts.

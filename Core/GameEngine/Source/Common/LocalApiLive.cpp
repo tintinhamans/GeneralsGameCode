@@ -4955,6 +4955,7 @@ void LocalApiLiveMatchLoading(GameInfo* game, UnsignedInt randomCrcBeforeResolve
 	// Whatever happens below, a stale LOADING identity must not survive into STARTED.
 	s_loadingPrepared = FALSE;
 	s_hasLoadingBody = FALSE;
+	LocalApiUsageReset();
 
 	LocalApiSink* sink = LocalApiReadersGetSink();
 	if (sink == NULL || game == NULL || TheGameLogic == NULL || ThePlayerList == NULL)

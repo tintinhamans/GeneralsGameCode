@@ -562,11 +562,33 @@ struct ConnectionReportBody : WireObject
 	}
 };
 
+struct MatchEventLocalApiBody : WireObject
+{
+	// Seconds with a reader connected while the caller played, in player mode.
+	int64_t player_s = 0;
+	// Seconds with a reader connected while the caller observed or was defeated.
+	int64_t observer_s = 0;
+	int64_t max_readers = 0;
+	// Requests and chat lines the client refused.
+	int64_t not_allowed = 0;
+	// Frames or requests by local_api permission name.
+	std::map<std::string, int64_t> uses;
+
+	template <class V> void Fields(V& v)
+	{
+		v("player_s", player_s);
+		v("observer_s", observer_s);
+		v("max_readers", max_readers);
+		v("not_allowed", not_allowed);
+		v("uses", uses);
+	}
+};
+
 struct MatchEventBody : WireObject
 {
 	// Counts from 1 per caller and match, in the order the caller saw the events.
 	int seq = 0;
-	// player_removed, vote or desync
+	// player_removed, vote, desync or local_api
 	std::string type;
 	int64_t frame = 0;
 	// The removed player or the player voted against.
@@ -575,6 +597,8 @@ struct MatchEventBody : WireObject
 	std::optional<int64_t> actor_user_id;
 	// left, voted_out, connection_closed, timed_out or removed_by_router, only with player_removed
 	std::optional<std::string> reason;
+	// Only with local_api.
+	std::optional<MatchEventLocalApiBody> local_api;
 
 	template <class V> void Fields(V& v)
 	{
@@ -584,6 +608,7 @@ struct MatchEventBody : WireObject
 		v("subject_user_id", subject_user_id);
 		v("actor_user_id", actor_user_id);
 		v("reason", reason);
+		v("local_api", local_api);
 	}
 };
 

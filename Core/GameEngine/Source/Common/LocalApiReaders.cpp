@@ -173,6 +173,20 @@ namespace
 		& ~(1u << LOCAL_API_PERMISSION_REPLAY_CONTROL)
 		& ~(1u << LOCAL_API_PERMISSION_OBSERVE);
 
+	/// The counters of LocalApiUsage. The counts are interlocked because frames are queued on any thread, the times and
+	/// maxReaders are main thread only.
+	struct UsageCounters
+	{
+		volatile LONG uses[LOCAL_API_PERMISSION_COUNT];
+		volatile LONG notAllowed;
+		UnsignedInt64 playerMicros;
+		UnsignedInt64 observerMicros;
+		UnsignedInt64 lastAccrualMicros;	///< 0 while no reader was connected at the last accrual
+		Int maxReaders;
+	};
+
+	UsageCounters s_usage;
+
 	/// The permission an outbound frame type needs, or -1 for Hello, Response and AccessState, which always pass.
 	Int framePermission(UnsignedByte frameType)
 	{
@@ -329,6 +343,10 @@ namespace
 					m_server.Wake();
 				}
 			}
+			if (queued && permission >= 0)
+			{
+				LocalApiUsageNote((LocalApiPermission)permission);
+			}
 			return queued;
 		}
 
@@ -391,6 +409,10 @@ namespace
 			pumpInbound();
 			if (!m_allowed || !permitted(LOCAL_API_PERMISSION_CHAT_SEND))
 			{
+				for (size_t i = 0; i < m_chats.size(); ++i)
+				{
+					LocalApiUsageNoteNotAllowed();
+				}
 				m_chats.clear();
 				return FALSE;
 			}
@@ -404,6 +426,7 @@ namespace
 				{
 					out = m_chats.front().chat;
 					m_chats.pop_front();
+					LocalApiUsageNote(LOCAL_API_PERMISSION_CHAT_SEND);
 					return TRUE;
 				}
 				m_chats.pop_front();
@@ -565,6 +588,38 @@ namespace
 				LeaveCriticalSection(&m_lock);
 				sendAccessState(welcomed);
 			}
+			accrueUsage();
+		}
+
+		/// Main thread. The time since the last call counts for the mode the readers are served in now.
+		void accrueUsage() const
+		{
+			Int readers = 0;
+			EnterCriticalSection(&m_lock);
+			for (Int i = 0; i < LOCAL_API_MAX_READERS; ++i)
+			{
+				if (m_slots[i].readerId != 0 && m_slots[i].welcomed)
+				{
+					++readers;
+				}
+			}
+			LeaveCriticalSection(&m_lock);
+			if (!m_allowed || TheGameLogic == NULL || !TheGameLogic->isInInteractiveGame())
+			{
+				readers = 0;
+			}
+
+			const UnsignedInt64 now = LocalApiNowMicros();
+			if (s_usage.lastAccrualMicros != 0)
+			{
+				UnsignedInt64& total = m_playerMode ? s_usage.playerMicros : s_usage.observerMicros;
+				total += now - s_usage.lastAccrualMicros;
+			}
+			s_usage.lastAccrualMicros = readers > 0 ? now : 0;
+			if (readers > s_usage.maxReaders)
+			{
+				s_usage.maxReaders = readers;
+			}
 		}
 
 		void sendAccessState(const LocalApiReaders& to) const
@@ -699,6 +754,10 @@ namespace
 				{
 					handleInbound(taken.frameType, slot, epoch, taken.flags, taken.body.get(), taken.bodyLength);
 				}
+				else if (!m_allowed && (taken.frameType == LOCAL_API_INBOUND_REQUEST || taken.frameType == LOCAL_API_INBOUND_CHAT_SEND))
+				{
+					LocalApiUsageNoteNotAllowed();
+				}
 				taken = GenOnlineLocalApi::TakenInbound();
 			}
 		}
@@ -822,4 +881,58 @@ const char* LocalApiPermissionName(LocalApiPermission permission)
 Bool LocalApiPermitted(LocalApiPermission permission)
 {
 	return permission >= 0 && permission < LOCAL_API_PERMISSION_COUNT && PipeLocalApiSink::TheInstance().permitted(permission);
+}
+
+Bool LocalApiUsage::used() const
+{
+	if (playerSeconds != 0 || observerSeconds != 0 || maxReaders != 0 || notAllowed != 0)
+	{
+		return TRUE;
+	}
+	for (Int i = 0; i < LOCAL_API_PERMISSION_COUNT; ++i)
+	{
+		if (uses[i] != 0)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+void LocalApiUsageReset()
+{
+	for (Int i = 0; i < LOCAL_API_PERMISSION_COUNT; ++i)
+	{
+		InterlockedExchange(&s_usage.uses[i], 0);
+	}
+	InterlockedExchange(&s_usage.notAllowed, 0);
+	s_usage.playerMicros = 0;
+	s_usage.observerMicros = 0;
+	s_usage.lastAccrualMicros = 0;
+	s_usage.maxReaders = 0;
+}
+
+void LocalApiUsageGet(LocalApiUsage& out)
+{
+	out.playerSeconds = (UnsignedInt)(s_usage.playerMicros / 1000000);
+	out.observerSeconds = (UnsignedInt)(s_usage.observerMicros / 1000000);
+	out.maxReaders = s_usage.maxReaders;
+	out.notAllowed = (UnsignedInt)s_usage.notAllowed;
+	for (Int i = 0; i < LOCAL_API_PERMISSION_COUNT; ++i)
+	{
+		out.uses[i] = (UnsignedInt)s_usage.uses[i];
+	}
+}
+
+void LocalApiUsageNote(LocalApiPermission permission)
+{
+	if (permission >= 0 && permission < LOCAL_API_PERMISSION_COUNT)
+	{
+		InterlockedIncrement(&s_usage.uses[permission]);
+	}
+}
+
+void LocalApiUsageNoteNotAllowed()
+{
+	InterlockedIncrement(&s_usage.notAllowed);
 }

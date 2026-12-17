@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,17 @@ inline const char* GenOnlineRemovalReason(bool ownLeave, bool votedOut, bool lea
 	return "removed_by_router";
 }
 
+// What the local API readers of the reporting client used during the match.
+struct GenOnlineLocalApiReport
+{
+	uint32_t playerSeconds = 0;
+	uint32_t observerSeconds = 0;
+	uint32_t maxReaders = 0;
+	uint32_t notAllowed = 0;
+	// Frames or requests by local_api permission name, only the ones used.
+	std::map<std::string, uint32_t> uses;
+};
+
 struct GenOnlineMatchEvent
 {
 	int seq = 0;
@@ -36,10 +48,13 @@ struct GenOnlineMatchEvent
 	int64_t subjectUserID = 0;
 	int64_t actorUserID = 0;
 	std::string reason;
+	// Only with local_api.
+	GenOnlineLocalApiReport localApi;
 };
 
 // What this client saw decide a match besides the result: removals, disconnect votes and the desync. The service takes
-// the same list from every player and compares them (GenOnline/docs/match-events.md).
+// the same list from every player and compares them (GenOnline/docs/match-events.md). The local_api event reports the
+// use of this client's own local API.
 class GenOnlineMatchEventLog
 {
 public:
@@ -110,6 +125,23 @@ public:
 		return Add("desync", frame, 0, 0, "");
 	}
 
+	bool AddLocalApi(uint32_t frame, const GenOnlineLocalApiReport& report)
+	{
+		for (const GenOnlineMatchEvent& event : m_events)
+		{
+			if (event.type == "local_api")
+			{
+				return false;
+			}
+		}
+		if (!Add("local_api", frame, 0, 0, ""))
+		{
+			return false;
+		}
+		m_events.back().localApi = report;
+		return true;
+	}
+
 	bool HasUnsent() const
 	{
 		return m_sent < m_events.size();
@@ -150,4 +182,6 @@ private:
 void GenOnlineNotePlayerRemoved(int slot, const char* reason);
 void GenOnlineNoteDisconnectVote(int voterSlot, int targetSlot, uint32_t frame);
 void GenOnlineNoteDesync();
+// Adds what the local API readers used during the match, once, when they used anything.
+void GenOnlineNoteLocalApiUsage();
 void GenOnlineSendMatchEvents();

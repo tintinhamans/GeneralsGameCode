@@ -650,7 +650,8 @@ void GenOnlineStatsInterface::CommitMyOutcome(ScoreKeeper* pScoreKeeper, bool bW
 		s_resultMatchID = currentMatchID;
 		s_resultPath = GenOnlineRealtime::RestMatchResultPath((int64_t)currentMatchID);
 		s_resultBody = nlohmann::json(request).dump();
-		// The votes that removed nobody ride along with the result.
+		// The votes that removed nobody and the local API use ride along with the result.
+		GenOnlineNoteLocalApiUsage();
 		GenOnlineSendMatchEvents();
 		SendMatchResult(currentMatchID, false);
 	}

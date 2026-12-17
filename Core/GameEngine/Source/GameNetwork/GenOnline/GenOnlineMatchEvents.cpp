@@ -5,6 +5,7 @@
 #include "../GenOnlineInit.h"
 
 #include "GameLogic/GameLogic.h"
+#include "Common/LocalApiReaders.h"
 
 static GenOnlineMatchEventLog s_log;
 
@@ -56,6 +57,16 @@ void GenOnlineSendMatchEvents()
 		{
 			entry.reason = event.reason;
 		}
+		if (event.type == "local_api")
+		{
+			GenOnlineRealtime::MatchEventLocalApiBody localApi;
+			localApi.player_s = event.localApi.playerSeconds;
+			localApi.observer_s = event.localApi.observerSeconds;
+			localApi.max_readers = event.localApi.maxReaders;
+			localApi.not_allowed = event.localApi.notAllowed;
+			localApi.uses.insert(event.localApi.uses.begin(), event.localApi.uses.end());
+			entry.local_api = localApi;
+		}
 		body.events.push_back(entry);
 	}
 	const size_t count = body.events.size();
@@ -92,6 +103,29 @@ void GenOnlineNoteDisconnectVote(int voterSlot, int targetSlot, uint32_t frame)
 		return;
 	}
 	s_log.AddVote(frame, voter, target);
+}
+
+void GenOnlineNoteLocalApiUsage()
+{
+	LocalApiUsage usage;
+	LocalApiUsageGet(usage);
+	if (!usage.used() || RecordingMatchID() == 0)
+	{
+		return;
+	}
+	GenOnlineLocalApiReport report;
+	report.playerSeconds = usage.playerSeconds;
+	report.observerSeconds = usage.observerSeconds;
+	report.maxReaders = (uint32_t)usage.maxReaders;
+	report.notAllowed = usage.notAllowed;
+	for (int i = 0; i < LOCAL_API_PERMISSION_COUNT; ++i)
+	{
+		if (usage.uses[i] != 0)
+		{
+			report.uses[LocalApiPermissionName((LocalApiPermission)i)] = usage.uses[i];
+		}
+	}
+	s_log.AddLocalApi(TheGameLogic->getFrame(), report);
 }
 
 void GenOnlineNoteDesync()

@@ -976,7 +976,12 @@ namespace
 		{
 			id = request.id();
 			const Int needed = queryPermission(request.query_case());
-			if (needed >= 0 && !LocalApiPermitted((LocalApiPermission)needed))
+			const Bool permitted = needed < 0 || LocalApiPermitted((LocalApiPermission)needed);
+			if (permitted)
+			{
+				LocalApiUsageNote((LocalApiPermission)needed);	// ignores -1
+			}
+			if (!permitted)
 			{
 				status = localapi::RESPONSE_STATUS_NOT_ALLOWED;
 				message = std::string("needs the ") + LocalApiPermissionName((LocalApiPermission)needed) + " permission";
@@ -1051,6 +1056,10 @@ namespace
 		if (status != localapi::RESPONSE_STATUS_OK)
 		{
 			buildResponse(s_response, id, status, message, 0, NULL);
+		}
+		if (status == localapi::RESPONSE_STATUS_NOT_ALLOWED)
+		{
+			LocalApiUsageNoteNotAllowed();
 		}
 
 		sink->enqueueFrame(LOCAL_API_FRAME_RESPONSE, (const UnsignedByte*)s_response.data(), (UnsignedInt)s_response.size(), queued.from);
