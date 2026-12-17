@@ -38,6 +38,9 @@
 #include "GameLogic/Object.h"
 
 #include <Utility/algorithm_adapter.h>
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 // tinting is all handled in drawable, now, Graham look near the bottom of Drawable::UpdateDrawable()
@@ -160,7 +163,14 @@ void PoisonedBehavior::startPoisonedEffects( const DamageInfo *damageInfo )
 
 	// We are going to take the damage dealt by the original poisoner every so often for a while.
 	m_poisonDamageAmount = damageInfo->out.m_actualDamageDealt;
-#if !(RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_POISON_KILLS)
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+	if (!GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_NoXpFromPoisonKills))
+	{
+	// TheSuperHackers @bugfix Stubbjax 03/09/2025 Allow poison damage to award xp to the poison source.
+	m_poisonSource = damageInfo->in.m_sourceID;
+	}
+#elif !(RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_POISON_KILLS)
 	// TheSuperHackers @bugfix Stubbjax 03/09/2025 Allow poison damage to award xp to the poison source.
 	m_poisonSource = damageInfo->in.m_sourceID;
 #endif

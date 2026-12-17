@@ -1,3 +1,4 @@
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
 #include "GameNetwork/GenOnline/GenOnlineLogFile.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
@@ -200,6 +201,11 @@ void GenOnlineServicesManager::GetAndParseServiceConfig(std::function<void(void)
 				if (outcome.Data(config))
 				{
 					pMgr->m_ServiceConfig = config.service_config.get<ServiceConfig>();
+					// The gameplay fixes group of the game config decides the fixes of the games this client hosts.
+					if (config.service_config.is_object() && config.service_config.contains("gameplay_fixes"))
+					{
+						GenOnlineGameplayFixesSetFromService(config.service_config["gameplay_fixes"].dump().c_str());
+					}
 				}
 				else
 				{

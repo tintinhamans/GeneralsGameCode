@@ -64,6 +64,9 @@
 #include "GameLogic/Module/DieModule.h"
 
 #include <Utility/algorithm_adapter.h>
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 
@@ -866,7 +869,13 @@ void ActiveBody::attemptHealing( DamageInfo *damageInfo )
 		//(object pointer loses scope as soon as atteptdamage's caller ends)
 		m_lastDamageInfo = *damageInfo;
 		m_lastDamageCleared = false;
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_STRUCTURE_STEALTH_DURING_REPAIR
+#if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+		if (GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_StructureStealthDuringRepair))
+		{
+		m_lastDamageTimestamp = TheGameLogic->getFrame();
+		}
+#elif RETAIL_COMPATIBLE_CRC || PRESERVE_STRUCTURE_STEALTH_DURING_REPAIR
 		m_lastDamageTimestamp = TheGameLogic->getFrame();
 #endif
 		m_lastHealingTimestamp = TheGameLogic->getFrame();

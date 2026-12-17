@@ -79,6 +79,9 @@
 #include <Utility/erase_adapter.h>
 
 #include <Utility/algorithm_adapter.h>
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 #define RATIONALIZE_ATTACK_RANGE
 #define ATTACK_RANGE_IS_2D
@@ -637,7 +640,26 @@ Real WeaponTemplate::estimateWeaponTemplateDamage(
   if ( victimObj->isKindOf( KINDOF_STRUCTURE) && damageType == DAMAGE_SNIPER )
   {
 
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_SNIPING_EMPTY_STINGER_SITES
+#if defined(GENONLINE)
+    // GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+    if (GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_SnipingEmptyStingerSites))
+    {
+    if ( victimObj->getContain() )
+    {
+      if ( victimObj->getContain()->getContainCount() == 0 )
+        return 0.0f;
+    }
+    }
+    else
+    {
+		// TheSuperHackers @bugfix Stubbjax 22/06/2026 Only allow targeting Stinger Sites when they contain Soldiers.
+		const Bool hasOccupants = victimObj->getContain() && victimObj->getContain()->getContainCount() > 0;
+		const Bool hasSlaves = victimObj->getSpawnBehaviorInterface() && victimObj->getSpawnBehaviorInterface()->getSlaveCount() > 0;
+
+		if (!hasOccupants && !hasSlaves)
+			return 0.0f;
+    }
+#elif RETAIL_COMPATIBLE_CRC || PRESERVE_SNIPING_EMPTY_STINGER_SITES
     if ( victimObj->getContain() )
     {
       if ( victimObj->getContain()->getContainCount() == 0 )

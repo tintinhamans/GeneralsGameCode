@@ -64,6 +64,9 @@
 #include "GameLogic/Weapon.h"
 
 #include "GameLogic/ExperienceTracker.h"//LORENZEN
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 // GLOBAL /////////////////////////////////////////////////////////////////////////////////////////
@@ -487,7 +490,10 @@ Bool ActionManager::canResumeConstructionOf( const Object *obj,
 	// in the future)
 	//
 	Object *builder = TheGameLogic->findObjectByID( objectBeingConstructed->getBuilderID() );
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_BUILDING_RESUMPTION_DELAY
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+	if (builder && (GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_BuildingResumptionDelay) || !builder->isEffectivelyDead()))
+#elif RETAIL_COMPATIBLE_CRC || PRESERVE_BUILDING_RESUMPTION_DELAY
 	if( builder )
 #else
 	// TheSuperHackers @bugfix Stubbjax 18/11/2025 Allow scaffold to be immediately resumed after builder death.

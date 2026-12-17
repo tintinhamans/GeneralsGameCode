@@ -36,6 +36,9 @@
 #include "GameLogic/Module/SlowDeathBehavior.h"
 
 #include <Utility/algorithm_adapter.h>
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 
@@ -83,7 +86,10 @@ void UndeadBody::attemptDamage( DamageInfo *damageInfo )
 
 	if( damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE &&
 			!m_isSecondLife &&
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_PREMATURE_BATTLE_BUS_DEATH
+#if defined(GENONLINE)
+			// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+			(GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_PrematureBattleBusDeath) ? damageInfo->in.m_amount : estimateDamage(damageInfo->in)) >= getHealth() &&
+#elif RETAIL_COMPATIBLE_CRC || PRESERVE_PREMATURE_BATTLE_BUS_DEATH
 			damageInfo->in.m_amount >= getHealth() &&
 #else
 			// TheSuperHackers @bugfix Stubbjax 20/09/2025 Battle Buses now correctly apply damage modifiers when calculating lethal damage

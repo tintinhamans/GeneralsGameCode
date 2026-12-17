@@ -216,6 +216,9 @@ public:
 	Int getTwelveSlotLobby() const { return m_twelveSlotLobby; }
 	void setTwelveSlotLobby( Int twelveSlotLobby ) { m_twelveSlotLobby = twelveSlotLobby; }
 	void setAllowObservers( Bool allow ) { m_allowObservers = allow; }
+	// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the host, a set bit keeps the original behavior of its GenOnlineGameplayFix.
+	UnsignedInt getGameplayFixes() const { return m_gameplayFixes; }
+	void setGameplayFixes( UnsignedInt rules ) { m_gameplayFixes = rules; }
 #endif
 
 	void setSlotPointer( Int index, GameSlot *slot );	///< Set the slot info pointer
@@ -281,6 +284,7 @@ protected:
 	Int m_maxCameraHeight;
 	Bool m_allowObservers;
 	Int m_twelveSlotLobby; ///< 1 when the game offers its slots past the retail eight, 0 when not, -1 when an older service does not say
+	UnsignedInt m_gameplayFixes;
 #endif
 };
 
