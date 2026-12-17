@@ -391,11 +391,10 @@ void GenOnlineGame::launchGame(void)
 		delete TheNetwork;
 		TheNetwork = nullptr;
 		setGameInProgress(FALSE);
-		UnicodeString error;
-		error.translate("The match could not start because the connection to another player did not finish setting up.");
-		if (!TheGlobalData->m_headless)
+		// The quick match screen searches again and says so in its progress box.
+		if (!TheGlobalData->m_headless && !isQMGame())
 		{
-			GSMessageBoxOk(TheGameText->fetch("GUI:Error"), error);
+			GSMessageBoxOk(TheGameText->fetch("GUI:Error"), TheGameText->FETCH_OR_SUBSTITUTE("GO:StartConnectionNotReady", L"The game could not start because a connection to another player was not ready. Try again."));
 		}
 		void GenOnlinePopBackToLobby(void);
 		GenOnlinePopBackToLobby();
