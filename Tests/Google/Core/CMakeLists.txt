@@ -43,6 +43,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/GameNetwork/GenOnline/GenOnlineFeedbackTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineSignInDiscoveryTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineDeviceSignInTest.cpp
+    GameEngine/GameNetwork/GenOnline/GenOnlineAccountsTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineQRCodeTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineRealtimeTimeoutTest.cpp
     GameEngine/GameNetwork/GenOnline/GenOnlineRealtimeRecordSizeTest.cpp
