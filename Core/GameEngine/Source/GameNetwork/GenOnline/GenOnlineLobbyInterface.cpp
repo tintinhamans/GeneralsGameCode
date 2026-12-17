@@ -2200,6 +2200,31 @@ void GenOnlineLobbyInterface::StartMatchFromService(const GenOnlineRealtime::Gam
 	}
 }
 
+// The matchmaking callback carries UTF-8, so the translated line goes back to UTF-8 once its arguments are in.
+static std::string MatchmakingLine(const GenOnlineRealtime::MatchmakingText& text)
+{
+	const UnicodeString format = TheGameText != nullptr ? TheGameText->FETCH_OR_SUBSTITUTE(text.key, text.fallback) : UnicodeString(text.fallback);
+	std::vector<std::wstring> args;
+	for (const std::string& arg : text.args)
+	{
+		args.push_back(from_utf8(arg));
+	}
+	UnicodeString line;
+	switch (args.size())
+	{
+	case 0:
+		line = format;
+		break;
+	case 1:
+		line.format(format.str(), args[0].c_str());
+		break;
+	default:
+		line.format(format.str(), args[0].c_str(), args[1].c_str());
+		break;
+	}
+	return to_utf8(line.str());
+}
+
 void GenOnlineLobbyInterface::HandleMatchFound(int64_t lobbyID, const std::string& mapPath, bool bMapOfficial)
 {
 	InvokeMatchmakingMatchFoundCallback();
@@ -2217,11 +2242,11 @@ void GenOnlineLobbyInterface::HandleMatchFound(int64_t lobbyID, const std::strin
 
 	if (JoinLobby(lobbyEntry, std::string()))
 	{
-		InvokeMatchmakingMessageCallback("Joining QuickMatch Lobby");
+		InvokeMatchmakingMessageCallback(MatchmakingLine(GenOnlineRealtime::MakeMatchmakingText("GO:QMJoining", L"Joining the match.")));
 	}
 	else
 	{
-		InvokeMatchmakingMessageCallback("Could not join the QuickMatch lobby, another join is still in progress");
+		InvokeMatchmakingMessageCallback(MatchmakingLine(GenOnlineRealtime::MakeMatchmakingText("GO:QMJoinBusy", L"Could not join the match while another join is still going on.")));
 	}
 }
 
@@ -2247,7 +2272,7 @@ void GenOnlineLobbyInterface::HandleMatchSetupProgress(int64_t timeoutMs, int64_
 
 void GenOnlineLobbyInterface::OnRealtimeMatchmakingStatus(const GenOnlineRealtime::MatchmakingStatusEvent& event)
 {
-	InvokeMatchmakingMessageCallback(GenOnlineRealtime::MatchmakingStatusText(event.code, event.params));
+	InvokeMatchmakingMessageCallback(MatchmakingLine(GenOnlineRealtime::MatchmakingStatusText(event.code, event.params)));
 	if (event.code != "matchmaking.left")
 	{
 		return;
@@ -2285,7 +2310,7 @@ void GenOnlineLobbyInterface::StartQuickMatchWhenReady()
 
 void GenOnlineLobbyInterface::OnRealtimeMatchRequeue(const GenOnlineRealtime::MatchRequeueEvent& event)
 {
-	InvokeMatchmakingMessageCallback(GenOnlineRealtime::MatchRequeueText(event.reason));
+	InvokeMatchmakingMessageCallback(MatchmakingLine(GenOnlineRealtime::MatchRequeueText(event.reason)));
 	ResetForMatchmakingRequeue();
 	InvokeMatchmakingRequeueCallback();
 }

@@ -174,11 +174,11 @@ static void drawQueue(GameWindow *window, WinInstanceData *)
 	window->winGetSize(&width, &height);
 	if (s_queueLabelHeight <= 0 || s_queueLabelHeight >= height || s_queueLabel->getFont() == nullptr || s_queueValue->getFont() == nullptr)
 	{
-		GenOnlineDrawCountStat(s_queueValue, s_queueLabel, s_queuePlayers, UnicodeString(L"IN QUEUE"), left, top, left + width, top + height);
+		GenOnlineDrawCountStat(s_queueValue, s_queueLabel, s_queuePlayers, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOQuickMatchSearchingTitle", L"SEARCHING"), left, top, left + width, top + height);
 		return;
 	}
 
-	UnicodeString label = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOQuickMatchInQueue", L"In Queue:");
+	UnicodeString label = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOQuickMatchInQueue", L"Searching:");
 	UnicodeString value;
 	if (s_queuePlayers < 0)
 		value = UnicodeString(L"...");
@@ -254,9 +254,6 @@ static Int minPoints = 0;
 static Int matchFoundTimeoutStart = 0;
 static const Int lobbyTimeoutMs = 10000;
 static Int matchFoundTimeoutDurationMs = lobbyTimeoutMs;
-static const Int defaultMatchStartCountdownMs = 5000;
-static Int matchStartCountdownDurationMs = defaultMatchStartCountdownMs;
-static Int matchStartCountdownLastSecond = 0;
 
 static const UnsignedInt keyWaitMs = 5000;
 struct PendingQuickMatchStart
@@ -279,6 +276,16 @@ struct QuickMatchSearch
 static QuickMatchSearch s_lastSearch;
 // Set after a failed start searched again on its own, so a second failure in a row stops the search instead.
 static Bool s_searchedAgainAfterFailedStart = FALSE;
+
+static std::wstring GroupedThousands(Int value)
+{
+	std::wstring digits = std::to_wstring(value < 0 ? -value : value);
+	for (Int pos = (Int)digits.size() - 3; pos > 0; pos -= 3)
+	{
+		digits.insert(pos, L",");
+	}
+	return value < 0 ? L"-" + digits : digits;
+}
 
 static void addQuickMatchNotice(const UnicodeString& text)
 {
@@ -325,7 +332,7 @@ static void startSearch(const QuickMatchSearch& search)
 			}
 			else
 			{
-				Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, UnicodeString(L"Failed to start matchmaking."), GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
+				Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, TheGameText->FETCH_OR_SUBSTITUTE("GO:QMSearchStartFailed", L"Could not start searching. Check your connection and try again."), GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
 				GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
 				showSearchStopped();
 			}
@@ -336,7 +343,6 @@ static void failedMatchStart()
 {
 	s_pendingStart = {};
 	matchFoundTimeoutStart = 0;
-	matchStartCountdownLastSecond = 0;
 	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	if (pLobbyInterface != nullptr && pLobbyInterface->IsInLobby() && pLobbyInterface->GetCurrentLobby().lobby_type == ELobbyType::QuickMatch)
 	{
@@ -1098,7 +1104,6 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 	raiseMessageBoxes = true;
 	matchFoundTimeoutStart = 0;
 	matchFoundTimeoutDurationMs = lobbyTimeoutMs;
-	matchStartCountdownLastSecond = 0;
 	s_pendingStart = {};
 	s_lastSearch = {};
 	s_searchedAgainAfterFailedStart = FALSE;
@@ -1283,8 +1288,8 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 	isInInit= FALSE;
 
 	buttonStart->winEnable(TRUE);
-	buttonStart->winSetText(UnicodeString(L"START MATCHMAKING"));
-	buttonStop->winSetText(UnicodeString(L"CANCEL MATCHMAKING"));
+	buttonStart->winSetText(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOQuickMatchSearch", L"SEARCH"));
+	buttonStop->winSetText(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOQuickMatchStopSearching", L"STOP SEARCHING"));
 	buttonBack->winEnable(TRUE);
 
 	// not supported in GO
@@ -1302,7 +1307,7 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 		comboBoxColor->winEnable(FALSE);
 
 	// welcome msg + instructions
-	GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, UnicodeString(L"Welcome to QuickMatch. Choose Setup to select playlists and maps."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 25, 255)), -1, -1);
+	GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, TheGameText->FETCH_OR_SUBSTITUTE("GO:QMWelcome", L"Choose a playlist and your maps, then select Search."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 25, 255)), -1, -1);
 
 
 	// refresh out stats, needed for ELO data
@@ -1320,11 +1325,15 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 
 				if (bSuccess)
 				{
-					UnicodeString eloStr;
+					const std::wstring matches = GroupedThousands(stats.elo_num_matches);
 #if defined(WORLD_SERIES_CLIENT)
-					eloStr.format(L"Your current Elo rating is %d (World Series: %d) after %d match(es)", stats.elo_rating, stats.monthly_elo_rating, stats.elo_num_matches);
+					UnicodeString eloStr = stats.elo_num_matches == 1
+						? TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:QMRatingWorldSeriesOne", L"Rating: %d (World Series: %d) after 1 match.", stats.elo_rating, stats.monthly_elo_rating)
+						: TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:QMRatingWorldSeries", L"Rating: %d (World Series: %d) after %ls matches.", stats.elo_rating, stats.monthly_elo_rating, matches.c_str());
 #else
-					eloStr.format(L"Your current Elo rating is %d (monthly: %d) after %d match(es)", stats.elo_rating, stats.monthly_elo_rating, stats.elo_num_matches);
+					UnicodeString eloStr = stats.elo_num_matches == 1
+						? TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:QMRatingOne", L"Rating: %d (this month: %d) after 1 match.", stats.elo_rating, stats.monthly_elo_rating)
+						: TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:QMRating", L"Rating: %d (this month: %d) after %ls matches.", stats.elo_rating, stats.monthly_elo_rating, matches.c_str());
 #endif
 					GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, eloStr, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 25, 255)), -1, -1);
 				}
@@ -1341,12 +1350,11 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 	pLobbyInterface->RegisterForCannotConnectToLobbyCallback([](void)
 		{
 			s_pendingStart = {};
-			Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, UnicodeString(L"Could not connect to a player, waiting for the matchmaker..."), GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
+			Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, TheGameText->FETCH_OR_SUBSTITUTE("GO:QMRequeueNotConnected", L"Could not connect to every player. Searching again."), GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
 			GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
 
 			// don't cancel: racing a server-issued requeue could unregister us from its bucket
 			matchFoundTimeoutStart = 0;
-			matchStartCountdownLastSecond = 0;
 
 			buttonBack->winEnable(TRUE);
 			buttonStop->winEnable(TRUE);
@@ -1418,7 +1426,6 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 				buttonStop->winEnable(FALSE);
 				matchFoundTimeoutDurationMs = lobbyTimeoutMs;
 				matchFoundTimeoutStart = timeGetTime();
-				matchStartCountdownLastSecond = 0;
                 if (TheAudio)
 				{
 					AudioEventRTS evt("GUICommunicatorOpen");
@@ -1432,7 +1439,6 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 				s_pendingStart = {};
 				matchFoundTimeoutStart = 0;
 				matchFoundTimeoutDurationMs = lobbyTimeoutMs;
-				matchStartCountdownLastSecond = 0;
 				buttonBack->winEnable(TRUE);
 				buttonStart->winHide(TRUE);
 				buttonStop->winHide(FALSE);
@@ -1446,7 +1452,6 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 				s_pendingStart = {};
 				matchFoundTimeoutStart = 0;
 				matchFoundTimeoutDurationMs = lobbyTimeoutMs;
-				matchStartCountdownLastSecond = 0;
 				buttonBack->winEnable(TRUE);
 				buttonStop->winEnable(TRUE);
 				buttonWiden->winEnable(FALSE);
@@ -1456,20 +1461,11 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 				enableOptionsGadgets(TRUE);
 			});
 
-		pLobbyInterface->RegisterForMatchmakingSetupProgressCallback([](int timeoutMs, int countdownMs)
+		// The service says the countdown once, so the screen only tracks the setup timeout.
+		pLobbyInterface->RegisterForMatchmakingSetupProgressCallback([](int timeoutMs, int)
 			{
 				matchFoundTimeoutDurationMs = timeoutMs;
 				matchFoundTimeoutStart = timeGetTime();
-
-				// Mirror the service-owned countdown for UI feedback. Older services don't send its length, so a short
-				// timeout is taken to mean the countdown.
-				if (countdownMs < 0)
-				{
-					countdownMs = timeoutMs < lobbyTimeoutMs ? defaultMatchStartCountdownMs : 0;
-				}
-
-				matchStartCountdownDurationMs = countdownMs;
-				matchStartCountdownLastSecond = countdownMs > 0 ? (countdownMs + 999) / 1000 : 0;
 			});
 
 		pLobbyInterface->RegisterForMatchmakingStartGameCallback([]()
@@ -1480,7 +1476,6 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 					return;
 				}
 				matchFoundTimeoutStart = 0;
-				matchStartCountdownLastSecond = 0;
 				NetworkLog(ELogVerbosity::LOG_DEBUG, "[QUICKMATCH] GOT START GAME EVENT");
 				s_pendingStart = { lobby->GetCurrentLobby().lobbyID, lobby->GetLobbyJoinGeneration(), lobby->GetCurrentMatchID(), timeGetTime() };
 				tryQuickMatchStart();
@@ -1549,11 +1544,10 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 				if (result != EJoinLobbyResult::JoinLobbyResult_Success || !pLobbyInterface->IsInLobby())
 				{
 					s_pendingStart = {};
-					Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, UnicodeString(L"Could not join the match lobby, waiting for the matchmaker..."), GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
+					Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, TheGameText->FETCH_OR_SUBSTITUTE("GO:QMJoinFailed", L"Could not join the match. Searching again."), GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
 					GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
 
 					matchFoundTimeoutStart = 0;
-					matchStartCountdownLastSecond = 0;
 
 					buttonBack->winEnable(TRUE);
 					buttonStop->winEnable(TRUE);
@@ -1615,14 +1609,14 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 							UnicodeString strConnectionMessage;
 							if (connState == EConnectionState::CONNECTING_DIRECT || connState == EConnectionState::FINDING_ROUTE)
 							{
-								strConnectionMessage.format(L"Connecting to %s", strDisplayName.c_str());
+								strConnectionMessage = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:QMConnectingTo", L"Connecting to %ls\u2026", strDisplayName.c_str());
 
 								Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, strConnectionMessage, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 								GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
 							}
 							else if (connState == EConnectionState::CONNECTED_DIRECT)
 							{
-								strConnectionMessage.format(L"Connected to %s", strDisplayName.c_str());
+								strConnectionMessage = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:QMConnectedTo", L"Connected to %ls.", strDisplayName.c_str());
 
 								Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, strConnectionMessage, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 								GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
@@ -1631,7 +1625,7 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 							{
 								if (connState == EConnectionState::CONNECTION_FAILED || connState == EConnectionState::CONNECTION_DISCONNECTED)
 								{
-									strConnectionMessage.format(L"Connection failed to %s", strDisplayName.c_str());
+									strConnectionMessage = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:QMConnectionFailedTo", L"Could not connect to %ls.", strDisplayName.c_str());
 									Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, strConnectionMessage, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 									GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
 								}
@@ -1769,7 +1763,6 @@ void GenOnlineQuickMatchMenuShutdown( WindowLayout *layout, void *userData )
 	GenOnlineQuickMatchTextWindow = nullptr;
 	selectedImage = unselectedImage = nullptr;
 	matchFoundTimeoutStart = 0;
-	matchStartCountdownLastSecond = 0;
 	s_pendingStart = {};
 	s_startQuickMatch = nullptr;
 
@@ -1879,30 +1872,6 @@ void GenOnlineQuickMatchMenuUpdate( WindowLayout * layout, void *userData)
 
 	GenOnlineHandleBuddyResponses();
 
-	if (matchStartCountdownLastSecond > 0)
-	{
-		Int elapsedMs = timeGetTime() - matchFoundTimeoutStart;
-		Int remainingMs = matchStartCountdownDurationMs - elapsedMs;
-		Int secondsRemaining = remainingMs > 0 ? (remainingMs + 999) / 1000 : 0;
-
-		if (secondsRemaining > 0 && secondsRemaining < matchStartCountdownLastSecond)
-		{
-			UnicodeString countdownMessage;
-			if (secondsRemaining == 1)
-			{
-				countdownMessage.format(TheGameText->fetch("LAN:GameStartTimerSingular"), secondsRemaining);
-			}
-			else
-			{
-				countdownMessage.format(TheGameText->fetch("LAN:GameStartTimerPlural"), secondsRemaining);
-			}
-
-			Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, countdownMessage, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
-			GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
-			matchStartCountdownLastSecond = secondsRemaining;
-		}
-	}
-
 	// Leave time for the server's START_GAME event to arrive.
 	Int effectiveTimeoutMs = matchFoundTimeoutDurationMs < lobbyTimeoutMs ? lobbyTimeoutMs : matchFoundTimeoutDurationMs;
 	if (matchFoundTimeoutStart != 0 && timeGetTime() - matchFoundTimeoutStart >= effectiveTimeoutMs)
@@ -1910,7 +1879,7 @@ void GenOnlineQuickMatchMenuUpdate( WindowLayout * layout, void *userData)
 		matchFoundTimeoutStart = 0;
 		buttonBack->winEnable(TRUE);
 		buttonStop->winEnable(TRUE);
-		Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, UnicodeString(L"Match setup timed out. You may cancel or continue waiting."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 25, 255)), -1, -1);
+		Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, TheGameText->FETCH_OR_SUBSTITUTE("GO:QMSetupSlow", L"The match is taking longer than usual to set up. Keep waiting, or stop searching."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 25, 255)), -1, -1);
 		GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
 	}
 
@@ -2076,7 +2045,6 @@ WindowMsgHandledType GenOnlineQuickMatchMenuSystem( GameWindow *window, Unsigned
 					++s_queueRequest;
 					s_pendingStart = {};
 					matchFoundTimeoutStart = 0;
-					matchStartCountdownLastSecond = 0;
 					buttonBack->winEnable(TRUE);
 					buttonWiden->winEnable(FALSE);
 					buttonStart->winEnable(TRUE);
@@ -2169,8 +2137,7 @@ WindowMsgHandledType GenOnlineQuickMatchMenuSystem( GameWindow *window, Unsigned
 					
 					if (static_cast<int>(vecSelectedMapIndexes.size()) < minSelectedMaps)
 					{
-						UnicodeString msg;
-						msg.format(L"You must select at least %d maps.", minSelectedMaps);
+						UnicodeString msg = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:QMTooFewMaps", L"Select at least %d maps.", minSelectedMaps);
 						Int index = GadgetListBoxAddEntryText(GenOnlineQuickMatchTextWindow, msg, GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
 						GadgetListBoxSetItemData(GenOnlineQuickMatchTextWindow, (void*)-1, index);
 						

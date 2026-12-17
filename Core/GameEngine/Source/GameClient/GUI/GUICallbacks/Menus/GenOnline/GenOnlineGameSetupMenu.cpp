@@ -1209,7 +1209,7 @@ static void StartMatchWhenRosterMatches(Int refreshesDone)
 		{
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "[GenOnline] Start: the game is still missing %d lobby player(s), not starting", missingHumans);
 			TheGenOnlineGame->SetStartPhase(EStartPhase::Idle);
-			GSMessageBoxOk(TheGameText->fetch("GUI:Error"), UnicodeString(L"The player list was incomplete, so the match was not started. Please rejoin the lobby."));
+			GSMessageBoxOk(TheGameText->fetch("GUI:Error"), TheGameText->FETCH_OR_SUBSTITUTE("GO:StartPlayerListIncomplete", L"Start: The player list was incomplete, so the game did not start. Leave and rejoin the lobby."));
 			GenOnlinePopBackToLobby();
 			return;
 		}
@@ -1235,22 +1235,22 @@ struct ReasonText
 
 static const ReasonText START_REJECTED_TEXTS[] =
 {
-	{ "lobby.not_host", "GO:StartRefusedNotOwner", L"The start was refused because you are no longer the host." },
-	{ "not_found", "GO:StartRefusedNoLobby", L"The start was refused because the lobby no longer exists." },
-	{ "lobby.not_member", "GO:StartRefusedNoLobby", L"The start was refused because the lobby no longer exists." },
-	{ "lobby.already_started", "GO:StartRefusedAlreadyStarted", L"The match has already started." },
-	{ "lobby.not_ready", "GO:StartRefusedNotReady", L"The start was refused because not every player is ready." },
-	{ "lobby.mesh_incomplete", "GO:StartRefusedMeshIncomplete", L"The start was refused because not every player is connected." },
-	{ nullptr, "GO:StartRefused", L"The start was refused by the service." }
+	{ "lobby.not_host", "GO:StartRefusedNotOwner", L"Start: You are no longer the host." },
+	{ "not_found", "GO:StartRefusedNoLobby", L"Start: This lobby has closed." },
+	{ "lobby.not_member", "GO:StartRefusedNoLobby", L"Start: This lobby has closed." },
+	{ "lobby.already_started", "GO:StartRefusedAlreadyStarted", L"Start: The game has already started." },
+	{ "lobby.not_ready", "GO:StartRefusedNotReady", L"Start: Not every player is ready." },
+	{ "lobby.mesh_incomplete", "GO:StartRefusedMeshIncomplete", L"Start: Not every player is connected yet." },
+	{ nullptr, "GO:StartRefused", L"Start: The server could not start the game. Try again." }
 };
 
 static const ReasonText COUNTDOWN_CANCELLED_TEXTS[] =
 {
-	{ "member_left", "GO:StartStoppedMemberLeft", L"The start stopped because a player left." },
-	{ "settings_changed", "GO:StartStoppedSettingsChanged", L"The start stopped because the settings changed." },
-	{ "host_left", "GO:StartStoppedHostLeft", L"The start stopped because the host left." },
-	{ "mesh_incomplete", "GO:StartStoppedMeshIncomplete", L"The start stopped because not every player is connected." },
-	{ nullptr, "GO:StartStopped", L"The start stopped." }
+	{ "member_left", "GO:StartStoppedMemberLeft", L"Start stopped: a player left." },
+	{ "settings_changed", "GO:StartStoppedSettingsChanged", L"Start stopped: the settings changed." },
+	{ "host_left", "GO:StartStoppedHostLeft", L"Start stopped: the host left." },
+	{ "mesh_incomplete", "GO:StartStoppedMeshIncomplete", L"Start stopped: a player lost connection." },
+	{ nullptr, "GO:StartStopped", L"Start stopped." }
 };
 
 // The last table entry is the text for an unknown code.
@@ -1280,7 +1280,7 @@ static void ShowMissingLinks(const std::vector<std::pair<int64_t, int64_t>>& mis
 	for (const auto& link : missingLinks)
 	{
 		UnicodeString text;
-		text.format(TheGameText->fetchOrSubstitute("GO:PlayerNotConnectedTo", L"%s is not connected to %s."), displayName(link.first).str(), displayName(link.second).str());
+		text.format(TheGameText->fetchOrSubstitute("GO:PlayerNotConnectedTo", L"%s and %s are not connected yet."), displayName(link.first).str(), displayName(link.second).str());
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, text, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 	}
 }
@@ -1346,12 +1346,12 @@ static void OnLobbyEvent(const LobbyEvent& lobbyEvent)
 	else if (lobbyEvent.event == "ready_check_started")
 	{
 		UnicodeString text;
-		text.format(TheGameText->fetchOrSubstitute("GO:ReadyCheckStarted", L"Ready check: All players will be marked ready in %d seconds."), (Int)((lobbyEvent.duration_ms + 999) / 1000));
+		text.format(TheGameText->fetchOrSubstitute("GO:ReadyCheckStarted", L"Ready: Everyone is marked ready in %d seconds."), (Int)((lobbyEvent.duration_ms + 999) / 1000));
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, text, DetermineSystemNoticeColor(false, false), -1, -1);
 	}
 	else if (lobbyEvent.event == "ready_check_complete")
 	{
-		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, TheGameText->fetchOrSubstitute("GO:ReadyCheckComplete", L"Ready check: All players are now marked ready."), DetermineSystemNoticeColor(false, false), -1, -1);
+		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, TheGameText->fetchOrSubstitute("GO:ReadyCheckComplete", L"Ready: Everyone is marked ready."), DetermineSystemNoticeColor(false, false), -1, -1);
 	}
 	else if (lobbyEvent.event == "camera_height")
 	{
@@ -1367,7 +1367,7 @@ static void OnLobbyEvent(const LobbyEvent& lobbyEvent)
 	else if (lobbyEvent.event == "member_removed")
 	{
 		UnicodeString text;
-		text.format(TheGameText->fetchOrSubstitute("GO:MemberRemoved", L"Lobby: '%s' was removed by the host."), UnicodeString(from_utf8(lobbyEvent.display_name).c_str()).str());
+		text.format(TheGameText->fetchOrSubstitute("GO:MemberRemoved", L"Lobby: The host removed %s."), UnicodeString(from_utf8(lobbyEvent.display_name).c_str()).str());
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, text, DetermineSystemNoticeColor(false, false), -1, -1);
 	}
 	else
@@ -1385,7 +1385,7 @@ static Bool RetryMissingLobbyPeerLinks()
 	}
 
 	lobby->RetryFailedLobbyPeers();
-	GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Start blocked: waiting for all player connections."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
+	GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, TheGameText->FETCH_OR_SUBSTITUTE("GO:StartWaitingForConnections", L"Start: Waiting for every player to connect."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 	return TRUE;
 }
 
@@ -1405,7 +1405,9 @@ static Bool WOLLobbyReadyToStart(void)
 	{
 		const LobbyMemberEntry member = pLobbyInterface->GetRoomMemberFromID(blocker.userID);
 		UnicodeString text;
-		text.format(blocker.notConnected ? L"Connections: Waiting for %s to connect." : L"Connections: Waiting for %s to exchange keys.", from_utf8(member.display_name).c_str());
+		text.format(blocker.notConnected
+			? TheGameText->FETCH_OR_SUBSTITUTE("GO:StartWaitingForPlayer", L"Start: Waiting for %s to connect.").str()
+			: TheGameText->FETCH_OR_SUBSTITUTE("GO:StartWaitingForPlayerKeys", L"Start: Waiting for %s to finish connecting.").str(), from_utf8(member.display_name).c_str());
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, text, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[START] Not starting, waiting for user %lld to %s", static_cast<long long>(blocker.userID), blocker.notConnected ? "connect" : "exchange keys");
 	}
@@ -1434,7 +1436,7 @@ static void StartPressed()
 	if (pLobbyInterface->GetCurrentLobby().lobby_type == ELobbyType::CustomGame && !AreAllHumansSlottedAndConnected(pLobbyInterface))
 	{
 		pLobbyInterface->UpdateRoomDataCache();
-		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Start blocked: waiting for the player list."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
+		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, TheGameText->FETCH_OR_SUBSTITUTE("GO:StartWaitingForPlayerList", L"Start: Waiting for the player list."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 		return;
 	}
 
@@ -1455,7 +1457,7 @@ static void StartPressed()
 
 	if (pMesh->GetAllConnections().size() < numHumanPlayers - 1)
 	{
-		UnicodeString text(L"Connections: Some players are still connecting. Try again shortly:");
+		UnicodeString text = TheGameText->FETCH_OR_SUBSTITUTE("GO:StartStillConnecting", L"Start: Some players are still connecting. Try again in a moment:");
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, text, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 
 		
@@ -1604,7 +1606,7 @@ static void StartPressed()
 	if(isReady)
 	{
 		// start full mesh connection check
-		UnicodeString strInform = UnicodeString(L"Connections: Checking all players...");
+		UnicodeString strInform = TheGameText->FETCH_OR_SUBSTITUTE("GO:StartChecking", L"Start: Checking everyone's connection\u2026");
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, strInform, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 
 		std::shared_ptr<WebSocket>  pWS = GenOnlineServicesManager::GetWebSocket();
@@ -1794,6 +1796,27 @@ static void syncCameraHeight()
 	showCameraHeight(currentCameraHeight());
 }
 
+static UnicodeString cameraHeightSetByHostText(Int height)
+{
+	return TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:CameraHeightChanged", L"Camera height: The host set the limit to %d.", height);
+}
+
+// Names the new host when the lobby state already holds it.
+static UnicodeString newHostText(GenOnlineLobbyInterface *pLobbyInterface, bool bTransferred)
+{
+	const LobbyMemberEntry host = pLobbyInterface->GetRoomMemberFromID(pLobbyInterface->GetCurrentLobby().owner);
+	const std::wstring name = from_utf8(host.display_name);
+	if (name.empty())
+	{
+		return bTransferred
+			? TheGameText->FETCH_OR_SUBSTITUTE("GO:HostTransferred", L"Host: The host handed the game to another player.")
+			: TheGameText->FETCH_OR_SUBSTITUTE("GO:HostLeftNewHost", L"Host: The host left. Another player is the new host.");
+	}
+	return bTransferred
+		? TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:HostTransferredTo", L"Host: %ls is now the host.", name.c_str())
+		: TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:HostLeftNewHostNamed", L"Host: The host left. %ls is the new host.", name.c_str());
+}
+
 static void addSettingNotice(const UnicodeString &text)
 {
 	GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, text, DetermineSystemNoticeColor(false, false), -1, -1);
@@ -1836,13 +1859,13 @@ static void noticeSettingChanges(GenOnlineGame *theGame, GenOnlineLobbyInterface
 	if (now.allowObservers != before.allowObservers)
 	{
 		addSettingNotice(now.allowObservers
-			? TheGameText->fetchOrSubstitute("GO:AllowObserversOn", L"Allow Observers: The host turned it on.")
-			: TheGameText->fetchOrSubstitute("GO:AllowObserversOff", L"Allow Observers: The host turned it off."));
+			? TheGameText->fetchOrSubstitute("GO:AllowObserversOn", L"Observers: The host turned them on.")
+			: TheGameText->fetchOrSubstitute("GO:AllowObserversOff", L"Observers: The host turned them off."));
 	}
 	if (now.cameraHeight != before.cameraHeight)
 	{
 		UnicodeString text;
-		text.format(TheGameText->fetchOrSubstitute("GO:CameraHeightChanged", L"Camera height: The host set the limit to %d."), now.cameraHeight);
+		text = cameraHeightSetByHostText(now.cameraHeight);
 		addSettingNotice(text);
 	}
 }
@@ -2441,8 +2464,8 @@ static void askKeepOut(Int slotIndex)
 		return;
 
 	pendingBanUserID = slot->m_userID;
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:GOSetupKeepOutConfirm", L"Keep %ls out of this game?", slot->getName().str());
-	MessageBoxYesNo(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSetupKeepOutTitle", L"Keep Player Out"), body, banConfirmed, nullptr);
+	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:GOSetupKeepOutConfirm", L"Remove %ls and keep them out of this game?", slot->getName().str());
+	MessageBoxYesNo(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSetupKeepOutTitle", L"Remove and keep out"), body, banConfirmed, nullptr);
 }
 
 static int64_t pendingHostUserID = -1;
@@ -3091,7 +3114,7 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 			auto* lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 			if (lobby != nullptr && lobby->GetCurrentLobby().lobby_type == ELobbyType::CustomGame)
 			{
-				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Connection failed. Stay in the lobby and use Retry connections."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
+				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, TheGameText->FETCH_OR_SUBSTITUTE("GO:ConnectionFailedRetry", L"Could not connect to every player. Select Retry connections."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
 				return;
 			}
 
@@ -3099,7 +3122,7 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 				delete TheNetwork;
 				TheNetwork = NULL;
 			}
-			GSMessageBoxOk(TheGameText->fetch("GUI:Error"), UnicodeString(L"Could not connect to all players in the lobby"));
+			GSMessageBoxOk(TheGameText->fetch("GUI:Error"), TheGameText->FETCH_OR_SUBSTITUTE("GO:ConnectionFailedLeft", L"Could not connect to every player, so you left the lobby."));
 
 			GenOnlinePopBackToLobby();
 		});
@@ -3155,7 +3178,14 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 					if (connState == EConnectionState::CONNECTION_FAILED)
 					{
 #endif
-						strConnectionMessage.format(L"Connection: %ls is now %hs.%ls", strDisplayName.c_str(), strState.c_str(), connState == EConnectionState::CONNECTION_FAILED ? L" Use Retry connections." : L"");
+						if (connState == EConnectionState::CONNECTION_FAILED)
+						{
+							strConnectionMessage = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:ConnectionToPlayerFailed", L"Connection: Could not connect to %ls. Select Retry connections if it stays that way.", strDisplayName.c_str());
+						}
+						else
+						{
+							strConnectionMessage.format(L"Connection: %ls is %hs.", strDisplayName.c_str(), strState.c_str());
+						}
 						const Color connectionColor = connState == EConnectionState::CONNECTION_FAILED
 							? GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255))
 							: GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255));
@@ -3291,7 +3321,7 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 
 		// The host slot keeps the colour and army of the lobby state that the create already applied.
 		//hostSlot->setNATBehavior((FirewallHelperClass::FirewallBehaviorType)natPref.getFirewallBehavior());
-		hostSlot->setPingString(UnicodeString(L"TODO_GENONLINE"));
+		hostSlot->setPingString(UnicodeString::TheEmptyString);
 
 		CustomMatchPreferences customPref;
 
@@ -3430,14 +3460,13 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 
 			if (!pLobbyInterface->IsHost())
 			{
-				UnicodeString strInform;
-				strInform.format(L"Camera height: The host set the limit to %lu.", theLobby.max_cam_height);
+				UnicodeString strInform = cameraHeightSetByHostText((Int)theLobby.max_cam_height);
 				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, strInform, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
 			}
 			else
 			{
-				UnicodeString strInform;
-				strInform.format(L"Camera height: Your limit is %lu. Use /maxcameraheight <value> to change it. Default: 310.", theLobby.max_cam_height);
+				UnicodeString strInform = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:CameraHeightHost", L"Camera height: The limit is %d (default %d). Hosts change it with /maxcameraheight.",
+					(Int)theLobby.max_cam_height, (Int)GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM);
 				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, strInform, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
 			}
 
@@ -3459,7 +3488,7 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 	{
 		if (!TheGenOnlineGame->getAllowObservers())
 		{
-			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Observers: Disabled by the host."), GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, TheGameText->FETCH_OR_SUBSTITUTE("GO:AllowObserversOff", L"Observers: The host turned them off."), GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
 		}
 	}
 
@@ -3646,7 +3675,7 @@ static void UpdateStartPhase()
 	if (phase == EStartPhase::StartRequested ? timedOut : socketLost)
 	{
 		TheGenOnlineGame->SetStartPhase(EStartPhase::Idle);
-		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"The start did not go through."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
+		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, TheGameText->FETCH_OR_SUBSTITUTE("GO:StartDidNotGoThrough", L"Start: The game could not start. Try again."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
 	}
 }
 
@@ -3688,10 +3717,10 @@ static void UpdateStartControls()
 	const GameSlot *localSlot = TheGenOnlineGame->getConstSlot(TheGenOnlineGame->getLocalSlotNum());
 	const bool accepted = !isHost && localSlot != nullptr && localSlot->isAccepted();
 	const UnicodeString readyLabel = isHost ? TheGameText->fetch("GUI:Start")
-		: accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"UNACCEPT") : TheGameText->fetch("GUI:Accept");
-	const UnicodeString startLabel = failed ? UnicodeString(L"RETRY CONNECTIONS")
-		: !peersConnected ? UnicodeString(L"CONNECTING...")
-		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"UPDATING PLAYERS...") : readyLabel;
+		: accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"NOT READY") : TheGameText->fetch("GUI:Accept");
+	const UnicodeString startLabel = failed ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GORetryConnections", L"RETRY CONNECTIONS")
+		: !peersConnected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOConnecting", L"CONNECTING\u2026")
+		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"UPDATING PLAYERS\u2026") : readyLabel;
 	// Each text change builds new glyph surfaces that a button never releases, so the label is only set when it differs.
 	if (buttonStart->winGetText().compare(startLabel) != 0)
 	{
@@ -3837,7 +3866,7 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 	{
 		GenOnlinePluginHost::g_bPendingExitLobby = false;
 
-        GSMessageBoxOk(TheGameText->fetchOrSubstitute("GUI:ACErrorHeader", L"AntiCheat Error"), TheGameText->fetchOrSubstitute("GUI:ACLobbyIntegrityError", L"Lobby integrity could not be validated. Leaving Lobby."));
+        GSMessageBoxOk(TheGameText->fetchOrSubstitute("GUI:ACErrorHeader", L"Anti-cheat"), TheGameText->fetchOrSubstitute("GUI:ACLobbyIntegrityError", L"Anti-cheat could not check this lobby, so you left it. Try another lobby."));
 
         GenOnlinePopBackToLobby();
 	}
@@ -3873,16 +3902,14 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 
 							const UnicodeString line = bTransferred
 								? TheGameText->FETCH_OR_SUBSTITUTE("GO:HostTransferredToYou", L"Host: You are now the host.")
-								: UnicodeString(L"Host: The previous host left. You are now the host.");
+								: TheGameText->FETCH_OR_SUBSTITUTE("GO:HostLeftYouAreHost", L"Host: The host left, so you are now the host.");
 							GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, line, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
 
 							// NOTE: don't need to mark ourselves ready, the service did it for us upon migration
 						}
 						else
 						{
-							const UnicodeString line = bTransferred
-								? TheGameText->FETCH_OR_SUBSTITUTE("GO:HostTransferred", L"Host: The host handed the game to another player.")
-								: UnicodeString(L"Host: The previous host left. A new host was selected.");
+							const UnicodeString line = newHostText(pLobbyInterface, bTransferred);
 							GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, line, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
 						}
 
@@ -3978,10 +4005,6 @@ WindowMsgHandledType GenOnlineGameSetupMenuInput( GameWindow *window, UnsignedIn
 
 
 // Slash commands -------------------------------------------------------------------------
-extern "C" {
-int getQR2HostingStatus();
-}
-extern int isThreadHosting;
 
 Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText);
 
@@ -4017,14 +4040,7 @@ Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText)
 	remainder.nextToken(&token);
 	token.toLower();
 
-	if (token == "host")
-	{
-		UnicodeString s;
-		s.format(L"Hosting qr2:%d thread:%d", getQR2HostingStatus(), isThreadHosting);
-		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, s, GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
-		return TRUE; // was a slash command
-	}
-	else if (token == "me" && uText.getLength()>4)
+	if (token == "me" && uText.getLength()>4)
 	{
 		UnicodeString msg = UnicodeString(uText.str() + 4); // skip the /me
 		GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();

@@ -900,7 +900,7 @@ void NetworkMesh::TickLobbyKeys(int64_t nowMs)
 		}
 
 		KeySync& sync = m_keySync[entry.first];
-		// A peer can lose our key on a reconnect after its last acknowledgement.
+		// A peer can lose the local key on a reconnect after its last acknowledgement.
 		const bool finalAnnouncement = bound && (sync.nextAnnounceMs == 0 || sync.retryAnnouncement);
 		const bool announce = nowMs >= sync.nextAnnounceMs && (finalAnnouncement || !m_matchKeys.PeerHoldsAll(entry.first, self));
 		const bool report = nowMs >= sync.nextStatusMs || status != sync.lastStatus;
@@ -1003,7 +1003,7 @@ bool NetworkMesh::BeginMatchKeys()
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] Keys bound to match %llu with %zu peers", static_cast<unsigned long long>(lobby->GetCurrentMatchID()), peers.size());
 	if (lobby->GetCurrentLobby().lobby_type == ELobbyType::QuickMatch)
 	{
-		// The other player may still be waiting for our key when the loading screen opens.
+		// The other player may still be waiting for the local key when the loading screen opens.
 		const int64_t nowMs = NowSteadyMs();
 		m_quickMatchKeyDeadlineMs = nowMs + 5000;
 		m_quickMatchKeyLobbyID = lobby->GetCurrentLobby().lobbyID;

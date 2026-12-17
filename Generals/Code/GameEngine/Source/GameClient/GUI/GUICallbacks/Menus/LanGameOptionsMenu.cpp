@@ -834,7 +834,7 @@ void lanUpdateSlotList()
 		const Bool accepted = game->getLANSlot(game->getLocalSlotNum())->isAccepted();
 		if (accepted)
 			buttonStart->winEnable(TRUE);
-		buttonStart->winSetText(accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"UNACCEPT") : TheGameText->fetch("GUI:Accept"));
+		buttonStart->winSetText(accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"NOT READY") : TheGameText->fetch("GUI:Accept"));
 	}
 #endif
 
